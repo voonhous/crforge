@@ -1499,8 +1499,8 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     return takeDamageOverTime(damage, source, null);
   }
 
-  /** The guards client 17 asks before adding a typed buff hit to the queue. */
-  boolean acceptsTypedBuffDamage(boolean passesHidden) {
+  /** The guards client 17 asks before adding a typed hit to the queue. */
+  boolean acceptsTypedDamage(boolean passesHidden) {
     DamageQueries queries = damageQueries(passesHidden);
     return hitPoints != null
         && !queries.damageForbidden()
@@ -3309,14 +3309,12 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
           "a damage that reaches hidden units reaches " + name() + ", which is not modelled");
     }
     int shieldBefore = hitPoints.getShield();
-    DamageResult result =
-        DamageApplication.damage(
-            hitPoints,
-            amount,
-            0,
-            directionX,
-            directionY,
-            damageQueries(passesHidden, dealer, true, null, cause, reflected));
+    DamageQueries queries = damageQueries(passesHidden, dealer, true, null, cause, reflected);
+    DamageResult result = world.isSettleTypedDamageAtQueue()
+        ? DamageApplication.settledTypedHit(
+            hitPoints, amount, 0, directionX, directionY, queries)
+        : DamageApplication.damage(
+            hitPoints, amount, 0, directionX, directionY, queries);
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
     return result;

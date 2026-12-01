@@ -4061,7 +4061,9 @@ public final class ActionRows {
             name + " writes its Damage as other than a table, which is not modelled");
       }
       for (String field : type.fields()) {
-        if (!Set.of("BaseDamage", "TowerDamage", "Flags", "Effect").contains(field)) {
+        if (!Set.of("BaseDamage", "TowerDamage", "Flags", "Effect").contains(field)
+            && !(GameVersions.CLIENT_17_456_DATA.contains(tables.version())
+                && field.equals("BuildingDamage"))) {
           throw new UnsupportedOperationException(
               name + " sets " + field + " in its Damage, which is not modelled");
         }
@@ -4077,6 +4079,7 @@ public final class ActionRows {
       return new TakeDamage.Damage(
           type.baseDamage(),
           type.towerDamage(TakeDamage.NO_TOWER_DAMAGE),
+          type.buildingDamage(-1),
           flags.contains("Reflected"),
           flags.contains("NoProtection"),
           flags.contains("NoAmplification"),

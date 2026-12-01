@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import org.crforge.core.battle.data.ActionRows;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.deploy.DeployCard;
 import org.crforge.core.battle.unit.UnitData;
 
@@ -40,6 +41,11 @@ public final class GameData {
       tables = GameTables.loadConfigured();
     }
     return tables;
+  }
+
+  /** Whether the configured tables use client 17 battle rules. */
+  public static boolean client17() {
+    return GameVersions.CLIENT_17_456_DATA.contains(tables().version());
   }
 
   /** The records of the configured tables. */

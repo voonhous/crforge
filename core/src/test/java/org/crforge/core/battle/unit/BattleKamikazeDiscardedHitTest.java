@@ -242,19 +242,29 @@ class BattleKamikazeDiscardedHitTest {
 
   @Test
   @DisplayName(
-      "tables that do not publish the skip global are refused, naming it: the game reads the"
-          + " global's row with no test for a missing one, so a missing row is not a clear flag")
+      "a missing skip global is refused on client 16 and always enabled on client 17")
   void withoutTheGlobal(@TempDir Path folder) throws IOException {
     GameTables tables = withoutSkip(folder);
+    if (GameData.client17()) {
+      assertThat(new Standard1v1Battle(tables).getWorld().isSkipKamikazeOnDiscardedHit()).isTrue();
+      return;
+    }
     assertThatThrownBy(() -> new Standard1v1Battle(tables, LEVEL, false))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(SKIP);
   }
 
   @Test
-  @DisplayName("with the skip global published clear, the discarded hit's end destroys it as well")
+  @DisplayName("a clear skip global preserves the old discarded-hit behavior only on client 16")
   void withTheGlobalClear(@TempDir Path folder) throws IOException {
-    assertDestroyedByItsDiscardedHit(hookedMidAttack(withSkip(folder, false)));
+    Run run = hookedMidAttack(withSkip(folder, false));
+    if (GameData.client17()) {
+      assertThat(run.hookedAttacking).isGreaterThanOrEqualTo(0);
+      assertThat(run.hitEnds).isEmpty();
+      assertThat(run.deathHooks).hasSize(1);
+    } else {
+      assertDestroyedByItsDiscardedHit(run);
+    }
   }
 
   @Test

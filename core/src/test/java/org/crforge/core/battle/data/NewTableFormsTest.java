@@ -55,7 +55,8 @@ class NewTableFormsTest {
     return new AreaDamageType(
         name,
         table.has("BaseDamage") ? table.get("BaseDamage").asInt() : 0,
-        tower == null || tower.isNull() ? AreaDamageType.NO_TOWER_DAMAGE : tower.asInt());
+        tower == null || tower.isNull() ? AreaDamageType.NO_TOWER_DAMAGE : tower.asInt(),
+        table.has("BuildingDamage") ? table.get("BuildingDamage").asInt() : -1);
   }
 
   @Test
@@ -207,14 +208,12 @@ class NewTableFormsTest {
       assertThat(data.expireOnTrigger()).as(row.name()).isEqualTo(row.bool("ExpireOnTrigger"));
     }
     assertThat(rows).isNotEmpty();
-    AreaEffectData earthquake = records.areaEffect("EarthquakeHiddenDamage");
-    assertThat(earthquake.onHitAction())
-        .isEqualTo(
-            tables
-                .table("area_effect_objects")
-                .row("EarthquakeHiddenDamage")
-                .string("OnHitAction"));
-    assertThat(earthquake.unmodelledColumns()).isEmpty();
+    for (String name : rows) {
+      AreaEffectData effect = records.areaEffect(name);
+      assertThat(effect.onHitAction()).as(name)
+          .isEqualTo(tables.table("area_effect_objects").row(name).string("OnHitAction").isEmpty()
+              ? null : tables.table("area_effect_objects").row(name).string("OnHitAction"));
+    }
     assertThat(records.areaEffect("BoostAOE_TrickOrTreat_Pekka").onHitSelfAction())
         .isEqualTo(
             tables

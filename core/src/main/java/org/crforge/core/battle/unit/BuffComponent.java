@@ -851,7 +851,7 @@ public final class BuffComponent implements BattleComponent {
     int level = instance.getPackedLevel();
     boolean tower = entity.getTargetView().crownTower();
     BuffDamage type = buff.damage();
-    if (type != null && entity.acceptsTypedBuffDamage(type.damagesHidden())) {
+    if (type != null && entity.acceptsTypedDamage(type.damagesHidden())) {
       int damage = type.amount(tower, entity.getTargetView().building());
       damage = atLevel(buff, damage, level);
       if (instance.getSource() instanceof WorldEntity source) {

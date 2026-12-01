@@ -416,24 +416,30 @@ class BattleChargeTest {
 
   @Test
   @DisplayName(
-      "with the charge fix published clear, a stun on the evolved Battle Ram while its recoil"
-          + " flies leaves its charge until the recoil has flown")
-  void aStunInTheRecoilKeepsTheChargeWithoutTheFix(@TempDir Path clear) throws IOException {
+      "a clear charge-fix global preserves the old recoil behavior only on client 16")
+  void aClearChargeFixFollowsTheClientRules(@TempDir Path clear) throws IOException {
     List<int[]> steps = zapInTheRecoil(withChargeFix(clear, false));
     assertThat(stunnedInTheRecoil(steps)).as("steps in the recoil under the stun").isNotEmpty();
     for (int[] s : stunnedInTheRecoil(steps)) {
-      assertThat(s[2])
-          .as("the charge in the recoil under the stun")
-          .isGreaterThanOrEqualTo(MovementState.CHARGE_COMPLETE);
+      if (GameData.client17()) {
+        assertThat(s[2]).as("client 17 always applies the charge fix").isZero();
+      } else {
+        assertThat(s[2]).as("the charge in the recoil under the stun")
+            .isGreaterThanOrEqualTo(MovementState.CHARGE_COMPLETE);
+      }
     }
   }
 
   @Test
   @DisplayName(
-      "tables that do not publish the charge fix are refused, naming it: the game reads the"
-          + " global's row with no test for a missing one, so a missing row is not a clear flag")
-  void tablesWithoutTheChargeFixAreRefused(@TempDir Path folder) throws IOException {
+      "a missing charge-fix global is refused on client 16 and always enabled on client 17")
+  void aMissingChargeFixFollowsTheClientRules(@TempDir Path folder) throws IOException {
     GameTables tables = withoutChargeFix(folder);
+    if (GameData.client17()) {
+      assertThat(new Standard1v1Battle(tables).getWorld().getMovementGlobals()
+          .resetChargeDuringPushbackWhenMovementDisabled()).isTrue();
+      return;
+    }
     assertThatThrownBy(() -> new Standard1v1Battle(tables, Standard1v1Battle.DEFAULT_LEVEL, false))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(CHARGE_FIX);

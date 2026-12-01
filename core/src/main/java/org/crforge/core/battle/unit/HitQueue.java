@@ -366,7 +366,8 @@ public final class HitQueue {
       TakeDamage.Damage damage,
       int added,
       int directionX,
-      int directionY)
+      int directionY,
+      Integer settledAmount)
       implements QueuedHit {}
 
   /**
@@ -1151,8 +1152,8 @@ public final class HitQueue {
    * entry, which adds each one's damage to the entity's queued total and the drain empties:
    * travelling hits, direct hits, a projectile's hit on its one target, the shares of a character's
    * or a projectile's area and the hits of a buff's damage over time. A damage-taking action's hit
-   * is queued by an entry of its own, which adds nothing to the total: its amount is worked out
-   * only at the drain, so it never counts here. The entity's hit points' own visit empties the
+   * is queued by an entry of its own, which adds nothing to the total, including client 17's
+   * entry that already holds its settled amount (native 0x1303770). The entity's hit points' own visit empties the
    * total in the third component pass (see {@link #emptyQueuedTotal}), so a hit queued before it in
    * the tick - a targeting visit's direct hit, an area's share - is not counted by a travelling hit
    * flying in the post-hooks, though it is dealt at the drain all the same; held by crawled battles
@@ -1194,7 +1195,7 @@ public final class HitQueue {
       } else if (hit instanceof ProjectileHitDue single && single.target() == entity) {
         queued += single.damage();
       }
-      // A damage-taking action's hit adds nothing: its amount is worked out only at the drain.
+      // The separate typed entry does not add to the target's queued-damage total.
     }
     return queued >= hitPoints.getHitPoints() + hitPoints.getShield();
   }
@@ -1391,9 +1392,16 @@ public final class HitQueue {
       directionX = target.getView().getX() - projectileSource.getX();
       directionY = target.getView().getY() - projectileSource.getY();
     }
+    boolean settle = world.isSettleTypedDamageAtQueue();
+    if (settle && !target.acceptsTypedDamage(damage.damagesHidden())) {
+      return;
+    }
+    Integer settledAmount = settle
+        ? actionDamageAmount(target, source, areaSource, projectileSource, damage, added) : null;
     queuedHits.add(
         new ActionDamageDue(
-            source, areaSource, projectileSource, target, damage, added, directionX, directionY));
+            source, areaSource, projectileSource, target, damage, added, directionX, directionY,
+            settledAmount));
   }
 
   /**
@@ -1420,6 +1428,12 @@ public final class HitQueue {
    * @param damage the row's damage type
    */
   void queueAreaDamage(AreaEffectEntity source, WorldEntity target, AreaDamageType damage) {
+    if (world.isSettleTypedDamageAtQueue()) {
+      queueActionDamage(source, target,
+          new TakeDamage.Damage(damage.baseDamage(), damage.towerDamage(), damage.buildingDamage(),
+              false, false, false, true, false), 0);
+      return;
+    }
     queuedHits.add(
         new TypedHit(
             null,
@@ -1430,6 +1444,11 @@ public final class HitQueue {
             target.getView().getY() - source.getY(),
             source,
             damage));
+  }
+
+  /** Whether another damage/healing drain is needed after phase 3. */
+  boolean hasQueuedDamageOrHealing() {
+    return !queuedHits.isEmpty() || !queuedHeals.isEmpty();
   }
 
   /**
@@ -1443,10 +1462,6 @@ public final class HitQueue {
    * death or the reference drop; a hit of a buff's damage over time; a circle's, a Kamikaze unit's,
    * a kill action's or a tiebreaker's clearing's kill; a reflect's damage.
    */
-  boolean hasQueuedDamageOrHealing() {
-    return !queuedHits.isEmpty() || !queuedHeals.isEmpty();
-  }
-
   void drainTypedHits() {
     for (int index = 0; index < queuedHeals.size(); index++) {
       BuffHealDue due = queuedHeals.get(index);
@@ -1623,6 +1638,51 @@ public final class HitQueue {
     queuedTotalStarts.clear();
   }
 
+  /** The inline damage pipeline, evaluated at queue time on client 17 and at drain on 16. */
+  private static int actionDamageAmount(
+      WorldEntity target, WorldEntity source, AreaEffectEntity areaSource,
+      ProjectileEntity projectileSource, TakeDamage.Damage damage, int added) {
+    int amount = 0;
+    if ((target.getView().getFlags() & target.getView().getFlagBits().noDamage()) == 0) {
+      amount = damage.amount(target.getTargetView().isCrownTowerTarget(), target.getTargetView().building()) + added;
+      if (damage.levelScaled() && source != null) {
+        amount =
+            LevelScaling.scale(
+                ScalingGlobals.standard(),
+                amount,
+                source.getPackedLevel(),
+                ScalingMode.CARD_DAMAGE,
+                source.getData().rarity());
+      } else if (damage.levelScaled() && areaSource != null) {
+        amount =
+            LevelScaling.scale(
+                ScalingGlobals.standard(),
+                amount,
+                areaSource.getPackedLevel(),
+                ScalingMode.CARD_DAMAGE,
+                areaSource.getData().rarity());
+      } else if (damage.levelScaled() && projectileSource != null) {
+        // A projectile's own row and level, as its own damage is scaled; it carries no buffs, so
+        // no percentages follow.
+        amount =
+            LevelScaling.scale(
+                ScalingGlobals.standard(),
+                amount,
+                projectileSource.packedLevel(),
+                ScalingMode.CARD_DAMAGE,
+                projectileSource.getData().rarity());
+      }
+      if (source != null && !damage.noAmplification()) {
+        refuseTypedPercents(source, "a damage-taking action's hit");
+        amount = Math.max(amount, 0);
+      }
+      if (!damage.noProtection()) {
+        amount = Math.max(target.getBuffs().damageReduction(amount), 0);
+      }
+    }
+    return amount;
+  }
+
   /**
    * Deals a damage-taking action's hit: nothing to a target without hit points; nothing at all from
    * a target that takes no damage; otherwise the damage's amount for the target - its tower amount
@@ -1661,60 +1721,18 @@ public final class HitQueue {
             ? null
             : due.projectileSource();
     TakeDamage.Damage damage = due.damage();
-    int amount = 0;
-    if ((target.getView().getFlags() & target.getView().getFlagBits().noDamage()) == 0) {
-      amount = damage.amount(target.getTargetView().isCrownTowerTarget()) + due.added();
-      // A source that has left is none of the three here: the game's reference to it is cleared as
-      // it leaves, so its hit takes no level scaling and no percentages, as a hit without a source.
-      // A recorded battle holds that for a projectile source. An area effect leaves before its hit
-      // is drained only as the tiebreaker's clearing removes it, and from then on every hit is
-      // held, so such a hit lands nothing whatever its amount: recorded battles hold that. For a
-      // character source, and for an area effect source while hits are not held, no recording
-      // holds the step it leaves at against the game's, so a scaled hit with an amount from one
-      // that has left stays refused (an amount of 0 scales to 0 at any level).
-      if (damage.levelScaled()
-          && amount != 0
-          && ((source == null && due.source() != null)
-              || (areaSource == null && due.areaSource() != null && !world.isHitsHeld()))) {
-        throw new UnsupportedOperationException(
-            "a damage-taking action's hit of an amount scaled by the level of a character or area"
-                + " effect source no longer in the battle is not modelled");
-      }
-      if (damage.levelScaled() && source != null) {
-        amount =
-            LevelScaling.scale(
-                ScalingGlobals.standard(),
-                amount,
-                source.getPackedLevel(),
-                ScalingMode.CARD_DAMAGE,
-                source.getData().rarity());
-      } else if (damage.levelScaled() && areaSource != null) {
-        amount =
-            LevelScaling.scale(
-                ScalingGlobals.standard(),
-                amount,
-                areaSource.getPackedLevel(),
-                ScalingMode.CARD_DAMAGE,
-                areaSource.getData().rarity());
-      } else if (damage.levelScaled() && projectileSource != null) {
-        // A projectile's own row and level, as its own damage is scaled; it carries no buffs, so
-        // no percentages follow.
-        amount =
-            LevelScaling.scale(
-                ScalingGlobals.standard(),
-                amount,
-                projectileSource.packedLevel(),
-                ScalingMode.CARD_DAMAGE,
-                projectileSource.getData().rarity());
-      }
-      if (source != null && !damage.noAmplification()) {
-        refuseTypedPercents(source, "a damage-taking action's hit");
-        amount = Math.max(amount, 0);
-      }
-      if (!damage.noProtection()) {
-        amount = Math.max(target.getBuffs().damageReduction(amount), 0);
-      }
+    if (due.settledAmount() == null && damage.levelScaled()
+        && (target.getView().getFlags() & target.getView().getFlagBits().noDamage()) == 0
+        && damage.amount(target.getTargetView().isCrownTowerTarget(),
+            target.getTargetView().building()) + due.added() != 0
+        && ((source == null && due.source() != null)
+            || (areaSource == null && due.areaSource() != null && !world.isHitsHeld()))) {
+      throw new UnsupportedOperationException(
+          "a damage-taking action's hit of an amount scaled by the level of a character or area"
+              + " effect source no longer in the battle is not modelled");
     }
+    int amount = due.settledAmount() != null ? due.settledAmount()
+        : actionDamageAmount(target, source, areaSource, projectileSource, damage, due.added());
     int before = hitPointsOf(target);
     // The hit's cause: the area effect, the projectile or the character, building or tower.
     SpawnHost cause =

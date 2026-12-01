@@ -125,8 +125,8 @@ class BattleQueuedHitDeathActionTest {
     doctor.requestAbility();
 
     assertThat(spectralsAroundTheDeath(battle, general, spectrals, 300))
-        .as("all alive after the general's death step, none after the next")
-        .containsExactly(true, false);
+        .as("client 17 drains phase-3 deaths again on the same tick; client 16 waits")
+        .containsExactly(!GameData.client17(), false);
   }
 
   /**
@@ -195,7 +195,7 @@ class BattleQueuedHitDeathActionTest {
     general.getHitPoints().setShield(0);
 
     assertThat(spectralsAroundTheDeath(battle, general, spectrals, 40))
-        .as("all alive after the general's death step, none after the next")
-        .containsExactly(true, false);
+        .as("client 17 drains phase-3 deaths again on the same tick; client 16 waits")
+        .containsExactly(!GameData.client17(), false);
   }
 }

@@ -213,6 +213,7 @@ public class Standard1v1Battle {
     this.world = new BattleWorld(tileMap);
     world.load(tables);
     this.battle = new Battle(world.getHolder(), BattleMode.ENDLESS);
+    TowerEntity[] kings = new TowerEntity[2];
     for (int side : new int[] {WorldEntity.SIDE_BOTTOM, WorldEntity.SIDE_TOP}) {
       Towers towers = sides.get(side);
       List<SpawnObject> objects = spawnObjects(tables.table(SPAWN_GROUPS).row(towers.spawnGroup()));
@@ -231,10 +232,35 @@ public class Standard1v1Battle {
           tower.holdFire();
         }
         battle.getHolder().add(tower);
+        if (data.king()) {
+          kings[side] = tower;
+        }
       }
+    }
+    for (int side = 0; side < sides.size(); side++) {
+      scheduleSupportAction(tables, sides.get(side).spawnGroup(), kings[side]);
     }
     // The setup places the towers straight into the live list, so they stand from the first tick.
     battle.getHolder().cleanup();
+  }
+
+  /**
+   * Client 17 moved the Chef's cooking action onto its support card. Native 0x1002df4
+   * queues that card's SummonerAction on its side's king after placing the group's towers.
+   * This 1v1 setup identifies the support card by its unique SpawnGroup.
+   */
+  private void scheduleSupportAction(GameTables tables, String spawnGroup, TowerEntity king) {
+    List<GameRow> cards = tables.table("support_cards").rows().stream()
+        .filter(card -> card.string("SpawnGroup").equals(spawnGroup))
+        .toList();
+    if (cards.stream().noneMatch(card -> !card.string("SummonerAction").isEmpty())) {
+      return;
+    }
+    checkArgument(cards.size() == 1, () -> "ambiguous support card for " + spawnGroup);
+    checkArgument(king != null, () -> "support card has no king for " + spawnGroup);
+    var action = world.getActions().build(cards.getFirst().string("SummonerAction"),
+        world.binding(king));
+    king.actionHolder().schedule(action, ActionHolder.OWN_DELAY, false, king.actionHolder());
   }
 
   /**

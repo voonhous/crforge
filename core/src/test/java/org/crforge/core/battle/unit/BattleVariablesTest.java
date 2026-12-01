@@ -49,7 +49,9 @@ class BattleVariablesTest {
     Standard1v1Battle match =
         new Standard1v1Battle(GameData.tables(), Standard1v1Battle.DEFAULT_LEVEL, false);
     BattleWorld world = match.getWorld();
-    world.registerVariable("V1", 41);
+    int unusedKey = GameData.tables().table("variables").rows().stream()
+        .mapToInt(row -> row.index()).max().orElse(0) + 1;
+    world.registerVariable("V1", unusedKey);
     TowerEntity king = tower(match, "KingTower_0_0");
     TowerEntity other = tower(match, "PrincessTower_0_1");
 
@@ -59,7 +61,7 @@ class BattleVariablesTest {
         .as("a variable never written reads as zero")
         .isZero();
 
-    new ActionHolder(king).start(new SetVariable(ActionRow.named("set"), () -> 7, 41));
+    new ActionHolder(king).start(new SetVariable(ActionRow.named("set"), () -> 7, unusedKey));
     assertThat(ExpressionEvaluator.evaluate(read, new BattleExpressionEnvironment(king, world)))
         .isEqualTo(14);
     assertThat(ExpressionEvaluator.evaluate(read, new BattleExpressionEnvironment(other, world)))

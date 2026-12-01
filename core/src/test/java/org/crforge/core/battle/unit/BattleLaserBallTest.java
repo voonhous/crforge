@@ -81,7 +81,11 @@ class BattleLaserBallTest {
           ObjectNode spawn = (ObjectNode) rows.get(STRONGEST).get("fields");
           spawn.put("SpawnTime", 100);
           ObjectNode buff = (ObjectNode) spawn.get("SpawnData");
-          buff.put("DamagePerSecond", 6960);
+          if (GameData.client17()) {
+            buff.putObject("Damage").put("BaseDamage", 696);
+          } else {
+            buff.put("DamagePerSecond", 6960);
+          }
           buff.put("HitFrequency", 100);
           strongest.accept(buff);
         });

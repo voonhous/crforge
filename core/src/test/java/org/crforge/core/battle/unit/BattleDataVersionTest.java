@@ -69,14 +69,14 @@ class BattleDataVersionTest {
 
   @Test
   @DisplayName("tables of each data version the modelled client runs are played")
-  void theClientsDataVersionsArePlayed(@TempDir Path folder) throws IOException {
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
-      Path dir = Files.createDirectories(folder.resolve(version));
-      Standard1v1Battle battle = new Standard1v1Battle(labelled(dir, version));
+  void theClientsDataVersionsArePlayed() {
+    Path root = GameTables.configuredDirectory().orElseThrow().getParent();
+    for (String version : GameVersions.BATTLE_DATA) {
+      Standard1v1Battle battle = new Standard1v1Battle(GameTables.load(root.resolve(version)));
       battle.getBattle().step();
       assertThat(battle.getWorld().getRecords()).isNotNull();
     }
-    assertThat(GameData.tables().version()).isIn(GameVersions.CLIENT_16_635_13_DATA);
+    assertThat(GameData.tables().version()).isIn(GameVersions.BATTLE_DATA);
   }
 
   @Test

@@ -21,7 +21,11 @@ package org.crforge.core.battle.unit;
  * @param towerDamage the first-level amount for a crown tower; below 0 for none, the base amount
  *     then applying to a crown tower too
  */
-public record AreaDamageType(String name, int baseDamage, int towerDamage) {
+public record AreaDamageType(String name, int baseDamage, int towerDamage, int buildingDamage) {
+
+  public AreaDamageType(String name, int baseDamage, int towerDamage) {
+    this(name, baseDamage, towerDamage, -1);
+  }
 
   /** The tower amount a type that gives none has. */
   public static final int NO_TOWER_DAMAGE = -1;

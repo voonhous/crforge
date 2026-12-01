@@ -40,6 +40,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  *   <li>every entity's pending actions of phase 2;
  *   <li>every entity's post-hook;
  *   <li>the holder's after-post-hooks step, then every entity's pending actions of phase 3;
+ *       client 17 repeats these passes while damage or healing remains queued;
  *   <li>the holder post-pass;
  *   <li>cleanup and the end-of-tick action countdown over the live list. Version 16 cleans up
  *       first; version 17 counts down first, so newly admitted objects keep their full delay.

@@ -8,6 +8,8 @@ package org.crforge.core.battle;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
@@ -183,6 +185,25 @@ public final class Shipped {
   /** The fields of an action row as the actions table writes them. */
   public static JsonNode fields(String action) {
     return tables().action(action).fields();
+  }
+
+  /** Finds an action through the shipped graph, including groups and NextAction chains. */
+  public static String actionOfClass(String root, String classType) {
+    var pending = new ArrayDeque<String>();
+    var seen = new HashSet<String>();
+    pending.add(root);
+    while (!pending.isEmpty()) {
+      String name = pending.removeFirst();
+      if (!seen.add(name)) {
+        continue;
+      }
+      JsonNode fields = fields(name);
+      if (classType.equals(fields.path("ClassType").asText())) {
+        return name;
+      }
+      fields.findValues("action").forEach(value -> pending.addLast(value.asText()));
+    }
+    throw new IllegalArgumentException(root + " contains no " + classType);
   }
 
   /** A number field of an action row; 0 when the row leaves it out. */

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.crforge.core.battle.unit.AreaDamageType;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.AreaEffectData;
 
 /**
@@ -401,12 +402,15 @@ final class AreaEffectRecords extends RowReader {
     if (type == null) {
       return null;
     }
-    if (!type.read() || !DAMAGE_TYPE_FIELDS.containsAll(type.fields())) {
+    boolean client17 = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
+    if (!type.read() || type.fields().stream().anyMatch(field ->
+        !DAMAGE_TYPE_FIELDS.contains(field) && !(client17 && field.equals("BuildingDamage")))) {
       unmodelled.add("Damage");
       return null;
     }
     return new AreaDamageType(
-        type.name(), type.baseDamage(), type.towerDamage(AreaDamageType.NO_TOWER_DAMAGE));
+        type.name(), type.baseDamage(), type.towerDamage(AreaDamageType.NO_TOWER_DAMAGE),
+        client17 ? type.buildingDamage(-1) : -1);
   }
 
   /**
