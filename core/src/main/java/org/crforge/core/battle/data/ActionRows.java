@@ -2760,10 +2760,6 @@ public final class ActionRows {
       }
       refuseShared(name, f, "Value", "MaxOverHealPercent");
       var type = HealTypeRecords.read(f.get("HealData"), name);
-      if (type.levelScaling()) {
-        throw new UnsupportedOperationException(
-            name + " has a level-scaled action heal, not modelled");
-      }
       return new Heal(shared, expression(f.get("BaseValue")), type);
     }
 

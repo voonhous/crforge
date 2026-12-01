@@ -25,6 +25,11 @@ public interface ActionOwner {
 
   /** Queues a client 17 heal on this owner before the tick's damage drain. */
   default void queueHeal(HealType type, int added) {
+    queueHeal(null, type, added);
+  }
+
+  /** The heal's level scaling uses its cause, when one exists, rather than its recipient. */
+  default void queueHeal(ActionOwner cause, HealType type, int added) {
     throw new UnsupportedOperationException("this owner cannot queue healing");
   }
 

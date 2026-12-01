@@ -95,6 +95,20 @@ class Client17BuffTest {
   }
 
   @Test
+  void actionHealingScalesItsBaseAndExpressionAtTheCausesLevel() {
+    Standard1v1Battle battle = battle();
+    CharacterEntity source = battle.deploy(0, GameData.unit("Knight"), 11, 0, 3500, 10000);
+    CharacterEntity target = battle.deploy(0, GameData.unit("Knight"), 1, 0, 4500, 10000);
+    battle.getBattle().step();
+    target.getHitPoints().setHitPoints(20);
+    target.queueHeal(source, new HealType(39, -1, 100, true), 1);
+    assertThat(target.getHitPoints().getHitPoints()).isEqualTo(20);
+    battle.getWorld().getHits().drainTypedHits();
+    // Native 0x13033e8 with a Common packed-level-10 cause: scale(39 + 1) = 102.
+    assertThat(target.getHitPoints().getHitPoints()).isEqualTo(122);
+  }
+
+  @Test
   void lowerCapHealingPreservesExistingOverheal() {
     Standard1v1Battle battle = battle();
     CharacterEntity unit = knight(battle);

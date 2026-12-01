@@ -1678,11 +1678,16 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   }
 
   @Override
-  public void queueHeal(HealType type, int added) {
-    world
-        .getHits()
-        .queueActionHeal(
-            this, type.amount(getTargetView().crownTower()) + added, type.maxHealPercent());
+  public void queueHeal(ActionOwner cause, HealType type, int added) {
+    int amount = type.amount(getTargetView().crownTower()) + added;
+    if (type.levelScaling() && cause != null) {
+      // 17.456 0x13033e8 uses the cause's level/rarity; 0x11277d8 adds the
+      // expression before scaling. A missing cause is Common level zero.
+      amount = LevelScaling.scale(ScalingGlobals.standard(), amount, cause.actionPackedLevel(),
+          ScalingMode.CARD_DAMAGE,
+          cause instanceof AreaEffectEntity area ? area.getData().rarity() : cause.actionRarity());
+    }
+    world.getHits().queueActionHeal(this, amount, type.maxHealPercent());
   }
 
   void refreshHitPoints() {

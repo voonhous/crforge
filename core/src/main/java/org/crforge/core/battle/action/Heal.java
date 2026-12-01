@@ -17,9 +17,10 @@ import org.crforge.core.pathfinding.combat.HitPoints;
 @Fidelity(
     status = FidelityStatus.PARTIAL,
     note =
-        "Settled: the owner healed by the value's expression, which is not level-scaled, with the"
-            + " over-heal percentage, and nothing for an owner without hit points. Not modelled: a"
-            + " flat value put through the owner's level scaling, which no row of the data uses.")
+        "Version 16 applies the expression immediately with the over-heal percentage. Version 17"
+            + " queues HealData plus BaseValue, scaled together at the instigator's level when"
+            + " requested, and drains healing before damage. Owners without hit points do nothing."
+            + " Version 16 flat level-scaled healing remains unmodelled.")
 public final class Heal extends RowAction {
 
   private final IntSupplier value;
@@ -44,20 +45,22 @@ public final class Heal extends RowAction {
     this.value = value;
     this.type = type;
     this.maxOverHealPercent = type.maxHealPercent();
-    if (type.levelScaling()) {
-      throw new UnsupportedOperationException("a level-scaled action heal is not modelled");
-    }
   }
 
   @Override
   public ActionInstance start(ActionHolder holder) {
+    return start(holder, null, null);
+  }
+
+  @Override
+  public ActionInstance start(ActionHolder holder, ActionHolder instigator, ActionContext context) {
     ActionOwner owner = holder.getOwner();
     HitPoints hp = owner == null ? null : owner.actionHitPoints();
     if (hp != null) {
       if (type == null) {
         Healing.heal(hp, value.getAsInt(), maxOverHealPercent, owner.kingTower());
       } else {
-        owner.queueHeal(type, value.getAsInt());
+        owner.queueHeal(instigator == null ? null : instigator.getOwner(), type, value.getAsInt());
       }
     }
     return null;
