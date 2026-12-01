@@ -25,14 +25,16 @@ Each bar runs from the day a client version was first seen to the required updat
 
 The simulator's battle rules follow client 16.635.13 (`GameVersions.CLIENT_16_635_13`), from 2026-11-19. What it is compatible with:
 
-### Client range: 16.635.10 to current
+### Client range: 16.635.10 to 16.635.13 (closed 2026-12-01)
 
 | Client version | Seen as | First seen |
 | --- | --- | --- |
-| 16.635.10 | released on Google Play, on data version 16.635.8 (no new data version came with it); an optional update while client 16.635.1 was still accepted, and the range's minimum since 2026-11-19 | 2026-11-05 |
-| 16.635.13 | the reference client, installed on a test phone; released on 2026-11-13, on data version 16.635.8 (no new data version came with it); an optional update while client 16.635.1 was still accepted | 2026-11-13 |
+| 16.635.10 | released on Google Play, on data version 16.635.8 (no new data version came with it); an optional update while client 16.635.1 was still accepted, and the range's minimum since 2026-11-19; refused by the game server since 2026-12-01 | 2026-11-05 |
+| 16.635.13 | the reference client, installed on a test phone; released on 2026-11-13, on data version 16.635.8 (no new data version came with it); an optional update while client 16.635.1 was still accepted; refused by the game server since 2026-12-01 | 2026-11-13 |
 
 The range's minimum was checked against the game server on 2026-11-19: it refused clients 16.635.1 to 16.635.9 with the update-required status and accepted 16.635.10. It accepted every patch tried above that too, 16.635.11, .12, .14, .15, .16, .20 and .50 included, which are not known as released clients, so the server checks only the minimum, as it did for the 16.402 range.
+
+The range closed with a required update on 2026-12-01: the game server refused client 16.635.13 with the update-required status and asked for an update to client 17.456.261206, a new `major.minor`. The server checks only a minimum, so every client of the range is refused. Client 17.456.261206 was first seen the same day (pairs in [Game Versions](game-versions.md)). The simulator's last state on this range is the release [v16.635.13-range-16.635.10-16.635.13](https://github.com/voonhous/crforge/releases/tag/v16.635.13-range-16.635.10-16.635.13); the next reference client's section is added here when the simulator moves to it.
 
 The range began with the required update of 2026-11-19 that closed client 16.635.1's range (below). No new data version came with it: the server still serves data version 16.635.8 to clients of this range. Clients 16.635.10 and 16.635.13 were released while client 16.635.1 was still accepted and met it in the same battles, so by the reasoning above they share its battle rules. The move to 16.635.13 checked it too: client 16.635.13 reads the game data as client 16.635.1 does (its schema facts, `tables/.../schema/16.635.13.json`, equal 16.635.1's), and it plays every reference battle of 16.635.8 the same, tick for tick, as client 16.635.1 recorded it.
 
