@@ -37,14 +37,25 @@ One table per client range: the client versions that share the battle rules, fro
 
 No longer accepted since 2026-11-19: the game stopped accepting clients 16.635.1 to 16.635.9 between 2026-11-18 09:07 UTC and 2026-11-19 06:03 UTC ([Compatibility](compatibility.md#client-range-166351-to-166359-closed-2026-11-19)).
 
-### Client range: 16.635.10 to current
+### Client range: 16.635.10 to 16.635.13 (closed 2026-12-01)
 
-The range began with a required update on 2026-11-19 that raised the lowest accepted client to 16.635.10, with no new data version ([Compatibility](compatibility.md#client-range-1663510-to-current)). Clients 16.635.10 and 16.635.13 were released while client 16.635.1 was still accepted; their pairs below date from then.
+The range began with a required update on 2026-11-19 that raised the lowest accepted client to 16.635.10, with no new data version ([Compatibility](compatibility.md#client-range-1663510-to-1663513-closed-2026-12-01)). Clients 16.635.10 and 16.635.13 were released while client 16.635.1 was still accepted; their pairs below date from then.
 
 | Client version | Data version | Content sha | Asset CDN label | Kind | First seen | Balance notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 16.635.10 | 16.635.8 | `062a11e0500c03cc041f123413b1ef1846b539a4` | not known | not known | 2026-11-05 | not known |
 | 16.635.13 | 16.635.8 | `062a11e0500c03cc041f123413b1ef1846b539a4` | not known | not known | 2026-11-13 | not known |
+
+No longer accepted since 2026-12-01: the game server refused client 16.635.13 with the update-required status and asked for an update to client 17.456.261206 ([Compatibility](compatibility.md#client-range-1663510-to-1663513-closed-2026-12-01)).
+
+### Client range: 17.456.261206 to current
+
+The range began with the required update of 2026-12-01, which asked clients of the 16.635 range to update to client 17.456.261206. The range's minimum has not been checked against the game server.
+
+| Client version | Data version | Content sha | Asset CDN label | Kind | First seen | Balance notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17.456.261206 | 17.456.261204 | `ab747973ec7826568899b07e83549d30b480343f` | not known | shipped | 2026-12-01 | not known |
+| 17.456.261206 | 17.456.261206 | `dacb419a3fe62e06421eb1b1c7567778d7f0e85c` | not known | update | 2026-12-01 | not known |
 
 ## One data set, two labels
 
