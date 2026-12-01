@@ -379,10 +379,10 @@ At startup the launcher prints:
 - its battle header: the game mode and location, both decks by card name, the end tick, the command count by type
 - either what the mapping read or every reason the replay is refused
 
-For the example replay (`examples/16.635.8/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 16.635.8:
+For the example replay (`examples/17.456.261206/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 17.456.261206:
 
 ```
-replay: /home/me/crforge/examples/16.635.8/battles/scripted_ladder/scenario.json
+replay: /home/me/crforge/examples/17.456.261206/battles/scripted_ladder/scenario.json
   recorded on: client 16.635.1, data version 16.635.8 (content sha 062a11e0500c03cc041f123413b1ef1846b539a4)
   data version: 16.635.8 (content sha 062a11e0500c03cc041f123413b1ef1846b539a4), named by the replay
   game mode: Ladder, location FirstMatch

@@ -1968,40 +1968,33 @@ public final class ReplayScenario {
     return row;
   }
 
-  /**
-   * The row a data id names, for presenting a scenario: its table's id times a million plus the
-   * row's index.
-   *
-   * @param id the data id
-   * @return the row, or empty when the tables hold no such row
-   */
+  /** The row a replay data ID names, including retained and hashed location IDs. */
   public Optional<GameRow> find(int id) {
     String tableId = Integer.toString(id / IDS_PER_TABLE);
-    int index = id % IDS_PER_TABLE;
     for (String name : tables.tableNames()) {
       GameTable table = tables.table(name);
-      if (table.id().equals(tableId)) {
-        return table.rows().stream().filter(row -> row.index() == index).findFirst();
+      if (table.id().equals(tableId) || name.equals("locations")) {
+        Optional<GameRow> found =
+            table.rows().stream().filter(row -> ReplayDataIds.of(table, row) == id).findFirst();
+        if (found.isPresent()) {
+          return found;
+        }
       }
     }
     return Optional.empty();
   }
 
-  /** The row of a data id: its table's id times a million plus the row's index. */
+  /** The row of an identifier carried by a replay. */
   private GameRow row(int id, String field) {
+    Optional<GameRow> found = find(id);
+    if (found.isPresent()) {
+      return found.get();
+    }
     String tableId = Integer.toString(id / IDS_PER_TABLE);
-    int index = id % IDS_PER_TABLE;
     for (String name : tables.tableNames()) {
-      GameTable table = tables.table(name);
-      if (!table.id().equals(tableId)) {
-        continue;
+      if (tables.table(name).id().equals(tableId)) {
+        throw new IllegalArgumentException(field + "=" + id + " names no row of " + name);
       }
-      for (GameRow row : table.rows()) {
-        if (row.index() == index) {
-          return row;
-        }
-      }
-      throw new IllegalArgumentException(field + "=" + id + " names no row of " + name);
     }
     throw new UnsupportedScenarioException(
         "a row of table " + tableId + ", which the game tables do not hold", field + "=" + id);

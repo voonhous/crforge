@@ -739,9 +739,9 @@ public final class ScenarioWriter {
     return id(table, table.row(row));
   }
 
-  /** A row's data id: its table's id times a million plus its index. */
+  /** A row's replay ID, retaining stable location IDs across table changes. */
   private static int id(GameTable table, GameRow row) {
-    return Integer.parseInt(table.id()) * ReplayScenario.IDS_PER_TABLE + row.index();
+    return ReplayDataIds.of(table, row);
   }
 
   /** Writes pinned fields, each its one value. */

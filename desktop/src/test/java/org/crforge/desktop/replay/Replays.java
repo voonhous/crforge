@@ -81,9 +81,11 @@ final class Replays {
    */
   static ObjectNode archerQueenWithEveryField() {
     ObjectNode document = withCommandTypes(read(ARCHER_QUEEN_EVERY_FIELD));
-    // Location IDs use row order, which can change between table versions.
+    // The current row may retain a legacy ID after earlier locations were removed.
+    var location = tables().table("locations").row("PvP_spiritempress");
+    int legacy = location.intValue("LegacyGlobalId");
     ((ObjectNode) document.path("battle"))
-        .put("location", 15000000 + tables().table("locations").row("PvP_spiritempress").index());
+        .put("location", legacy != 0 ? legacy : 15000000 + location.index());
     return document;
   }
 
