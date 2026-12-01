@@ -140,6 +140,7 @@ public final class ClientSchema {
   private final Map<String, Map<String, Map<String, String>>> loaderKinds;
   private final AssetDatabase assetDatabase;
   private final String chaosManifest;
+  private final boolean manifestsByPath;
 
   private ClientSchema(JsonNode root, String digest) {
     this.digest = digest;
@@ -197,6 +198,11 @@ public final class ClientSchema {
                 database.path("data_class").asText(),
                 database.path("data_member").asText());
     chaosManifest = text(root.path("chaos_manifest"));
+    String order = root.path("manifest_order").asText("listed");
+    if (!order.equals("listed") && !order.equals("path")) {
+      throw new IllegalArgumentException("manifest_order " + order + ": listed or path");
+    }
+    manifestsByPath = order.equals("path");
   }
 
   /**
@@ -326,11 +332,21 @@ public final class ClientSchema {
   /**
    * The path of the chaos manifest in a content set, or null when this schema names none: from
    * client 17.456 the chaos content is no longer in the asset database but in data files that
-   * manifest lists, written as {@code data_manifest.toml} is, and loaded after it in its own order
-   * (the order is the manifest's, not verified against the client's loader).
+   * manifest lists, written as {@code data_manifest.toml} is.
    */
   public String chaosManifest() {
     return chaosManifest;
+  }
+
+  /**
+   * Whether the manifests' files load as one pool sorted by path ({@code manifest_order: path},
+   * client 17.456): every file either manifest lists, each once, in byte order of its path,
+   * whatever the listing order or repeats. Otherwise ({@code listed}, the default) the data
+   * manifest's files load in its order, a repeat loading the file again, and the chaos manifest's
+   * after them.
+   */
+  public boolean manifestsByPath() {
+    return manifestsByPath;
   }
 
   private static <V> Map<String, V> map(JsonNode node, Function<JsonNode, V> value) {

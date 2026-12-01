@@ -18,6 +18,8 @@
   "PREDEFINEDDECK": 12,
   "ROULETTEDECKPOOL": 221,
   "ROULETTEREGISTRY": 222,
+  "DRAFTPOOL": 226,
+  "DRAFTFORMAT": 227,
   "BATTLETIMELINE": 108,
   "DRAFTDECK": 68,
   "SPELL_OTHER": 28,
@@ -38,9 +40,16 @@
   "TOWER_SKIN_SET": 177,
   "AUGMENT": 212,
   "AUGMENT_WAVE": 213,
-  "FUSION": 219,
-  "CLIENT_ACTION": 220
+  "CLIENT_ACTION": 220,
+  "ROGUE_CARD_MOD": 229,
+  "ROGUE_DECK_MOD": 230,
+  "ROGUE_TOWER_MOD": 231,
+  "ROGUE_GLOBAL_MOD": 232,
+  "LOCATION": 15,
+  "ROGUE_MAP": 233,
+  "ROGUE_CARD": 234
  },
+ "manifest_order": "path",
  "registrations": [
   {
    "kind": "manifest files",

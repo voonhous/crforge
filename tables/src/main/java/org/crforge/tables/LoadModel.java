@@ -6,20 +6,26 @@
 
 package org.crforge.tables;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Every row of a data set as the client's loaders stack it, before any rule is applied: a row is a
  * stack of layers, one per source that touches it, in the order the client loads them - the table's
  * CSV row, its registered TOML section, then every manifest section with its name, in manifest
- * order, then every section of the chaos-config step's data assets with its name, in the config's
- * list order. Nothing is merged, inherited, patched or resolved here (that is {@link
- * TableResolver}).
+ * order, then (client 17.456 on) the chaos manifest's files likewise, then every section of the
+ * chaos-config step's data assets with its name, in the config's list order. A schema with {@code
+ * manifest_order: path} pools both manifests' files instead ({@link
+ * ClientSchema#manifestsByPath()}). Nothing is merged, inherited, patched or resolved here (that is
+ * {@link TableResolver}).
  *
  * <p>A CSV layer holds every column of its file, each as the column's cells down the row's lines
  * (null where a line is shorter); a TOML layer holds the keys its section sets, as the client's
@@ -77,6 +83,9 @@ final class LoadModel {
   /** data_manifest.toml as read. */
   final Map<String, Object> manifest;
 
+  /** The chaos manifest the schema names, as read, or null when it names none. */
+  final Map<String, Object> chaosManifest;
+
   private int layerCount;
 
   LoadModel(ClientSchema schema, GameFiles files) {
@@ -86,18 +95,43 @@ final class LoadModel {
     this.spellTables = schema.spellTables();
     this.patchTables = schema.patchTargets().keySet();
     this.manifest = ClientToml.read(files.text(GameFiles.MANIFEST));
+    String chaos = schema.chaosManifest();
+    this.chaosManifest = chaos == null ? null : ClientToml.read(files.text(chaos));
   }
 
   /**
-   * Builds the model: the registered files in registration order, then the manifest's files, then
-   * the chaos-config step's data assets, then the chaos manifest's files.
+   * Builds the model: the registered files in registration order, then the manifests' files (see
+   * {@link ClientSchema#manifestsByPath()}), then the chaos-config step's data assets.
    */
   LoadModel build() {
     registered();
-    manifestFiles(manifest, "manifest");
+    if (schema.manifestsByPath()) {
+      manifestPool();
+    } else {
+      manifestFiles(manifest, GameFiles.MANIFEST, "manifest");
+      chaosManifestFiles();
+    }
     chaosAssets();
-    chaosManifestFiles();
     return this;
+  }
+
+  /** Every file either manifest lists, once, in byte order of its path. */
+  private void manifestPool() {
+    Map<String, String[]> pool = new TreeMap<>(LoadModel::byteOrder);
+    for (String file : listedPaths(manifest, GameFiles.MANIFEST)) {
+      pool.putIfAbsent(file, new String[] {GameFiles.MANIFEST, "manifest"});
+    }
+    if (chaosManifest != null) {
+      for (String file : listedPaths(chaosManifest, schema.chaosManifest())) {
+        pool.putIfAbsent(file, new String[] {schema.chaosManifest(), "chaos"});
+      }
+    }
+    pool.forEach((file, from) -> manifestFile(file, from[0], from[1]));
+  }
+
+  private static int byteOrder(String a, String b) {
+    return Arrays.compareUnsigned(
+        a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
   }
 
   private void registered() {
@@ -191,40 +225,48 @@ final class LoadModel {
    * files, loaded after the chaos-config step as that step's data assets were before client 17.456.
    */
   private void chaosManifestFiles() {
-    String path = schema.chaosManifest();
-    if (path == null) {
-      return;
+    if (chaosManifest != null) {
+      manifestFiles(chaosManifest, schema.chaosManifest(), "chaos");
     }
-    String text = files.text(path);
-    if (text == null) {
-      throw new IllegalStateException(
-          "the schema names the chaos manifest " + path + ", which the set has not");
+  }
+
+  /**
+   * The paths a manifest lists, in its order, repeats kept.
+   *
+   * @throws IllegalStateException naming the manifest, for an entry that is not a table with a
+   *     string {@code Path}
+   */
+  static List<String> listedPaths(Map<String, Object> listing, String manifestPath) {
+    List<String> paths = new ArrayList<>();
+    for (Map.Entry<String, Object> entry : listing.entrySet()) {
+      if (!(entry.getValue() instanceof Map<?, ?> m) || !(m.get("Path") instanceof String path)) {
+        throw new IllegalStateException(
+            manifestPath + ": the entry " + entry.getKey() + " is not a table with a Path");
+      }
+      paths.add(path);
     }
-    manifestFiles(ClientToml.read(text), "chaos");
+    return paths;
+  }
+
+  private void manifestFiles(Map<String, Object> listing, String manifestPath, String source) {
+    for (String file : new LinkedHashSet<>(listedPaths(listing, manifestPath))) {
+      manifestFile(file, manifestPath, source);
+    }
   }
 
   @SuppressWarnings("unchecked")
-  private void manifestFiles(Map<String, Object> listing, String source) {
-    List<String> order = new ArrayList<>();
-    for (Object entry : listing.values()) {
-      String path = (String) ((Map<String, Object>) entry).get("Path");
-      if (!order.contains(path)) {
-        order.add(path);
-      }
+  private void manifestFile(String file, String manifestPath, String source) {
+    String text = files.text(file);
+    if (text == null) {
+      throw new IllegalStateException(manifestPath + " lists " + file + ", which the set has not");
     }
-    for (String file : order) {
-      String text = files.text(file);
-      if (text == null) {
-        throw new IllegalStateException("the manifest lists " + file + ", which the set has not");
+    Map<String, Object> doc = clientValues(ClientToml.read(text));
+    for (Map.Entry<String, Object> e : doc.entrySet()) {
+      String token = e.getKey();
+      if (tokens.containsKey(token) || token.equals(EXT)) {
+        typed(file, token, (Map<String, Object>) e.getValue(), source);
       }
-      Map<String, Object> doc = clientValues(ClientToml.read(text));
-      for (Map.Entry<String, Object> e : doc.entrySet()) {
-        String token = e.getKey();
-        if (tokens.containsKey(token) || token.equals(EXT)) {
-          typed(file, token, (Map<String, Object>) e.getValue(), source);
-        }
-        // any other token: the client faults on the section, which makes no row
-      }
+      // any other token: the client faults on the section, which makes no row
     }
   }
 

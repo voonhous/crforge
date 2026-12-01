@@ -18,6 +18,7 @@
   {"kind": "table", "id": 144, "files": ["csv_logic/characters_evo.toml"]}
  ],
  "chaos_manifest": "csv_logic/chaos/chaos_manifest.toml",
+ "manifest_order": "path",
  "patch_targets": {"144": 34},
  "spell_tables": [],
  "combined_characters": [34, 35],

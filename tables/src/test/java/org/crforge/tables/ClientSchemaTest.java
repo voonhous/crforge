@@ -77,6 +77,8 @@ class ClientSchemaTest {
     ClientSchema current = ClientSchema.load("17.456.261206");
     assertThat(current.chaosManifest()).isEqualTo("csv_logic/chaos/chaos_manifest.toml");
     assertThat(current.assetDatabase()).isNull();
+    assertThat(current.manifestsByPath()).isTrue();
+    assertThat(ClientSchema.load("16.635.13").manifestsByPath()).isFalse();
   }
 
   @Test

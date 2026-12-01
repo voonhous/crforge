@@ -56,7 +56,7 @@ public final class TableBuild {
     if (wanted.equals(readStamp(folder))) {
       return folder;
     }
-    GameFiles files = GameFiles.fetch(version, source, cache, schema.assetDatabase());
+    GameFiles files = GameFiles.fetch(version, source, cache, schema);
     Map<String, String> documents = decode(files, schema);
     Path parent = folder.getParent();
     Files.createDirectories(parent);

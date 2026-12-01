@@ -719,14 +719,11 @@ final class TableResolver {
    * A file the manifest lists more than once is loaded again at every later entry; each row it
    * touches gets the cascade again there, after every earlier entry's layers.
    */
-  @SuppressWarnings("unchecked")
   private List<Event> manifestRepeats() {
-    List<String> order = new ArrayList<>();
-    for (Object entry : model.manifest.values()) {
-      if (entry instanceof Map<?, ?> m && m.containsKey("Path")) {
-        order.add((String) ((Map<String, Object>) m).get("Path"));
-      }
+    if (schema.manifestsByPath()) {
+      return List.of(); // the pool loads a file once
     }
+    List<String> order = LoadModel.listedPaths(model.manifest, GameFiles.MANIFEST);
     Map<String, Integer> first = new HashMap<>();
     for (int i = 0; i < order.size(); i++) {
       first.putIfAbsent(order.get(i), i);
