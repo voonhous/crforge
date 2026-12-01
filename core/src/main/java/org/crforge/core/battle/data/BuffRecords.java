@@ -122,8 +122,8 @@ final class BuffRecords extends RowReader {
           "ProjectileEffect",
           "RemoveEffect",
           "Scale",
-          // 17.456 evaluates the expression in 0x12ad374; its callers are the view's
-          // scale fold (0x939048) and effect transforms (0x9383c8), not battle rules.
+          // 17.456 evaluates this expression for view scale and effect transforms;
+          // it does not affect battle rules.
           "ScaleExpression",
           "ShadowAlpha",
           "StatsTags",

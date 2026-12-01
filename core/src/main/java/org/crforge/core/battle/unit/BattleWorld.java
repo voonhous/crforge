@@ -408,8 +408,7 @@ public class BattleWorld implements HolderPasses {
     this.flagBits = EntityFlags.of(tables);
     this.records = new BattleRecords(tables);
     this.actions = new ActionRows(tables, records);
-    // 17.456 removed both switches and keeps their enabled behavior: movement
-    // visit 0x12fe818 and hit application 0x12f8370. Earlier clients read the
+    // 17.456 removed both switches and keeps their enabled behavior. Earlier clients read the
     // globals strictly; an absent row there still indicates incompatible data.
     boolean fixedRules = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
     holder.setActionCountdownBeforeCleanup(fixedRules);
@@ -3727,8 +3726,7 @@ public class BattleWorld implements HolderPasses {
 
   @Override
   public boolean repeatAfterPostHooks() {
-    // 17.456 0x12bf7fc tests both queue counts; 0x12b2fac repeats the drain
-    // and phase 3 until neither queue contains work.
+    // Client 17 repeats the drain and phase 3 until both queues are empty.
     return repeatDamageDrain && hits.hasQueuedDamageOrHealing();
   }
 

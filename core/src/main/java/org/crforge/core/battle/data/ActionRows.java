@@ -947,7 +947,7 @@ public final class ActionRows {
                   "PrefabAsset",
                   "OffsetZ",
                   "TargetOffsetZ",
-                  // 17.456's effect perform (0x11afe34) passes this only to the view.
+                  // 17.456's effect action passes this only to the view.
                   "AttachToProjectileTarget",
                   "PauseIfTrue")),
           // The Goblin Hut's life state: its spawns, their point and child, the filter its finder

@@ -415,8 +415,7 @@ class BattleChargeTest {
   }
 
   @Test
-  @DisplayName(
-      "a clear charge-fix global preserves the old recoil behavior only on client 16")
+  @DisplayName("a clear charge-fix global preserves the old recoil behavior only on client 16")
   void aClearChargeFixFollowsTheClientRules(@TempDir Path clear) throws IOException {
     List<int[]> steps = zapInTheRecoil(withChargeFix(clear, false));
     assertThat(stunnedInTheRecoil(steps)).as("steps in the recoil under the stun").isNotEmpty();
@@ -424,7 +423,8 @@ class BattleChargeTest {
       if (GameData.client17()) {
         assertThat(s[2]).as("client 17 always applies the charge fix").isZero();
       } else {
-        assertThat(s[2]).as("the charge in the recoil under the stun")
+        assertThat(s[2])
+            .as("the charge in the recoil under the stun")
             .isGreaterThanOrEqualTo(MovementState.CHARGE_COMPLETE);
       }
     }
@@ -436,8 +436,12 @@ class BattleChargeTest {
   void aMissingChargeFixFollowsTheClientRules(@TempDir Path folder) throws IOException {
     GameTables tables = withoutChargeFix(folder);
     if (GameData.client17()) {
-      assertThat(new Standard1v1Battle(tables).getWorld().getMovementGlobals()
-          .resetChargeDuringPushbackWhenMovementDisabled()).isTrue();
+      assertThat(
+              new Standard1v1Battle(tables)
+                  .getWorld()
+                  .getMovementGlobals()
+                  .resetChargeDuringPushbackWhenMovementDisabled())
+          .isTrue();
       return;
     }
     assertThatThrownBy(() -> new Standard1v1Battle(tables, Standard1v1Battle.DEFAULT_LEVEL, false))

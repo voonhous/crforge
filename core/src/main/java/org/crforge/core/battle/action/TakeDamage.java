@@ -21,9 +21,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  * entry, which tells the target's runs whether the hit is a Reflected one and lets it through to a
  * hidden target under DamagesHidden.
  *
- * <p>Client 17 calculates the amount and protection when the hit is queued. The damage entry
- * uses that settled amount without a second reduction; a source leaving before the drain does
- * not change it. The deferred calculations and source-loss refusals below describe client 16.
+ * <p>Client 17 calculates the amount and protection when the hit is queued. The damage entry uses
+ * that settled amount without a second reduction; a source leaving before the drain does not change
+ * it. The deferred calculations and source-loss refusals below describe client 16.
  *
  * <p>The level scaling is the card damage scaling of the source's own row: the amount times the
  * multiplier of the source row's rarity for the step of the source's level, over 100, on a 32-bit
@@ -87,9 +87,22 @@ public final class TakeDamage extends RowAction {
      *
      * @param crownTower true when the target is a crown tower
      */
-    public Damage(int baseDamage, int towerDamage, boolean reflected, boolean noProtection,
-        boolean noAmplification, boolean levelScaled, boolean damagesHidden) {
-      this(baseDamage, towerDamage, -1, reflected, noProtection, noAmplification, levelScaled,
+    public Damage(
+        int baseDamage,
+        int towerDamage,
+        boolean reflected,
+        boolean noProtection,
+        boolean noAmplification,
+        boolean levelScaled,
+        boolean damagesHidden) {
+      this(
+          baseDamage,
+          towerDamage,
+          -1,
+          reflected,
+          noProtection,
+          noAmplification,
+          levelScaled,
           damagesHidden);
     }
 

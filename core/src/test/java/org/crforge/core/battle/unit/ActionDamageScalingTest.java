@@ -8,7 +8,6 @@ package org.crforge.core.battle.unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.crforge.core.battle.Shipped.actionName;
 import static org.crforge.core.battle.Shipped.column;
 import static org.crforge.core.battle.Shipped.fields;
@@ -17,6 +16,7 @@ import static org.crforge.core.battle.Shipped.numbers;
 import static org.crforge.core.battle.Shipped.row;
 import static org.crforge.core.battle.Shipped.text;
 import static org.crforge.core.battle.Shipped.unitRow;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -122,12 +122,21 @@ class ActionDamageScalingTest {
     CharacterEntity tesla = battle.deploy(0, records.unit("Tesla"), LEVEL, 1, 9000, 20000, "tesla");
     List<Boolean> hiddenAtHit = new ArrayList<>();
     if (GameData.client17()) {
-      battle.getWorld().addObserver(new WorldObserver() {
-        @Override public void buffDamaged(int tick, WorldEntity target, BuffInstance buff,
-            int amount, int before, DamageResult result) {
-          hits.add(new Hit(tick, null, target, amount, result.landed()));
-        }
-      });
+      battle
+          .getWorld()
+          .addObserver(
+              new WorldObserver() {
+                @Override
+                public void buffDamaged(
+                    int tick,
+                    WorldEntity target,
+                    BuffInstance buff,
+                    int amount,
+                    int before,
+                    DamageResult result) {
+                  hits.add(new Hit(tick, null, target, amount, result.landed()));
+                }
+              });
     }
     // Deployed and hidden long before the cast: no enemy comes into its range.
     battle.placeAreaEffect(100, "Earthquake", LEVEL, 0, 9000, 20000, "quake");
@@ -149,23 +158,28 @@ class ActionDamageScalingTest {
     List<Hit> onTesla = hits.stream().filter(h -> h.target() == tesla).toList();
     // The hidden damage area the Earthquake's starting action spawns hits once a HitSpeed from its
     // HitSpeedOffset on, while its life lasts.
-    GameRow area = GameData.client17() ? row("area_effect_objects", "Earthquake")
-        : hiddenDamageArea();
+    GameRow area =
+        GameData.client17() ? row("area_effect_objects", "Earthquake") : hiddenDamageArea();
     int count;
     int scaled;
     if (GameData.client17()) {
       GameRow buff = row("character_buffs", text(area, "Buff"));
       count = number(area, "LifeDuration") / number(buff, "HitFrequency");
-      scaled = commonScaled(buff.value("Damage").get("BuildingDamage").asInt(),
-          PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
+      scaled =
+          commonScaled(
+              buff.value("Damage").get("BuildingDamage").asInt(),
+              PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
     } else {
       count = 0;
-      for (int at = number(area, "HitSpeedOffset"); at < number(area, "LifeDuration");
+      for (int at = number(area, "HitSpeedOffset");
+          at < number(area, "LifeDuration");
           at += number(area, "HitSpeed")) {
         count++;
       }
-      scaled = commonScaled(baseDamage(text(area, "OnHitAction")),
-          PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
+      scaled =
+          commonScaled(
+              baseDamage(text(area, "OnHitAction")),
+              PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
     }
     assertThat(onTesla).as("the hidden damage's hits on the Tesla").hasSize(count);
     assertThat(hiddenAtHit).as("the Tesla is hidden as each hit lands").containsOnly(true);
@@ -318,7 +332,8 @@ class ActionDamageScalingTest {
       "Earthquake's hidden damage hit queued on the last step before the tiebreaker, whose area the"
           + " tiebreaker's clearing removes, is dealt with no source and lands nothing")
   void hiddenDamageHitWhoseAreaTheClearingRemovedLandsNothing() {
-    assumeFalse(GameData.client17(),
+    assumeFalse(
+        GameData.client17(),
         "client 17 removed EarthquakeHiddenDamage and drains phase-3 damage on the same tick");
     int timeUp = timeUpTick();
     // The hidden damage area hits from the post-hook, so its hit is queued after the step's drain
@@ -377,15 +392,7 @@ class ActionDamageScalingTest {
     }
     // No Ladder battle reaches this outside the tiebreaker: an area leaves only at a cleanup after
     // its life, a step after its last hit is drained. It is made here by hand.
-    TakeDamage.Damage damage =
-        new TakeDamage.Damage(
-            100,
-            -1,
-            false,
-            false,
-            false,
-            true,
-            true);
+    TakeDamage.Damage damage = new TakeDamage.Damage(100, -1, false, false, false, true, true);
     battle.getWorld().getHits().queueActionDamage(quake, tesla, damage, 0);
     battle.getWorld().clearingRemoval(quake);
     assertThat(battle.getWorld().isHitsHeld()).isFalse();

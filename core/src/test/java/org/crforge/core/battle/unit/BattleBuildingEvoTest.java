@@ -191,9 +191,13 @@ class BattleBuildingEvoTest {
     GameRow buff = Shipped.row("character_buffs", "Tesla_EV1_WithDamage");
     assertThat(damage)
         .containsExactly(
-            21, Shipped.scaled(GameData.client17()
-                ? buff.value("Damage").get("TowerDamage").asInt()
-                : Shipped.number(buff, "CrownTowerDamagePerHit"), buff, LEVEL));
+            21,
+            Shipped.scaled(
+                GameData.client17()
+                    ? buff.value("Damage").get("TowerDamage").asInt()
+                    : Shipped.number(buff, "CrownTowerDamagePerHit"),
+                buff,
+                LEVEL));
     assertThat(targetsTesla)
         .containsEntry(20, true)
         .containsEntry(21, false)

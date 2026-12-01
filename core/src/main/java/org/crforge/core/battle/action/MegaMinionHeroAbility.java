@@ -256,7 +256,7 @@ public final class MegaMinionHeroAbility extends RowAction {
 
     private void refreshReturnLock(ActionHolder holder) {
       ReturnHost host = holder.getOwner().megaMinionReturnHost();
-      // Native 17 0x12e0e54: channel 0, priority 1000, flags 0, timeout 100ms.
+      // Client 17 requests channel 0, priority 1000, flags 0, timeout 100ms.
       host.locks().request(host.id(), host.id(), 0, 1000, 0, 100);
     }
 

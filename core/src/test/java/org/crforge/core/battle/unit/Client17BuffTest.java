@@ -108,7 +108,7 @@ class Client17BuffTest {
     target.queueHeal(source, new HealType(39, -1, 100, true), 1);
     assertThat(target.getHitPoints().getHitPoints()).isEqualTo(20);
     battle.getWorld().getHits().drainTypedHits();
-    // Native 0x13033e8 with a Common packed-level-10 cause: scale(39 + 1) = 102.
+    // With a Common packed-level-10 cause: scale(39 + 1) = 102.
     assertThat(target.getHitPoints().getHitPoints()).isEqualTo(122);
   }
 

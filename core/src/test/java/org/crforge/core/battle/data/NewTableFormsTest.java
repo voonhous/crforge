@@ -210,9 +210,12 @@ class NewTableFormsTest {
     assertThat(rows).isNotEmpty();
     for (String name : rows) {
       AreaEffectData effect = records.areaEffect(name);
-      assertThat(effect.onHitAction()).as(name)
-          .isEqualTo(tables.table("area_effect_objects").row(name).string("OnHitAction").isEmpty()
-              ? null : tables.table("area_effect_objects").row(name).string("OnHitAction"));
+      assertThat(effect.onHitAction())
+          .as(name)
+          .isEqualTo(
+              tables.table("area_effect_objects").row(name).string("OnHitAction").isEmpty()
+                  ? null
+                  : tables.table("area_effect_objects").row(name).string("OnHitAction"));
     }
     assertThat(records.areaEffect("BoostAOE_TrickOrTreat_Pekka").onHitSelfAction())
         .isEqualTo(

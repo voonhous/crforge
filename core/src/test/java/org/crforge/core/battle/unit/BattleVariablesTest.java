@@ -49,8 +49,12 @@ class BattleVariablesTest {
     Standard1v1Battle match =
         new Standard1v1Battle(GameData.tables(), Standard1v1Battle.DEFAULT_LEVEL, false);
     BattleWorld world = match.getWorld();
-    int unusedKey = GameData.tables().table("variables").rows().stream()
-        .mapToInt(row -> row.index()).max().orElse(0) + 1;
+    int unusedKey =
+        GameData.tables().table("variables").rows().stream()
+                .mapToInt(row -> row.index())
+                .max()
+                .orElse(0)
+            + 1;
     world.registerVariable("V1", unusedKey);
     TowerEntity king = tower(match, "KingTower_0_0");
     TowerEntity other = tower(match, "PrincessTower_0_1");

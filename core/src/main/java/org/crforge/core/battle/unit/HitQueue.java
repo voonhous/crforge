@@ -1152,13 +1152,13 @@ public final class HitQueue {
    * entry, which adds each one's damage to the entity's queued total and the drain empties:
    * travelling hits, direct hits, a projectile's hit on its one target, the shares of a character's
    * or a projectile's area and the hits of a buff's damage over time. A damage-taking action's hit
-   * is queued by an entry of its own, which adds nothing to the total, including client 17's
-   * entry that already holds its settled amount (native 0x1303770). The entity's hit points' own visit empties the
-   * total in the third component pass (see {@link #emptyQueuedTotal}), so a hit queued before it in
-   * the tick - a targeting visit's direct hit, an area's share - is not counted by a travelling hit
-   * flying in the post-hooks, though it is dealt at the drain all the same; held by crawled battles
-   * where a Hunter's volley met a target another unit's hit kills on the same step, each pellet
-   * that reaches it then stopping at it.
+   * is queued by an entry of its own, which adds nothing to the total, including client 17's entry
+   * that already holds its settled amount. The entity's hit points' own visit empties the total in
+   * the third component pass (see {@link #emptyQueuedTotal}), so a hit queued before it in the tick
+   * - a targeting visit's direct hit, an area's share - is not counted by a travelling hit flying
+   * in the post-hooks, though it is dealt at the drain all the same; held by crawled battles where
+   * a Hunter's volley met a target another unit's hit kills on the same step, each pellet that
+   * reaches it then stopping at it.
    *
    * <p>Client 16.635.1 asks no global here and keeps only this test; its globals table has no
    * V16_PROJECTILE_DAMAGE_BUG. Client 16.402.17 asked that global first and, with it clear, held
@@ -1396,11 +1396,20 @@ public final class HitQueue {
     if (settle && !target.acceptsTypedDamage(damage.damagesHidden())) {
       return;
     }
-    Integer settledAmount = settle
-        ? actionDamageAmount(target, source, areaSource, projectileSource, damage, added) : null;
+    Integer settledAmount =
+        settle
+            ? actionDamageAmount(target, source, areaSource, projectileSource, damage, added)
+            : null;
     queuedHits.add(
         new ActionDamageDue(
-            source, areaSource, projectileSource, target, damage, added, directionX, directionY,
+            source,
+            areaSource,
+            projectileSource,
+            target,
+            damage,
+            added,
+            directionX,
+            directionY,
             settledAmount));
   }
 
@@ -1429,9 +1438,19 @@ public final class HitQueue {
    */
   void queueAreaDamage(AreaEffectEntity source, WorldEntity target, AreaDamageType damage) {
     if (world.isSettleTypedDamageAtQueue()) {
-      queueActionDamage(source, target,
-          new TakeDamage.Damage(damage.baseDamage(), damage.towerDamage(), damage.buildingDamage(),
-              false, false, false, true, false), 0);
+      queueActionDamage(
+          source,
+          target,
+          new TakeDamage.Damage(
+              damage.baseDamage(),
+              damage.towerDamage(),
+              damage.buildingDamage(),
+              false,
+              false,
+              false,
+              true,
+              false),
+          0);
       return;
     }
     queuedHits.add(
@@ -1640,11 +1659,18 @@ public final class HitQueue {
 
   /** The inline damage pipeline, evaluated at queue time on client 17 and at drain on 16. */
   private static int actionDamageAmount(
-      WorldEntity target, WorldEntity source, AreaEffectEntity areaSource,
-      ProjectileEntity projectileSource, TakeDamage.Damage damage, int added) {
+      WorldEntity target,
+      WorldEntity source,
+      AreaEffectEntity areaSource,
+      ProjectileEntity projectileSource,
+      TakeDamage.Damage damage,
+      int added) {
     int amount = 0;
     if ((target.getView().getFlags() & target.getView().getFlagBits().noDamage()) == 0) {
-      amount = damage.amount(target.getTargetView().isCrownTowerTarget(), target.getTargetView().building()) + added;
+      amount =
+          damage.amount(
+                  target.getTargetView().isCrownTowerTarget(), target.getTargetView().building())
+              + added;
       if (damage.levelScaled() && source != null) {
         amount =
             LevelScaling.scale(
@@ -1721,18 +1747,23 @@ public final class HitQueue {
             ? null
             : due.projectileSource();
     TakeDamage.Damage damage = due.damage();
-    if (due.settledAmount() == null && damage.levelScaled()
+    if (due.settledAmount() == null
+        && damage.levelScaled()
         && (target.getView().getFlags() & target.getView().getFlagBits().noDamage()) == 0
-        && damage.amount(target.getTargetView().isCrownTowerTarget(),
-            target.getTargetView().building()) + due.added() != 0
+        && damage.amount(
+                    target.getTargetView().isCrownTowerTarget(), target.getTargetView().building())
+                + due.added()
+            != 0
         && ((source == null && due.source() != null)
             || (areaSource == null && due.areaSource() != null && !world.isHitsHeld()))) {
       throw new UnsupportedOperationException(
           "a damage-taking action's hit of an amount scaled by the level of a character or area"
               + " effect source no longer in the battle is not modelled");
     }
-    int amount = due.settledAmount() != null ? due.settledAmount()
-        : actionDamageAmount(target, source, areaSource, projectileSource, damage, due.added());
+    int amount =
+        due.settledAmount() != null
+            ? due.settledAmount()
+            : actionDamageAmount(target, source, areaSource, projectileSource, damage, due.added());
     int before = hitPointsOf(target);
     // The hit's cause: the area effect, the projectile or the character, building or tower.
     SpawnHost cause =

@@ -253,8 +253,8 @@ final class FilterRecords extends RowReader {
 
   /**
    * Client 17 separates the buff list from its source conditions. The shipped rows use
-   * CreatedByChecker, whose native case 0 (0x11171bc) checks the same creator/projectile-shooter
-   * IDs as the earlier ByChecker columns. Other conditions remain explicit refusals.
+   * CreatedByChecker, which checks the same creator/projectile-shooter IDs as the earlier ByChecker
+   * columns. Other conditions remain explicit refusals.
    */
   private Set<String> buffsFromAsker(GameRow row, String column) {
     if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {

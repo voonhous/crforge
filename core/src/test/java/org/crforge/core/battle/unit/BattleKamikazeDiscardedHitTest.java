@@ -241,8 +241,7 @@ class BattleKamikazeDiscardedHitTest {
   }
 
   @Test
-  @DisplayName(
-      "a missing skip global is refused on client 16 and always enabled on client 17")
+  @DisplayName("a missing skip global is refused on client 16 and always enabled on client 17")
   void withoutTheGlobal(@TempDir Path folder) throws IOException {
     GameTables tables = withoutSkip(folder);
     if (GameData.client17()) {

@@ -7,8 +7,8 @@
 package org.crforge.core.battle;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import java.util.ArrayList;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import org.crforge.core.battle.data.GameRow;

@@ -39,8 +39,8 @@ import org.crforge.core.fidelity.FidelityStatus;
  *   <li>every entity's running actions;
  *   <li>every entity's pending actions of phase 2;
  *   <li>every entity's post-hook;
- *   <li>the holder's after-post-hooks step, then every entity's pending actions of phase 3;
- *       client 17 repeats these passes while damage or healing remains queued;
+ *   <li>the holder's after-post-hooks step, then every entity's pending actions of phase 3; client
+ *       17 repeats these passes while damage or healing remains queued;
  *   <li>the holder post-pass;
  *   <li>cleanup and the end-of-tick action countdown over the live list. Version 16 cleans up
  *       first; version 17 counts down first, so newly admitted objects keep their full delay.
@@ -474,8 +474,7 @@ public class EntityHolder {
         entity.actions().endOfTick();
       }
       if (actionCountdownBeforeCleanup) {
-        // 17.456 0x12b2cf0 calls 0x12af6b0 for the live list at 0x12b3020,
-        // then calls the closing cleanup at 0x12b3044.
+        // Client 17 counts down the live list before the closing cleanup.
         cleanup();
       }
     } finally {

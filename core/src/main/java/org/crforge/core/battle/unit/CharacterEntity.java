@@ -4990,7 +4990,7 @@ public class CharacterEntity extends WorldEntity {
 
       @Override
       public boolean movementAllowed() {
-        // 17.456 0x12e0ff4..0x12e103c: active movement component, positive
+        // Client 17 requires an active movement component, positive
         // buff-scaled movement speed, neither NO_MOVE nor NO_MOVE_ALLOW_ATTRACT.
         return component(MOVEMENT_SLOT) != null
             && isActive(MOVEMENT_SLOT)

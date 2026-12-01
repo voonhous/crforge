@@ -150,11 +150,12 @@ class BattleAdapterTest {
           + " a unit that hides it but draws its own, or shows it, keeps a bar")
   void aHiddenHealthBar() {
     // The rows are read from the data, not named: the first that hides the default bar with no
-    // client action, and the first that hides it but starts client actions (its own bar).
+    // client action or starting action that could remove it, and the first with its own bar.
     String hidden =
         GameData.tables().table("characters").rows().stream()
             .filter(row -> row.bool("HideHealthbar"))
             .filter(row -> row.strings("OnStartingClientActions").isEmpty())
+            .filter(row -> row.string("OnStartingAction").isEmpty())
             .map(GameRow::name)
             .findFirst()
             .orElseThrow(() -> new AssertionError("no character row draws no bar at all"));

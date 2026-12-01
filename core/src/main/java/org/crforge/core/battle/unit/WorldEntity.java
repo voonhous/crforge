@@ -1681,7 +1681,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   public void queueHeal(ActionOwner cause, HealType type, int added) {
     int amount = type.amount(getTargetView().crownTower()) + added;
     if (type.levelScaling() && cause != null) {
-      // 17.456 0x13033e8 uses the cause's level/rarity; 0x11277d8 adds the
+      // Client 17 uses the cause's level/rarity and adds the
       // expression before scaling. A missing cause is Common level zero.
       amount =
           LevelScaling.scale(
@@ -3310,11 +3310,11 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     }
     int shieldBefore = hitPoints.getShield();
     DamageQueries queries = damageQueries(passesHidden, dealer, true, null, cause, reflected);
-    DamageResult result = world.isSettleTypedDamageAtQueue()
-        ? DamageApplication.settledTypedHit(
-            hitPoints, amount, 0, directionX, directionY, queries)
-        : DamageApplication.damage(
-            hitPoints, amount, 0, directionX, directionY, queries);
+    DamageResult result =
+        world.isSettleTypedDamageAtQueue()
+            ? DamageApplication.settledTypedHit(
+                hitPoints, amount, 0, directionX, directionY, queries)
+            : DamageApplication.damage(hitPoints, amount, 0, directionX, directionY, queries);
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
     return result;

@@ -73,8 +73,8 @@ class DamageEntryReductionTest {
     // The same Zap while the buff is listed.
     int reduced = firstHitOnHero(tables, records, "Zap", true);
 
-    assertThat(reduced).isEqualTo(GameData.client17()
-        ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
+    assertThat(reduced)
+        .isEqualTo(GameData.client17() ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
   }
 
   @Test
@@ -88,8 +88,8 @@ class DamageEntryReductionTest {
     int plain = firstHitOnHero(tables, records, "Poison", false);
     int reduced = firstHitOnHero(tables, records, "Poison", true);
 
-    assertThat(reduced).isEqualTo(GameData.client17()
-        ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
+    assertThat(reduced)
+        .isEqualTo(GameData.client17() ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
   }
 
   /**

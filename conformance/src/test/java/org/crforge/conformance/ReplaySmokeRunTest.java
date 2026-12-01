@@ -461,8 +461,17 @@ class ReplaySmokeRunTest {
     // Side 1 stands the Royal Chef's king row and two ChefTower rows, the Legendary selection's
     // RelativeLevel above their first.
     int chefLevel = towerLevel("King_ChefTowers", 0);
-    assertThat(first.get(3).path("row").asText()).isEqualTo("ChefTowerKing");
-    assertThat(first.get(3).path("hp").asInt()).isEqualTo(hitpointsAt("ChefTowerKing", 1));
+    String kingRow =
+        tables
+            .table("spawn_groups")
+            .row("King_ChefTowers")
+            .columns()
+            .get("Objects")
+            .get(0)
+            .path("Data")
+            .asText();
+    assertThat(first.get(3).path("row").asText()).isEqualTo(kingRow);
+    assertThat(first.get(3).path("hp").asInt()).isEqualTo(hitpointsAt(kingRow, 1));
     for (int i = 4; i <= 5; i++) {
       assertThat(first.get(i).path("row").asText()).isEqualTo("ChefTower");
       assertThat(first.get(i).path("hp").asInt()).isEqualTo(hitpointsAt("ChefTower", chefLevel));

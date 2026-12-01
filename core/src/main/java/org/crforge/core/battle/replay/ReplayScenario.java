@@ -1389,7 +1389,7 @@ public final class ReplayScenario {
     if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
       onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel", "drag");
       // 17.456 command 153 writes this optional input-style flag, but its battle
-      // executor (0x1049d50) does not read it. It does not change a card's play.
+      // executor does not read it. It does not change a card's play.
       if (body.has("drag") && !body.get("drag").isBoolean()) {
         throw new IllegalArgumentException(field + ".c.drag must be a boolean");
       }

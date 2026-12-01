@@ -300,7 +300,7 @@ public final class CardPlacement {
       int widthCells,
       boolean laneMirroredList) {
     boolean bottom = (side & 1) == 0;
-    // 17.456: construction 0x100d4a4 and getter 0x1168434 select !left when mirrored,
+    // 17.456 selects the right lane when mirrored,
     // otherwise bottom. In 16 the two flags were combined with OR.
     boolean turnX =
         laneMirroredList && mirrored
