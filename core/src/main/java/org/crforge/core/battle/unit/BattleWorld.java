@@ -378,6 +378,9 @@ public class BattleWorld implements HolderPasses {
    */
   @Getter private boolean skipKamikazeOnDiscardedHit;
 
+  /** Client 17 drains hits and healing queued by phase 3 again within the same tick. */
+  private boolean repeatDamageDrain;
+
   /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
@@ -406,6 +409,8 @@ public class BattleWorld implements HolderPasses {
     // visit 0x12fe818 and hit application 0x12f8370. Earlier clients read the
     // globals strictly; an absent row there still indicates incompatible data.
     boolean fixedRules = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
+    holder.setActionCountdownBeforeCleanup(fixedRules);
+    repeatDamageDrain = fixedRules;
     this.movementGlobals =
         movementGlobals.withResetChargeDuringPushbackWhenMovementDisabled(
             fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));
@@ -3714,6 +3719,13 @@ public class BattleWorld implements HolderPasses {
   public boolean pushByArea(WorldEntity victim, int fromX, int fromY, int distance) {
     return victim instanceof CharacterEntity character
         && character.pushedByAreaDamage(fromX, fromY, distance);
+  }
+
+  @Override
+  public boolean repeatAfterPostHooks() {
+    // 17.456 0x12bf7fc tests both queue counts; 0x12b2fac repeats the drain
+    // and phase 3 until neither queue contains work.
+    return repeatDamageDrain && hits.hasQueuedDamageOrHealing();
   }
 
   @Override

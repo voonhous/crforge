@@ -816,6 +816,8 @@ public final class ActionRows {
                   "ReturnOnTargetDeath",
                   "ReturnDelay",
                   "ReturnWarpAction",
+                  "ReturnRequiresLock",
+                  "DelayReturnIfMoveDisabled",
                   "WarpWindowActiveKey",
                   "WarpWindowOriginXKey",
                   "WarpWindowOriginYKey",
@@ -3614,6 +3616,11 @@ public final class ActionRows {
               .returnOnTargetDeath(bool(f, "ReturnOnTargetDeath"))
               .returnDelayMs(integer(f, "ReturnDelay"))
               .returnWarpRow(rowName(f.get("ReturnWarpAction")))
+              .returnRequiresLock(f.has("ReturnRequiresLock") ? bool(f, "ReturnRequiresLock")
+                  : GameVersions.CLIENT_17_456_DATA.contains(tables.version()))
+              .delayReturnIfMoveDisabled(f.has("DelayReturnIfMoveDisabled")
+                  ? bool(f, "DelayReturnIfMoveDisabled")
+                  : GameVersions.CLIENT_17_456_DATA.contains(tables.version()))
               .activeKey(
                   ActionContext.key(
                       text(f, "WarpWindowActiveKey", MegaMinionHeroAbility.DEFAULT_ACTIVE_KEY)))

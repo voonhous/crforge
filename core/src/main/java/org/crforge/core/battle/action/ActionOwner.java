@@ -316,13 +316,12 @@ public interface ActionOwner {
         action.name() + " on an owner other than a character, not modelled");
   }
 
-  /**
-   * What a mark's run, or its hand-over's, asks of the battle about the owner. Only a character
-   * runs one.
-   *
-   * @param action the row
-   * @return the owner's answers
-   */
+  /** The movement gate and self-lock used by a Mega Minion hero's return warp. */
+  default MegaMinionHeroAbility.ReturnHost megaMinionReturnHost() {
+    throw new UnsupportedOperationException("this owner cannot lock or gate a return warp");
+  }
+
+  /** What a mark's run, or its hand-over's, asks of its character owner. */
   default SetIndicatorOnTarget.Host markHost(BattleAction action) {
     throw new UnsupportedOperationException(
         action.name() + " on an owner other than a character, not modelled");

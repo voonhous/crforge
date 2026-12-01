@@ -9,6 +9,10 @@ package org.crforge.core.battle.unit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.crforge.core.battle.GameData;
+import org.crforge.core.battle.action.ActionHolder;
+import org.crforge.core.battle.action.ActionRow;
+import org.crforge.core.battle.action.Heal;
+import org.crforge.core.battle.data.GameVersions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -106,6 +110,21 @@ class Client17BuffTest {
     battle.getWorld().getHits().drainTypedHits();
     // Native 0x13033e8 with a Common packed-level-10 cause: scale(39 + 1) = 102.
     assertThat(target.getHitPoints().getHitPoints()).isEqualTo(122);
+  }
+
+  @Test
+  void client17DrainsHealingQueuedByTheLastActionPassBeforeTheTickEnds() {
+    Standard1v1Battle battle = battle();
+    CharacterEntity unit = knight(battle);
+    unit.getHitPoints().setHitPoints(20);
+    Heal heal = new Heal(ActionRow.builder().name("LateHeal").phase(3).build(),
+        () -> 0, new HealType(39, -1, 100, false));
+    unit.actionHolder().schedule(heal, ActionHolder.OWN_DELAY);
+    battle.getBattle().step();
+    boolean sameTick = GameVersions.CLIENT_17_456_DATA.contains(GameData.tables().version());
+    assertThat(unit.getHitPoints().getHitPoints()).isEqualTo(sameTick ? 59 : 20);
+    battle.getBattle().step();
+    assertThat(unit.getHitPoints().getHitPoints()).isEqualTo(59);
   }
 
   @Test

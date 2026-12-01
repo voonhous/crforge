@@ -1443,6 +1443,10 @@ public final class HitQueue {
    * death or the reference drop; a hit of a buff's damage over time; a circle's, a Kamikaze unit's,
    * a kill action's or a tiebreaker's clearing's kill; a reflect's damage.
    */
+  boolean hasQueuedDamageOrHealing() {
+    return !queuedHits.isEmpty() || !queuedHeals.isEmpty();
+  }
+
   void drainTypedHits() {
     for (int index = 0; index < queuedHeals.size(); index++) {
       BuffHealDue due = queuedHeals.get(index);

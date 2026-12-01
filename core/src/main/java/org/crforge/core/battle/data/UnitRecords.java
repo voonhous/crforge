@@ -346,6 +346,10 @@ final class UnitRecords extends RowReader {
           "OutOfChargesTID",
           "Stats",
           "StatsTags",
+          // Client 17 0x12ca4d4 also counts non-champion activations when this is set.
+          // The branch calls 0x1021750: per-card activation count and statistic 0x21.
+          // It changes reported statistics, not the activation's battle effects.
+          "CountsAsAbilityActivation",
           // How the ability button shows its charges.
           "HideChargesTextField",
           "KeepIconEvenWhenOutOfCharges",
