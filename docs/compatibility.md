@@ -21,6 +21,10 @@ It follows for the data too. The game only serves a data version to clients that
 
 Each bar runs from the day a client version was first seen to the required update the game server refused it from; the ranges, the data served and the battle rules followed are the ones in the tables below.
 
+## Client 17.456.261206: upgrade in progress
+
+The battle can load the new tables and replay format. Validation is still in progress; this is not yet a claim of tick-exact compatibility with client 17.456.261206. See [the upgrade evidence and remaining differences](client-17-upgrade.md). Version 16.635.8 retains its earlier rules.
+
 ## Reference client: 16.635.13
 
 The simulator's battle rules follow client 16.635.13 (`GameVersions.CLIENT_16_635_13`), from 2026-11-19. What it is compatible with:

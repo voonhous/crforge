@@ -108,12 +108,12 @@ final class BattleValidatorQueries implements ValidatorQueries {
     return world.entityOf(target.getEntity()).unkillable();
   }
 
-  /** The healing test: a buff the target carries heals at its first level. */
+  /** Client 17 tests the presence of a heal type; earlier clients test the level-zero amount. */
   @Override
   public boolean pendingDamageBuffHolds(TargetView target) {
     WorldEntity entity = world.entityOf(target.getEntity());
     for (BuffInstance instance : entity.getBuffs().items()) {
-      if (instance.getBuff().healPerSecond() >= 1) {
+      if (instance.getBuff().heal() != null || instance.getBuff().healPerSecond() >= 1) {
         return true;
       }
     }

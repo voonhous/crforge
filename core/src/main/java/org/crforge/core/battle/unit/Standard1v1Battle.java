@@ -28,6 +28,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.deploy.CardPlacement;
 import org.crforge.core.battle.deploy.DeployCard;
 import org.crforge.core.battle.deploy.InitialDelay;
@@ -1803,7 +1804,8 @@ public class Standard1v1Battle {
             side,
             maskEntities(target),
             SYMMETRICAL_DEPLOY_SNAP,
-            LANE_BASED_DEPLOY_SEQUENCE);
+            LANE_BASED_DEPLOY_SEQUENCE,
+            GameVersions.CLIENT_17_456_DATA.contains(world.getRecords().tables().version()));
     // In a match, the units carry the king's count of card plays before this one.
     int deployIndex = match != null ? match.side(side).getDeployCounter() : -1;
     // The cast id the play stamps on everything it makes: that same count in a match, else a cast
@@ -1983,7 +1985,8 @@ public class Standard1v1Battle {
         side,
         maskEntities(battle),
         SYMMETRICAL_DEPLOY_SNAP,
-        LANE_BASED_DEPLOY_SEQUENCE);
+        LANE_BASED_DEPLOY_SEQUENCE,
+        GameVersions.CLIENT_17_456_DATA.contains(world.getRecords().tables().version()));
   }
 
   /**

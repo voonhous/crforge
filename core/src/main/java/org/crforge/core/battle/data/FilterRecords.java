@@ -246,8 +246,29 @@ final class FilterRecords extends RowReader {
         .filterIgnoreResurrect(filterListOnly(listed, "IgnoreResurrect"))
         .includeCharactersWithData(Set.copyOf(row.strings("IncludeCharactersWithData")))
         .excludeCharactersWithData(Set.copyOf(row.strings("ExcludeCharactersWithData")))
-        .requireBuffsFromAsker(Set.copyOf(row.strings("FilterIfNotBuffedByChecker")))
-        .refuseBuffsFromAsker(Set.copyOf(row.strings("FilterIfBuffedByChecker")))
+        .requireBuffsFromAsker(buffsFromAsker(row, "FilterIfNotBuffed"))
+        .refuseBuffsFromAsker(buffsFromAsker(row, "FilterIfBuffed"))
         .build();
+  }
+
+  /**
+   * Client 17 separates the buff list from its source conditions. The shipped rows use
+   * CreatedByChecker, whose native case 0 (0x11171bc) checks the same creator/projectile-shooter
+   * IDs as the earlier ByChecker columns. Other conditions remain explicit refusals.
+   */
+  private Set<String> buffsFromAsker(GameRow row, String column) {
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      return Set.copyOf(row.strings(column + "ByChecker"));
+    }
+    List<String> buffs = row.strings(column);
+    List<String> conditions = row.strings(column + "Conditions");
+    if (!buffs.isEmpty() && !conditions.equals(List.of("CreatedByChecker"))) {
+      throw new UnsupportedOperationException(
+          row.name()
+              + " sets "
+              + column
+              + " without exactly CreatedByChecker, which is not modelled");
+    }
+    return Set.copyOf(buffs);
   }
 }

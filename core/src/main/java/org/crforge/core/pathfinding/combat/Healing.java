@@ -61,4 +61,27 @@ public final class Healing {
     }
     hp.setHitPoints(Math.min(cap, hp.getHitPoints() + amount));
   }
+
+  /**
+   * Client 17's typed heal. Its cap defaults to 100 percent and cannot lower existing over-heal;
+   * the shield and king-tower rules are unchanged.
+   */
+  public static void typedHeal(HitPoints hp, int amount, int maxHealPercent, boolean kingTower) {
+    if (amount < 1) {
+      return;
+    }
+    if (hp.getShield() >= 1) {
+      hp.setShield(Math.min(hp.getShieldMaximum(), hp.getShield() + amount));
+      return;
+    }
+    int before = hp.getHitPoints();
+    if (before < 1) {
+      return;
+    }
+    int cap =
+        kingTower && before < hp.getMaximum()
+            ? hp.getMaximum() - 1
+            : Math.max(before, hp.getMaximum() * maxHealPercent / 100);
+    hp.setHitPoints(Math.min(cap, before + amount));
+  }
 }

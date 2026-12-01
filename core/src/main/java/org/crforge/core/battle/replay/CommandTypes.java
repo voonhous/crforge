@@ -47,7 +47,7 @@ public record CommandTypes(String dataVersion, int play, int ability) {
     // the ability command, the one that reads the character it is given for (cgid); 124 and 178
     // build no command. The types it adds name neither a play nor an ability command, and are
     // refused like any type not mapped here. Client 16.635.13 numbers them as 16.635.1 does.
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
+    for (String version : GameVersions.BATTLE_DATA) {
       byVersion.put(version, new CommandTypes(version, 153, 189));
     }
     return Map.copyOf(byVersion);

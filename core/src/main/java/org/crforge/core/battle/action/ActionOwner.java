@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import org.crforge.core.battle.filter.FilterSubject;
 import org.crforge.core.battle.filter.ObjectCensus;
+import org.crforge.core.battle.unit.HealType;
 import org.crforge.core.pathfinding.combat.HitPoints;
 import org.crforge.core.pathfinding.combat.RarityTable;
 
@@ -21,6 +22,11 @@ public interface ActionOwner {
 
   /** The owner's hit points, or null for an owner without them. */
   HitPoints actionHitPoints();
+
+  /** Queues a client 17 heal on this owner before the tick's damage drain. */
+  default void queueHeal(HealType type, int added) {
+    throw new UnsupportedOperationException("this owner cannot queue healing");
+  }
 
   /**
    * The value a variable holds for the owner; for one never written, the variable's start value

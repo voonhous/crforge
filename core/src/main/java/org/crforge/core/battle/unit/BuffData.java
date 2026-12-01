@@ -24,6 +24,8 @@ import org.crforge.core.pathfinding.combat.RarityTable;
  * @param hitFrequency the time between two hits of its damage over time; 0 for none, below 0 for
  *     one hit on the first visit
  * @param damagePerSecond the damage over time at the first level, per second
+ * @param damage client 17's typed damage per hit, or null for none
+ * @param heal client 17's typed healing per hit, or null for none
  * @param crownTowerDamagePerHit a crown tower's damage per hit at the first level; 0 to use the
  *     percent
  * @param crownTowerDamagePercent how much more or less a crown tower takes, in percent
@@ -113,6 +115,8 @@ public record BuffData(
     int spawnSpeedMultiplier,
     int hitFrequency,
     int damagePerSecond,
+    BuffDamage damage,
+    HealType heal,
     int crownTowerDamagePerHit,
     int crownTowerDamagePercent,
     int characterCrownTowerDamagePercent,

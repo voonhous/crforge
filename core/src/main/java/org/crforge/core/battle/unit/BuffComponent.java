@@ -812,6 +812,10 @@ public final class BuffComponent implements BattleComponent {
    */
   private void overTime(BuffInstance instance, int period) {
     BuffData buff = instance.getBuff();
+    if (buff.damage() != null || buff.heal() != null) {
+      typedOverTime(instance);
+      return;
+    }
     int level = instance.getPackedLevel();
     int damage;
     int heal;
@@ -838,6 +842,38 @@ public final class BuffComponent implements BattleComponent {
     }
     if (heal >= 1 && entity.getHitPoints() != null) {
       world.getHits().dealBuffHeal(entity, instance, heal);
+    }
+  }
+
+  /** Client 17 uses per-hit amounts, independent of HitFrequency, and queues both kinds. */
+  private void typedOverTime(BuffInstance instance) {
+    BuffData buff = instance.getBuff();
+    int level = instance.getPackedLevel();
+    boolean tower = entity.getTargetView().crownTower();
+    BuffDamage type = buff.damage();
+    if (type != null && entity.acceptsTypedBuffDamage(type.damagesHidden())) {
+      int damage = type.amount(tower, entity.getTargetView().building());
+      damage = atLevel(buff, damage, level);
+      if (instance.getSource() instanceof WorldEntity source) {
+        damage = Math.max(damage * source.getBuffs().damagePercent() / PERCENT, 0);
+        if (tower) {
+          damage = Math.max(damage * source.getBuffs().crownTowerDamagePercent() / PERCENT, 0);
+        }
+      }
+      damage = Math.max(damageReduction(damage), 0);
+      if (damage >= 1) {
+        world.getHits().dealBuffDamage(entity, instance, damage);
+      }
+    }
+    HealType heal = buff.heal();
+    if (heal != null
+        && entity.getHitPoints() != null
+        && !(entity instanceof CharacterEntity character && character.isKamikazeHitEnded())) {
+      int amount = heal.amount(tower);
+      if (heal.levelScaling()) {
+        amount = atLevel(buff, amount, level);
+      }
+      world.getHits().queueBuffHeal(entity, instance, amount);
     }
   }
 

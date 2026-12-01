@@ -22,6 +22,7 @@ import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchSide;
@@ -1385,7 +1386,16 @@ public final class ReplayScenario {
     String field = "cmd[" + index + "]";
     JsonNode body = required(command, "c");
     onlyFields(command, field, "ct", "c");
-    onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
+    if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel", "drag");
+      // 17.456 command 153 writes this optional input-style flag, but its battle
+      // executor (0x1049d50) does not read it. It does not change a card's play.
+      if (body.has("drag") && !body.get("drag").isBoolean()) {
+        throw new IllegalArgumentException(field + ".c.drag must be a boolean");
+      }
+    } else {
+      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
+    }
     pin(body, "sid", "-1");
     int side = side(body, field, accounts);
     JsonNode item = required(body, "sel");

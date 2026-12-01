@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.unit.HealType;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.Healing;
@@ -23,6 +24,7 @@ public final class Heal extends RowAction {
 
   private final IntSupplier value;
   private final int maxOverHealPercent;
+  private final HealType type;
 
   /**
    * @param row the row's shared columns
@@ -33,6 +35,18 @@ public final class Heal extends RowAction {
     super(row);
     this.value = value;
     this.maxOverHealPercent = maxOverHealPercent;
+    this.type = null;
+  }
+
+  /** Client 17 queues a typed heal; its expression is an addition to the per-hit base amount. */
+  public Heal(ActionRow row, IntSupplier value, HealType type) {
+    super(row);
+    this.value = value;
+    this.type = type;
+    this.maxOverHealPercent = type.maxHealPercent();
+    if (type.levelScaling()) {
+      throw new UnsupportedOperationException("a level-scaled action heal is not modelled");
+    }
   }
 
   @Override
@@ -40,7 +54,11 @@ public final class Heal extends RowAction {
     ActionOwner owner = holder.getOwner();
     HitPoints hp = owner == null ? null : owner.actionHitPoints();
     if (hp != null) {
-      Healing.heal(hp, value.getAsInt(), maxOverHealPercent, owner.kingTower());
+      if (type == null) {
+        Healing.heal(hp, value.getAsInt(), maxOverHealPercent, owner.kingTower());
+      } else {
+        owner.queueHeal(type, value.getAsInt());
+      }
     }
     return null;
   }

@@ -289,7 +289,7 @@ public record ReplayFormat(
     for (String version : GameVersions.CLIENT_16_402_17_DATA) {
       byVersion.put(version, V16_402_18.forDataVersion(version));
     }
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
+    for (String version : GameVersions.BATTLE_DATA) {
       byVersion.put(version, V16_635_1.forDataVersion(version));
     }
     return Map.copyOf(byVersion);
@@ -302,7 +302,7 @@ public record ReplayFormat(
     for (String version : GameVersions.CLIENT_16_402_17_DATA) {
       byVersion.put(version, V14_593_1.forDataVersion(version));
     }
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
+    for (String version : GameVersions.BATTLE_DATA) {
       byVersion.put(version, V14_593_1.forDataVersion(version));
     }
     return Map.copyOf(byVersion);

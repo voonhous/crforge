@@ -357,6 +357,9 @@ public final class ScenarioWriter {
    * clients the simulator knows runs it.
    */
   private static String clientOf(String dataVersion) {
+    if (GameVersions.CLIENT_17_456_DATA.contains(dataVersion)) {
+      return GameVersions.CLIENT_17_456_261206;
+    }
     if (GameVersions.CLIENT_16_635_13_DATA.contains(dataVersion)) {
       return GameVersions.CLIENT_16_635_13;
     }

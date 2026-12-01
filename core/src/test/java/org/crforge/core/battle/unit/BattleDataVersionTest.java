@@ -52,7 +52,7 @@ class BattleDataVersionTest {
 
     assertThatThrownBy(() -> new Standard1v1Battle(older))
         .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("game client " + GameVersions.CLIENT_16_635_13)
+        .hasMessageContaining("the battle models data versions")
         .hasMessageContaining("does not play tables of data version 14.593.1");
   }
 
@@ -63,7 +63,7 @@ class BattleDataVersionTest {
 
     assertThatThrownBy(() -> new Standard1v1Battle(closed))
         .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("game client " + GameVersions.CLIENT_16_635_13)
+        .hasMessageContaining("the battle models data versions")
         .hasMessageContaining("does not play tables of data version 16.635.3");
   }
 

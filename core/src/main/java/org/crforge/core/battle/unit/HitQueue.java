@@ -445,6 +445,11 @@ public final class HitQueue {
    */
   private final List<QueuedHit> queuedHits = new ArrayList<>();
 
+  /** Client 17 drains healing in insertion order before draining damage. */
+  private record BuffHealDue(WorldEntity target, BuffInstance buff, int amount, int maxPercent) {}
+
+  private final List<BuffHealDue> queuedHeals = new ArrayList<>();
+
   /**
    * Where each entity's queued total starts in {@link #queuedHits}: the number of hits queued when
    * its hit points' own visit, in the third component pass, emptied its total this tick. A hit
@@ -1439,6 +1444,18 @@ public final class HitQueue {
    * a kill action's or a tiebreaker's clearing's kill; a reflect's damage.
    */
   void drainTypedHits() {
+    for (int index = 0; index < queuedHeals.size(); index++) {
+      BuffHealDue due = queuedHeals.get(index);
+      WorldEntity target = due.target();
+      if (target.getHitPoints() != null) {
+        int before = target.getHitPoints().getHitPoints();
+        target.takeTypedHeal(due.amount(), due.maxPercent());
+        if (due.buff() != null) {
+          world.getEvents().buffHealed(target, due.buff(), due.amount(), before);
+        }
+      }
+    }
+    queuedHeals.clear();
     queuedTotalStarts.clear();
     // The drain reads the queue's length again after each hit, so a hit queued while it runs - a
     // reflected attack's damage - is dealt in this drain too, after every hit queued before it.
@@ -2026,7 +2043,8 @@ public final class HitQueue {
       throw new UnsupportedOperationException(
           target.name() + " reflects and takes a buff's damage from a character, not modelled");
     }
-    DamageResult result = target.takeDamageOverTime(due.damage(), source);
+    DamageResult result =
+        target.takeDamageOverTime(due.damage(), source, due.buff().getBuff().damage());
     refuseBuffHitSource(target, source, result);
     reflect(target, (BattleEntity) source, before, result, 0, 0);
     world.getEvents().buffDamaged(target, due.buff(), due.damage(), before, result);
@@ -2109,6 +2127,16 @@ public final class HitQueue {
     int before = target.getHitPoints().getHitPoints();
     target.takeHeal(heal, buff.getBuff().allowedOverHealPercent());
     world.getEvents().buffHealed(target, buff, heal, before);
+  }
+
+  /** Queues client 17's per-hit healing for the healing pass before the damage drain. */
+  void queueBuffHeal(WorldEntity target, BuffInstance buff, int heal) {
+    queuedHeals.add(new BuffHealDue(target, buff, heal, buff.getBuff().heal().maxHealPercent()));
+  }
+
+  /** An action's typed heal shares the buff healing queue and drain. */
+  void queueActionHeal(WorldEntity target, int amount, int maxPercent) {
+    queuedHeals.add(new BuffHealDue(target, null, amount, maxPercent));
   }
 
   /**

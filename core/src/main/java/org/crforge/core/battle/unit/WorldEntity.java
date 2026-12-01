@@ -1496,16 +1496,35 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * entity is hidden, with no dedupe id and no heading.
    */
   DamageResult takeDamageOverTime(int damage, SpawnHost source) {
+    return takeDamageOverTime(damage, source, null);
+  }
+
+  /** The guards client 17 asks before adding a typed buff hit to the queue. */
+  boolean acceptsTypedBuffDamage(boolean passesHidden) {
+    DamageQueries queries = damageQueries(passesHidden);
+    return hitPoints != null
+        && !queries.damageForbidden()
+        && !queries.hidden()
+        && !queries.immune()
+        && !queries.untouchable();
+  }
+
+  /** Client 17's type skips the second protection reduction at the entry. */
+  DamageResult takeDamageOverTime(int damage, SpawnHost source, BuffDamage type) {
     if (hitPoints == null) {
       return DamageResult.NOTHING;
     }
     int shieldBefore = hitPoints.getShield();
     // A character or tower that applied the buff counts its hits.
+    DamageQueries queries =
+        damageQueries(
+            type != null && type.damagesHidden(),
+            source instanceof WorldEntity dealer ? dealer : null,
+            false);
     DamageResult result =
-        DamageApplication.overTime(
-            hitPoints,
-            damage,
-            damageQueries(false, source instanceof WorldEntity dealer ? dealer : null, false));
+        type == null
+            ? DamageApplication.overTime(hitPoints, damage, queries)
+            : DamageApplication.settledTypedHit(hitPoints, damage, 0, 0, 0, queries);
     shieldHit(damage, shieldBefore, source);
     refreshHitPoints();
     return result;
@@ -1650,6 +1669,20 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   void takeHeal(int amount, int overHealPercent) {
     Healing.heal(hitPoints, amount, overHealPercent, data.king());
     refreshHitPoints();
+  }
+
+  /** Client 17 never lowers existing over-heal when a lower-cap heal arrives. */
+  void takeTypedHeal(int amount, int maxHealPercent) {
+    Healing.typedHeal(hitPoints, amount, maxHealPercent, data.king());
+    refreshHitPoints();
+  }
+
+  @Override
+  public void queueHeal(HealType type, int added) {
+    world
+        .getHits()
+        .queueActionHeal(
+            this, type.amount(getTargetView().crownTower()) + added, type.maxHealPercent());
   }
 
   void refreshHitPoints() {
