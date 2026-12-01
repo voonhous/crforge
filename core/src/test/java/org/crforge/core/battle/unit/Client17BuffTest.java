@@ -117,8 +117,11 @@ class Client17BuffTest {
     Standard1v1Battle battle = battle();
     CharacterEntity unit = knight(battle);
     unit.getHitPoints().setHitPoints(20);
-    Heal heal = new Heal(ActionRow.builder().name("LateHeal").phase(3).build(),
-        () -> 0, new HealType(39, -1, 100, false));
+    Heal heal =
+        new Heal(
+            ActionRow.builder().name("LateHeal").phase(3).build(),
+            () -> 0,
+            new HealType(39, -1, 100, false));
     unit.actionHolder().schedule(heal, ActionHolder.OWN_DELAY);
     battle.getBattle().step();
     boolean sameTick = GameVersions.CLIENT_17_456_DATA.contains(GameData.tables().version());

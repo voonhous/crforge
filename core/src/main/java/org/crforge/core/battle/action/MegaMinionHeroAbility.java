@@ -88,7 +88,9 @@ public final class MegaMinionHeroAbility extends RowAction {
   /** The return's movement gate and self-lock, introduced in client 17. */
   public interface ReturnHost {
     int id();
+
     TargetLocks locks();
+
     boolean movementAllowed();
   }
 

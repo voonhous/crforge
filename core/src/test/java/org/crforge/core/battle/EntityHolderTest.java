@@ -234,15 +234,17 @@ class EntityHolderTest {
     holder.setActionCountdownBeforeCleanup(true);
     RecordingEntity first = new RecordingEntity("first");
     RecordingEntity late = new RecordingEntity("late");
-    first.duringPostHook = () -> {
-      first.removable = true;
-      holder.add(late);
-    };
+    first.duringPostHook =
+        () -> {
+          first.removable = true;
+          holder.add(late);
+        };
     holder.add(first);
 
     holder.tick(0);
 
-    assertThat(log).contains("first endOfTick")
+    assertThat(log)
+        .contains("first endOfTick")
         .doesNotContain("late endOfTick", "late preHook", "late postHook");
     assertThat(holder.entities()).containsExactly(late);
     log.clear();

@@ -191,7 +191,9 @@ public final class TargetLocks {
         best.put(request.target(), request);
       }
       for (Request request : best.values()) {
-        held.add(new Lock(request.target(), request.owner(), channel, request.flags(), request.timeout()));
+        held.add(
+            new Lock(
+                request.target(), request.owner(), channel, request.flags(), request.timeout()));
       }
     }
     for (List<Request> channel : requests) {

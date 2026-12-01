@@ -21,7 +21,6 @@ import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.TargetLocks;
 import org.crforge.core.battle.action.ActionContext;
 import org.crforge.core.battle.action.ActionHolder;
-import org.crforge.core.battle.action.MegaMinionHeroAbility;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AirToGround;
@@ -47,6 +46,7 @@ import org.crforge.core.battle.action.GuardHost;
 import org.crforge.core.battle.action.Knockback;
 import org.crforge.core.battle.action.LumberjackGhostWait;
 import org.crforge.core.battle.action.MegaKnightUppercut;
+import org.crforge.core.battle.action.MegaMinionHeroAbility;
 import org.crforge.core.battle.action.MusketeerSnipe;
 import org.crforge.core.battle.action.NetAttackHost;
 import org.crforge.core.battle.action.PopBalloons;
@@ -4979,19 +4979,26 @@ public class CharacterEntity extends WorldEntity {
   public MegaMinionHeroAbility.ReturnHost megaMinionReturnHost() {
     return new MegaMinionHeroAbility.ReturnHost() {
       @Override
-      public int id() { return getId(); }
+      public int id() {
+        return getId();
+      }
 
       @Override
-      public TargetLocks locks() { return world.locks(); }
+      public TargetLocks locks() {
+        return world.locks();
+      }
 
       @Override
       public boolean movementAllowed() {
         // 17.456 0x12e0ff4..0x12e103c: active movement component, positive
         // buff-scaled movement speed, neither NO_MOVE nor NO_MOVE_ALLOW_ATTRACT.
-        return component(MOVEMENT_SLOT) != null && isActive(MOVEMENT_SLOT)
+        return component(MOVEMENT_SLOT) != null
+            && isActive(MOVEMENT_SLOT)
             && getBuffs().speed(100) > 0
             && (getView().getFlags()
-                & (getView().getFlagBits().noMove() | getView().getFlagBits().noMoveAllowAttract())) == 0;
+                    & (getView().getFlagBits().noMove()
+                        | getView().getFlagBits().noMoveAllowAttract()))
+                == 0;
       }
     };
   }
