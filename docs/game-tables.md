@@ -45,6 +45,7 @@ The `tables` module keeps them, one file per client version: `tables/src/main/re
 | --- | --- |
 | `registrations` | the client's data load in order: each registration's kind, number and the files it loads (one the client makes twice is listed twice) |
 | `asset_database` | the asset database's file in a content set, the config asset the client reads from it after the manifest files, the config's list of data assets, and the asset types of the config and of a listed data asset; absent from a schema whose tables are read from the data files alone |
+| `chaos_manifest` | from client 17.456, which ships its chaos content as data files rather than in the asset database: the path of the manifest listing those files, written as `data_manifest.toml` is. Its files load after the manifest files (and after any asset database step), in the manifest's order, each as a manifest file is; that order is the manifest's own and is not verified against the client's loader. A set without the manifest the schema names is refused. Absent before 17.456 |
 | `type_tokens` | the table each `[TOKEN.Name]` section type goes to |
 | `ext_link` | when an EXT row is linked to its base: `at creation`, or `deferred` (on a later section that makes or extends the base, else after the last file) |
 | `classes` | every class of the client's data: its parent, whether its tables pick the class by `ClassType`, the `ClassType` that selects it, its tables, and the fields that name a row of another class |

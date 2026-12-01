@@ -90,12 +90,13 @@ final class LoadModel {
 
   /**
    * Builds the model: the registered files in registration order, then the manifest's files, then
-   * the chaos-config step's data assets.
+   * the chaos-config step's data assets, then the chaos manifest's files.
    */
   LoadModel build() {
     registered();
-    manifestFiles();
+    manifestFiles(manifest, "manifest");
     chaosAssets();
+    chaosManifestFiles();
     return this;
   }
 
@@ -185,10 +186,27 @@ final class LoadModel {
     }
   }
 
+  /**
+   * The chaos manifest's files, when the schema names one: listed as the data manifest lists its
+   * files, loaded after the chaos-config step as that step's data assets were before client 17.456.
+   */
+  private void chaosManifestFiles() {
+    String path = schema.chaosManifest();
+    if (path == null) {
+      return;
+    }
+    String text = files.text(path);
+    if (text == null) {
+      throw new IllegalStateException(
+          "the schema names the chaos manifest " + path + ", which the set has not");
+    }
+    manifestFiles(ClientToml.read(text), "chaos");
+  }
+
   @SuppressWarnings("unchecked")
-  private void manifestFiles() {
+  private void manifestFiles(Map<String, Object> listing, String source) {
     List<String> order = new ArrayList<>();
-    for (Object entry : manifest.values()) {
+    for (Object entry : listing.values()) {
       String path = (String) ((Map<String, Object>) entry).get("Path");
       if (!order.contains(path)) {
         order.add(path);
@@ -203,7 +221,7 @@ final class LoadModel {
       for (Map.Entry<String, Object> e : doc.entrySet()) {
         String token = e.getKey();
         if (tokens.containsKey(token) || token.equals(EXT)) {
-          typed(file, token, (Map<String, Object>) e.getValue(), "manifest");
+          typed(file, token, (Map<String, Object>) e.getValue(), source);
         }
         // any other token: the client faults on the section, which makes no row
       }

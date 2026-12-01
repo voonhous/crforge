@@ -139,6 +139,7 @@ public final class ClientSchema {
   private final Map<String, DataClass> classes;
   private final Map<String, Map<String, Map<String, String>>> loaderKinds;
   private final AssetDatabase assetDatabase;
+  private final String chaosManifest;
 
   private ClientSchema(JsonNode root, String digest) {
     this.digest = digest;
@@ -195,6 +196,7 @@ public final class ClientSchema {
                 database.path("config_list").asText(),
                 database.path("data_class").asText(),
                 database.path("data_member").asText());
+    chaosManifest = text(root.path("chaos_manifest"));
   }
 
   /**
@@ -319,6 +321,16 @@ public final class ClientSchema {
    */
   public AssetDatabase assetDatabase() {
     return assetDatabase;
+  }
+
+  /**
+   * The path of the chaos manifest in a content set, or null when this schema names none: from
+   * client 17.456 the chaos content is no longer in the asset database but in data files that
+   * manifest lists, written as {@code data_manifest.toml} is, and loaded after it in its own order
+   * (the order is the manifest's, not verified against the client's loader).
+   */
+  public String chaosManifest() {
+    return chaosManifest;
   }
 
   private static <V> Map<String, V> map(JsonNode node, Function<JsonNode, V> value) {
