@@ -1,0 +1,20 @@
+{
+  "content_version": "17.456.261206",
+  "battles": 19505,
+  "to_the_end": 98.9,
+  "ticks_agreed": 99.6,
+  "outcomes": {
+    "diagnostic_match": 19298,
+    "mismatch": 207
+  },
+  "first_failures": {
+    "mismatch $.entities[].hp": 72,
+    "mismatch $.entities[].x": 56,
+    "mismatch $.entities.length": 54,
+    "mismatch $.entities[].state": 12,
+    "mismatch $.entities[].side": 7,
+    "mismatch $.sides[].elixir": 6
+  },
+  "set": "0c724e0c13415cb8",
+  "commit": "a72e6f4c265a643a105ef3dc5208d97b71503c32"
+}
