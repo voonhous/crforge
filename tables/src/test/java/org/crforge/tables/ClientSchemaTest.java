@@ -26,7 +26,9 @@ import org.junit.jupiter.api.Test;
 class ClientSchemaTest {
 
   /** The client versions a schema ships for. */
-  private static final String[] CLIENT_VERSIONS = {"16.402.17", "16.635.1", "16.635.13"};
+  private static final String[] CLIENT_VERSIONS = {
+    "16.402.17", "16.635.1", "16.635.13", "17.456.261206"
+  };
 
   @Test
   @DisplayName("each shipped schema loads as the schema of its own client version")
@@ -64,6 +66,17 @@ class ClientSchemaTest {
     assertThat(database.config()).isEqualTo("logic/config");
     assertThat(database.configList()).isEqualTo("Files");
     assertThat(database.dataMember()).isEqualTo("data");
+  }
+
+  @Test
+  @DisplayName("a schema names the chaos manifest, or none")
+  void chaosManifest() {
+    assertThat(ClientSchema.load("test-1").chaosManifest()).isNull();
+    assertThat(ClientSchema.load("test-3").chaosManifest())
+        .isEqualTo("csv_logic/chaos/chaos_manifest.toml");
+    ClientSchema current = ClientSchema.load("17.456.261206");
+    assertThat(current.chaosManifest()).isEqualTo("csv_logic/chaos/chaos_manifest.toml");
+    assertThat(current.assetDatabase()).isNull();
   }
 
   @Test

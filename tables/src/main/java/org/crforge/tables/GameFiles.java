@@ -25,9 +25,10 @@ import org.tukaani.xz.LZMAInputStream;
  * The data files of one content set, decoded to text: every file its fingerprint lists under {@code
  * csv_logic/} and {@code csv_client/}, and {@code data_manifest.toml}, the files the client's table
  * loaders read; the tile maps under {@code tilemaps/}, which the locations table names by path
- * ({@code TileDataFileName}) and the table build writes beside the tables; and, when the client's
- * schema names the asset database, the data assets its chaos-config step loads from it ({@link
- * AssetDatabase}).
+ * ({@code TileDataFileName}) and the table build writes beside the tables; when the client's schema
+ * names the asset database, the data assets its chaos-config step loads from it ({@link
+ * AssetDatabase}); and, when the schema names a chaos manifest (client 17.456 on), that manifest,
+ * wherever the set has it.
  *
  * <p>A file as served is 5 bytes of LZMA properties, the 4-byte little-endian size of the decoded
  * text, then an LZMA1 stream without an end marker. The decoded text must have exactly the declared
@@ -74,15 +75,14 @@ record GameFiles(
    *     decode
    */
   static GameFiles fetch(
-      DataVersion version,
-      AssetSource source,
-      AssetCache cache,
-      ClientSchema.AssetDatabase assetDatabase)
+      DataVersion version, AssetSource source, AssetCache cache, ClientSchema schema)
       throws IOException {
+    ClientSchema.AssetDatabase assetDatabase = schema.assetDatabase();
+    String chaosManifest = schema.chaosManifest();
     Fingerprint fingerprint = cache.fingerprint(source, version.contentSha());
     Map<String, String> texts = new TreeMap<>();
     for (Fingerprint.Entry entry : fingerprint.files()) {
-      if (!read(entry.path())) {
+      if (!read(entry.path()) && !entry.path().equals(chaosManifest)) {
         continue;
       }
       byte[] raw = cache.file(source, version.contentSha(), entry);
@@ -94,6 +94,14 @@ record GameFiles(
     }
     if (!texts.containsKey(MANIFEST)) {
       throw new IOException("the fingerprint of " + version.contentSha() + " lists no " + MANIFEST);
+    }
+    if (chaosManifest != null && !texts.containsKey(chaosManifest)) {
+      throw new IOException(
+          "the fingerprint of "
+              + version.contentSha()
+              + " lists no "
+              + chaosManifest
+              + ", the chaos manifest the client schema names");
     }
     List<AssetDatabase.DataAsset> chaos = List.of();
     if (assetDatabase != null) {

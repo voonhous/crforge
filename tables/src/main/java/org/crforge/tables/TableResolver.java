@@ -39,7 +39,8 @@ import org.crforge.tables.LoadModel.ModelRow;
  *       the base row's layers and the patch body on top, operators resolved against the base;
  *   <li>an inline table in a reference column becomes an embedded row of the target table, named by
  *       its Name key or {@code <row>_<column>} ({@code <row>_<column><index>} for a list element),
- *       replacing a row of that name; the rule composes;
+ *       replacing a row of that name; only the inline table the column is read from counts, so one
+ *       a higher layer replaces makes no row; the rule composes;
  *   <li>a column is typed by its reader: CSV cells by the column's declared type, TOML values by
  *       the kind the class's loader reads the column with.
  * </ul>
@@ -658,7 +659,7 @@ final class TableResolver {
     }
   }
 
-  /** One event of the load in order: a layer added, or a repeated manifest file loaded again. */
+  /** One event of the load in order: a layer added (a manifest file listed again adds its own). */
   private record Event(double at, Row row, Layer layer) {}
 
   /**
@@ -675,11 +676,9 @@ final class TableResolver {
       }
     }
     events.sort(Comparator.comparingDouble(Event::at));
-    events.addAll(manifestRepeats());
-    events.sort(Comparator.comparingDouble(Event::at));
     Map<String, LinkedHashMap<String, String>> pending = new LinkedHashMap<>();
     for (Event e : events) {
-      if (e.layer() == null || !e.layer().source.equals("ext")) {
+      if (!e.layer().source.equals("ext")) {
         cascade(e.row(), e.at(), pending);
       } else {
         pending
@@ -713,57 +712,6 @@ final class TableResolver {
     pending.forEach(
         (table, waiting) ->
             waiting.keySet().forEach(name -> rows.get(List.of(table, name)).link = "unlinked"));
-  }
-
-  /**
-   * A file the manifest lists more than once is loaded again at every later entry; each row it
-   * touches gets the cascade again there, after every earlier entry's layers.
-   */
-  @SuppressWarnings("unchecked")
-  private List<Event> manifestRepeats() {
-    List<String> order = new ArrayList<>();
-    for (Object entry : model.manifest.values()) {
-      if (entry instanceof Map<?, ?> m && m.containsKey("Path")) {
-        order.add((String) ((Map<String, Object>) m).get("Path"));
-      }
-    }
-    Map<String, Integer> first = new HashMap<>();
-    for (int i = 0; i < order.size(); i++) {
-      first.putIfAbsent(order.get(i), i);
-    }
-    Map<String, List<Event>> byFile = new LinkedHashMap<>();
-    for (Row row : rows.values()) {
-      for (Layer l : row.own) {
-        if (first.containsKey(l.file)) {
-          byFile.computeIfAbsent(l.file, k -> new ArrayList<>()).add(new Event(l.seq, row, l));
-        }
-      }
-    }
-    List<Event> out = new ArrayList<>();
-    for (int position = 0; position < order.size(); position++) {
-      String file = order.get(position);
-      if (first.get(file) == position) {
-        continue;
-      }
-      double before = 0;
-      boolean any = false;
-      for (Map.Entry<String, List<Event>> f : byFile.entrySet()) {
-        if (first.get(f.getKey()) < position) {
-          for (Event e : f.getValue()) {
-            before = any ? Math.max(before, e.at()) : e.at();
-            any = true;
-          }
-        }
-      }
-      double at = before + 0.5;
-      for (Event e : byFile.getOrDefault(file, List.of())) {
-        if (e.layer().source.equals("ext")) {
-          continue;
-        }
-        out.add(new Event(at, e.row(), null));
-      }
-    }
-    return out;
   }
 
   private void cascade(Row row, double seq, Map<String, LinkedHashMap<String, String>> pending) {
@@ -870,13 +818,25 @@ final class TableResolver {
     return actionColumns.contains(column) ? actionTable : null;
   }
 
+  /**
+   * Embeds the inline tables of the row's reference columns, each from the layer the column is read
+   * from (the top one that sets it): an inline table a higher layer replaces, an inherited one an
+   * EXT row names another action for included, makes no row.
+   */
   @SuppressWarnings("unchecked")
   private void embed(Row row) {
-    for (Layer l : row.stack()) {
+    List<Layer> stack = row.stack();
+    Map<String, Layer> answering = new HashMap<>();
+    for (Layer l : stack) {
+      for (String column : l.values.keySet()) {
+        answering.put(column, l);
+      }
+    }
+    for (Layer l : stack) {
       for (Map.Entry<String, Object> e : new ArrayList<>(l.values.entrySet())) {
         String column = e.getKey();
         String target = referenceTarget(column);
-        if (target == null) {
+        if (target == null || answering.get(column) != l) {
           continue;
         }
         Object v = e.getValue();
