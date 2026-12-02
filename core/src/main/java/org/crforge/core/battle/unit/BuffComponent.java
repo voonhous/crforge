@@ -23,6 +23,7 @@ import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.expression.Expression;
 import org.crforge.core.battle.expression.ExpressionCompiler;
 import org.crforge.core.battle.expression.ExpressionEvaluator;
+import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -45,7 +46,9 @@ import org.crforge.core.pathfinding.target.TargetingState;
  * has ended with no Kamikaze time. Otherwise an instance of the same row is refreshed instead of a
  * second one listed: any instance of the row, or with stacking only the one the same source
  * applied, or for a buff specific to a player only one from the same side. A refresh keeps the
- * longer time, growing the whole by the difference, and the higher level. A buff added as an
+ * longer time, growing the whole by the difference, and the higher level; on client 17 an
+ * application from a source gives the instance the highest level among the sources' latest
+ * applications still running instead (see {@link BuffInstance#applyFromSource}). A buff added as an
  * individual one, as Dark Magic's are, refreshes nothing. With nothing to refresh a new instance is
  * listed last, its level packed against the buff's rarity. A buff with a death spawn that would
  * make another with a death spawn give way is refused.
@@ -402,7 +405,11 @@ public final class BuffComponent implements BattleComponent {
         int before = instance.getRemaining();
         int totalBefore = instance.getTotal();
         int levelBefore = instance.getPackedLevel();
-        instance.refresh(time, level);
+        if (world.isBuffLevelBySource() && source != null) {
+          instance.refreshFromSource(time, level, sourceKey(source));
+        } else {
+          instance.refresh(time, level);
+        }
         if (instance.getRemaining() != before
             || instance.getTotal() != totalBefore
             || instance.getPackedLevel() != levelBefore) {
@@ -443,6 +450,9 @@ public final class BuffComponent implements BattleComponent {
     if (create) {
       BuffInstance instance =
           new BuffInstance(world.nextBuffKey(), buff, time, level, source, side, parent);
+      if (world.isBuffLevelBySource() && source != null) {
+        instance.applyFromSource(sourceKey(source), time, level);
+      }
       items.add(instance);
       onListed(instance);
       // A buff that gives a charge range resets the charge, now that it is listed.
@@ -453,6 +463,25 @@ public final class BuffComponent implements BattleComponent {
       world.getEvents().buffApplied(entity, instance);
     }
     handOver(buff, time, packedLevel, source, side, parent);
+  }
+
+  /**
+   * The key client 17 keeps a source's applications of an instance under (see {@link
+   * BuffInstance#applyFromSource}): a projectile's is the id of the entity that launched it, kept
+   * after that has left the battle, so every shot of one unit shares its entry; a projectile with
+   * no launcher counts as itself; any other source's is its own id.
+   *
+   * @param source what applies the buff
+   */
+  static int sourceKey(SpawnHost source) {
+    if (source instanceof ProjectileEntity projectile && projectile.getOwnerId() != 0) {
+      return projectile.getOwnerId();
+    }
+    if (source instanceof BattleEntity entity) {
+      return entity.getId();
+    }
+    throw new UnsupportedOperationException(
+        source.name() + " applies a buff, a source with no id, which is not modelled");
   }
 
   /**

@@ -1394,6 +1394,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   It keeps the longer time and the higher level. Otherwise it lists a new instance at the level re-based on the buff's rarity.
 
+  On client 17.456 an application from a source sets the level another way. The instance keeps each source's latest application, found by the source (a shot by the unit that fired it, even after that unit has left), with its time and level, listed as the instance is listed and taken again at each refresh. Each visit takes 50 ms off each application's time and drops it at 0. After each application from a source the instance takes the highest level among the applications whose time is not 0. So a Witch Mother whose level an evolved Electro Giant's pulse lowered lowers her curse with her next shot, and its hog takes the lower level, unless another source's higher application is still running. An application with no source keeps the higher level, as on client 16.635.13 (data version 16.635.8), where every application does.
+
   Its visit, in the fourth component pass:
 
   - takes 50 ms off each instance from the last

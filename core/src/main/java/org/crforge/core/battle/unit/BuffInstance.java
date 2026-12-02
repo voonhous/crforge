@@ -6,10 +6,14 @@
 
 package org.crforge.core.battle.unit;
 
+import java.util.ArrayList;
+import java.util.List;
+import lombok.AccessLevel;
 import lombok.Getter;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.spawn.SpawnHost;
+import org.crforge.core.pathfinding.combat.PackedLevel;
 
 /**
  * One buff listed on an entity: its row, what is left of its time, its level, what applied it, and
@@ -56,6 +60,13 @@ public final class BuffInstance {
    * after the projectile has gone; -1 when no projectile applied it, or one with no launcher left.
    */
   private int sourceLauncherId = -1;
+
+  /**
+   * Client 17: each source's latest application, in the order the sources first applied it (see
+   * {@link #applyFromSource}); null until a source applies it under client 17's rules.
+   */
+  @Getter(AccessLevel.NONE)
+  private List<SourceApplication> sourceApplications;
 
   /**
    * The entity whose removal, or whose being removable, removes it: the area effect that applied a
@@ -122,6 +133,14 @@ public final class BuffInstance {
     copy.hitCounter = hitCounter;
     copy.sourceLauncherId = sourceLauncherId;
     copy.castId = castId;
+    // The sources' applications are part of the instance's state, read back with it.
+    if (sourceApplications != null) {
+      copy.sourceApplications = new ArrayList<>();
+      for (SourceApplication application : sourceApplications) {
+        copy.sourceApplications.add(
+            new SourceApplication(application.key, application.time, application.packedLevel));
+      }
+    }
     // The copy is the original's list read back: the spawner's three counters go with it only for a
     // row with a spawn, and a row without one keeps what the constructor set.
     if (buff.spawnObject() != null) {
@@ -154,12 +173,73 @@ public final class BuffInstance {
    * runs out, and lengthens the whole time by the difference; a higher level replaces the level.
    */
   void refresh(int time, int packedLevel) {
+    refreshTime(time);
+    if ((byte) this.packedLevel < (byte) packedLevel) {
+      this.packedLevel = packedLevel;
+    }
+  }
+
+  /**
+   * Client 17's re-application from a source: the time as {@link #refresh} takes it, and the level
+   * from the sources' applications, this one's included (see {@link #applyFromSource}), in place of
+   * the higher of the two.
+   *
+   * @param time the application's time, in milliseconds
+   * @param packedLevel its level, packed against the buff's rarity
+   * @param sourceKey the source's key (see {@link BuffComponent})
+   */
+  void refreshFromSource(int time, int packedLevel, int sourceKey) {
+    refreshTime(time);
+    applyFromSource(sourceKey, time, packedLevel);
+  }
+
+  /** A longer time replaces the remaining one, never on an instance that never runs out. */
+  private void refreshTime(int time) {
     if (time > remaining && remaining != FOREVER) {
       total += time - remaining;
       remaining = time;
     }
-    if ((byte) this.packedLevel < (byte) packedLevel) {
-      this.packedLevel = packedLevel;
+  }
+
+  /**
+   * Client 17: a source's application, as the instance is listed or applied again. The source's
+   * entry, found by its key or added last, takes the application's time and level, whatever it
+   * held; then the instance's level becomes the highest level among the entries whose time is not
+   * 0, the first of them taken as it is and a later one only when higher. An entry's time is
+   * stepped down on each visit and the entry is dropped once it reaches 0 (see {@link #step}); the
+   * level is not taken again then, only at the next application from a source.
+   *
+   * @param sourceKey the source's key (see {@link BuffComponent})
+   * @param time the application's time, in milliseconds, or {@link #FOREVER}
+   * @param packedLevel its level, packed against the buff's rarity
+   */
+  void applyFromSource(int sourceKey, int time, int packedLevel) {
+    if (sourceApplications == null) {
+      sourceApplications = new ArrayList<>();
+    }
+    SourceApplication entry = null;
+    for (SourceApplication application : sourceApplications) {
+      if (application.key == sourceKey) {
+        entry = application;
+        break;
+      }
+    }
+    if (entry == null) {
+      sourceApplications.add(new SourceApplication(sourceKey, time, packedLevel));
+    } else {
+      entry.time = time;
+      entry.packedLevel = packedLevel;
+    }
+    boolean found = false;
+    for (SourceApplication application : sourceApplications) {
+      if (application.time == 0) {
+        continue;
+      }
+      if (!found
+          || PackedLevel.level(application.packedLevel) > PackedLevel.level(this.packedLevel)) {
+        this.packedLevel = application.packedLevel;
+      }
+      found = true;
     }
   }
 
@@ -176,10 +256,25 @@ public final class BuffInstance {
     remaining = 0;
   }
 
-  /** One visit's step of its time: 50 ms off, never below 0; one that never runs out keeps it. */
+  /**
+   * One visit's step of its time: 50 ms off, never below 0; one that never runs out keeps it. Each
+   * source's application (client 17) steps its own time the same way, from the last to the first, a
+   * negative time kept, and is dropped once its time is 0.
+   */
   void step(int stepMs) {
     if (remaining != FOREVER) {
       remaining = Math.max(remaining, stepMs) - stepMs;
+    }
+    if (sourceApplications != null) {
+      for (int i = sourceApplications.size() - 1; i >= 0; i--) {
+        SourceApplication application = sourceApplications.get(i);
+        if (application.time >= 0) {
+          application.time = Math.max(application.time, stepMs) - stepMs;
+        }
+        if (application.time == 0) {
+          sourceApplications.remove(i);
+        }
+      }
     }
   }
 
@@ -269,5 +364,23 @@ public final class BuffInstance {
   /** The source that left the battle is forgotten; the instance stays. */
   void forgetSource() {
     source = null;
+  }
+
+  /** Client 17: a source's latest application of the instance. */
+  private static final class SourceApplication {
+    /** The source's key. */
+    private final int key;
+
+    /** The application's time, stepped down on each visit; negative for one that never runs out. */
+    private int time;
+
+    /** The application's level, packed against the buff's rarity. */
+    private int packedLevel;
+
+    SourceApplication(int key, int time, int packedLevel) {
+      this.key = key;
+      this.time = time;
+      this.packedLevel = packedLevel;
+    }
   }
 }
