@@ -24,6 +24,49 @@ class ReplayScenarioTest {
 
   private static GameTables tables;
 
+  @Test
+  void acceptsOnlyTheQualifiedClient17PlayerSentinels() {
+    for (String name : List.of("rgptwhl", "rgptwhr")) {
+      ObjectNode scenario = fit(Scenarios.knight());
+      var entry = (ObjectNode) scenario.path("battle").path("hbd").get(0);
+      entry.put(name, -1);
+      var mapping = new ReplayScenario(tables);
+      if (org.crforge.core.battle.data.GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+        mapping.translate(scenario);
+        assertThat(mapping.mapping()).containsEntry("battle.hbd[0]." + name, "pinned: -1");
+        entry.put(name, 0);
+      }
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("battle.hbd[0]." + name);
+    }
+  }
+
+  @Test
+  void acceptsOnlyTheEmptyClient17InputSummary() {
+    ObjectNode scenario = fit(Scenarios.knight());
+    var mapping = new ReplayScenario(tables);
+    // Existing recordings and generated cases need not include the new recorder field.
+    mapping.translate(scenario);
+    scenario.putArray("input_summary");
+    if (org.crforge.core.battle.data.GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      mapping.translate(scenario);
+      assertThat(mapping.mapping()).containsEntry("input_summary", "pinned: []");
+      scenario.withArray("input_summary").addObject().put("unmapped", 1);
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("input_summary");
+      scenario.putNull("input_summary");
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("input_summary");
+    } else {
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("input_summary");
+    }
+  }
+
   @BeforeAll
   static void loadTables() {
     tables = GameTables.loadConfigured();

@@ -530,18 +530,26 @@ public final class ReplayScenario {
       pin(scenario, "evt", "[]");
     }
     format.rootPins().forEach((field, value) -> pin(scenario, field, value));
+    format
+        .optionalRootPins()
+        .forEach(
+            (field, value) -> {
+              if (scenario.has(field)) pin(scenario, field, value);
+            });
     onlyFields(
         scenario,
         "$",
         with(
             format.rootPins().keySet(),
-            "rndSeed",
-            "time",
-            "endTick",
-            "battle",
-            "cmd",
-            "evt",
-            ReplayCapture.FIELD));
+            with(
+                format.optionalRootPins().keySet(),
+                "rndSeed",
+                "time",
+                "endTick",
+                "battle",
+                "cmd",
+                "evt",
+                ReplayCapture.FIELD)));
     JsonNode battle = required(scenario, "battle");
     onlyFields(
         battle,
@@ -895,9 +903,17 @@ public final class ReplayScenario {
       onlyFields(
           entry,
           field,
-          format.excludedEvolutions()
-              ? with(format.playerData(), ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD)
-              : format.playerData().toArray(String[]::new));
+          with(
+              format.optionalPlayerPins().keySet(),
+              format.excludedEvolutions()
+                  ? with(format.playerData(), ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD)
+                  : format.playerData().toArray(String[]::new)));
+      format
+          .optionalPlayerPins()
+          .forEach(
+              (name, expected) -> {
+                if (entry.has(name)) pin(entry, name, expected, field + "." + name);
+              });
       if (format.excludedEvolutions()) {
         excludedEvolutions.add(excludedEvolutions(entry, field));
       }
@@ -2061,13 +2077,17 @@ public final class ReplayScenario {
 
   /** Accepts only the value the mapping was established on. */
   private void pin(JsonNode node, String field, String expected) {
+    pin(node, field, expected, field);
+  }
+
+  private void pin(JsonNode node, String field, String expected, String where) {
     JsonNode value = required(node, field);
     if (!value.toString().equals(expected)) {
       refuse(
-          "a value of " + field + " other than " + expected + ", which has no production input",
-          field + "=" + value);
+          "a value of " + where + " other than " + expected + ", which has no production input",
+          where + "=" + value);
     }
-    mapping.put(field, "pinned: " + expected);
+    mapping.put(where, "pinned: " + expected);
   }
 
   /**
