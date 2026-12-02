@@ -215,6 +215,38 @@ class TableBuildTest {
 
   @Test
   @DisplayName(
+      "an inherited inline action is embedded for the EXT row only while the row still reads it")
+  void inheritedInlineActionOverridden() throws IOException {
+    Map<String, String> files = files();
+    files.put(
+        "data_manifest.toml",
+        files.get("data_manifest.toml") + "[Epsilon]\n Path='csv_logic/characters/epsilon.toml'\n");
+    files.put(
+        "csv_logic/characters/epsilon.toml",
+        "[CHARACTER.Epsilon]\nHitpoints = 5\n"
+            + "OnDeathAction = { ClassType = \"ActionSpawn\", Count = 4 }\n\n"
+            + "[EXT.Epsilon_kept]\nBase = \"CHARACTER.Epsilon\"\n\n"
+            + "[EXT.Epsilon_named]\nBase = \"CHARACTER.Epsilon\"\nOnDeathAction = \"DeathSpawn\"\n");
+    Path other = temp.resolve("cdn-inherited-inline");
+    serve(other, files);
+    Path built = TableBuild.build(VERSION, AssetSource.folder(other), cache);
+
+    JsonNode actions = table(built, "actions").path("actions");
+    assertThat(actions.has("Epsilon_OnDeathAction")).isTrue();
+    assertThat(actions.has("Epsilon_kept_OnDeathAction")).isTrue();
+    assertThat(actions.has("Epsilon_named_OnDeathAction")).isFalse();
+    assertThat(
+            table(built, "characters")
+                .path("rows")
+                .path("Epsilon_named")
+                .path("columns")
+                .path("OnDeathAction")
+                .asText())
+        .isEqualTo("DeathSpawn");
+  }
+
+  @Test
+  @DisplayName(
       "a ClassType chooses a row's class only in a table whose class is keyed by it; elsewhere the"
           + " row is its table's class, the section's keys kept as its columns")
   void classTypeOnlyInKeyedTables() throws IOException {

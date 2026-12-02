@@ -39,7 +39,8 @@ import org.crforge.tables.LoadModel.ModelRow;
  *       the base row's layers and the patch body on top, operators resolved against the base;
  *   <li>an inline table in a reference column becomes an embedded row of the target table, named by
  *       its Name key or {@code <row>_<column>} ({@code <row>_<column><index>} for a list element),
- *       replacing a row of that name; the rule composes;
+ *       replacing a row of that name; only the inline table the column is read from counts, so one
+ *       a higher layer replaces makes no row; the rule composes;
  *   <li>a column is typed by its reader: CSV cells by the column's declared type, TOML values by
  *       the kind the class's loader reads the column with.
  * </ul>
@@ -817,13 +818,25 @@ final class TableResolver {
     return actionColumns.contains(column) ? actionTable : null;
   }
 
+  /**
+   * Embeds the inline tables of the row's reference columns, each from the layer the column is read
+   * from (the top one that sets it): an inline table a higher layer replaces, an inherited one an
+   * EXT row names another action for included, makes no row.
+   */
   @SuppressWarnings("unchecked")
   private void embed(Row row) {
-    for (Layer l : row.stack()) {
+    List<Layer> stack = row.stack();
+    Map<String, Layer> answering = new HashMap<>();
+    for (Layer l : stack) {
+      for (String column : l.values.keySet()) {
+        answering.put(column, l);
+      }
+    }
+    for (Layer l : stack) {
       for (Map.Entry<String, Object> e : new ArrayList<>(l.values.entrySet())) {
         String column = e.getKey();
         String target = referenceTarget(column);
-        if (target == null) {
+        if (target == null || answering.get(column) != l) {
           continue;
         }
         Object v = e.getValue();
