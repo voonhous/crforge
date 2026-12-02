@@ -35,6 +35,8 @@ The three version 17 examples have newly generated native traces and all match J
 
 ## Remaining validation
 
-A December 2 client 17 startup recording exposed three additional replay fields. The importer now accepts an empty `input_summary` and the player-data fields `rgptwhl` and `rgptwhr` at -1. These fields are optional and version-specific; other values remain unsupported. Regression tests cover acceptance, rejection and version 16 compatibility. Offline replay of the captured match passes the model controller after this correction; the live controller had stopped at startup, so this does not establish successful live play.
+A December 2 client 17 startup recording exposed three additional replay fields. The importer now accepts an empty `input_summary` and the player-data fields `rgptwhl` and `rgptwhr` at -1. These fields are optional and version-specific; other values remain unsupported. Regression tests cover acceptance, rejection and version 16 compatibility. Offline replay of that captured match passes the model controller after this correction.
+
+A subsequent single Classic Challenge live smoke test passed: 8/8 card commands server-confirmed, all 173 received native turn checksums matched, an authenticated server result, no send rejections and controller exit code 0. This checks the integrated live path; native/server checksum agreement is not a Java-versus-native tick comparison. It does not cover ability sends, the between-game session handoff, other modes or completeness of the final UDP tail.
 
 This PR remains a draft pending publication of the wider version 17 reference suite through the usual data-repository workflow. The three example traces are included here; the wider 283-case comparison is local evidence. No live-game verification is claimed by these offline results.
