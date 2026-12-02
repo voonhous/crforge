@@ -658,7 +658,7 @@ final class TableResolver {
     }
   }
 
-  /** One event of the load in order: a layer added, or a repeated manifest file loaded again. */
+  /** One event of the load in order: a layer added (a manifest file listed again adds its own). */
   private record Event(double at, Row row, Layer layer) {}
 
   /**
@@ -675,11 +675,9 @@ final class TableResolver {
       }
     }
     events.sort(Comparator.comparingDouble(Event::at));
-    events.addAll(manifestRepeats());
-    events.sort(Comparator.comparingDouble(Event::at));
     Map<String, LinkedHashMap<String, String>> pending = new LinkedHashMap<>();
     for (Event e : events) {
-      if (e.layer() == null || !e.layer().source.equals("ext")) {
+      if (!e.layer().source.equals("ext")) {
         cascade(e.row(), e.at(), pending);
       } else {
         pending
@@ -713,54 +711,6 @@ final class TableResolver {
     pending.forEach(
         (table, waiting) ->
             waiting.keySet().forEach(name -> rows.get(List.of(table, name)).link = "unlinked"));
-  }
-
-  /**
-   * A file the manifest lists more than once is loaded again at every later entry; each row it
-   * touches gets the cascade again there, after every earlier entry's layers.
-   */
-  private List<Event> manifestRepeats() {
-    if (schema.manifestsByPath()) {
-      return List.of(); // the pool loads a file once
-    }
-    List<String> order = LoadModel.listedPaths(model.manifest, GameFiles.MANIFEST);
-    Map<String, Integer> first = new HashMap<>();
-    for (int i = 0; i < order.size(); i++) {
-      first.putIfAbsent(order.get(i), i);
-    }
-    Map<String, List<Event>> byFile = new LinkedHashMap<>();
-    for (Row row : rows.values()) {
-      for (Layer l : row.own) {
-        if (first.containsKey(l.file)) {
-          byFile.computeIfAbsent(l.file, k -> new ArrayList<>()).add(new Event(l.seq, row, l));
-        }
-      }
-    }
-    List<Event> out = new ArrayList<>();
-    for (int position = 0; position < order.size(); position++) {
-      String file = order.get(position);
-      if (first.get(file) == position) {
-        continue;
-      }
-      double before = 0;
-      boolean any = false;
-      for (Map.Entry<String, List<Event>> f : byFile.entrySet()) {
-        if (first.get(f.getKey()) < position) {
-          for (Event e : f.getValue()) {
-            before = any ? Math.max(before, e.at()) : e.at();
-            any = true;
-          }
-        }
-      }
-      double at = before + 0.5;
-      for (Event e : byFile.getOrDefault(file, List.of())) {
-        if (e.layer().source.equals("ext")) {
-          continue;
-        }
-        out.add(new Event(at, e.row(), null));
-      }
-    }
-    return out;
   }
 
   private void cascade(Row row, double seq, Map<String, LinkedHashMap<String, String>> pending) {

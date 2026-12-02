@@ -12,8 +12,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -22,16 +20,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Building tables end to end with a chaos manifest, as client 17.456 ships its chaos content: the
- * content set of {@link TableBuildTest} plus a manifest and its files. Schema {@code test-3} pools
- * the manifests by path as 17.456 does; {@code test-4} keeps the listed order and puts the manifest
- * at the set's root. None of the values is the game's.
+ * content set of {@link TableBuildTest} plus a manifest and its files. Schema {@code test-3} names
+ * the manifest where 17.456 has it; {@code test-4} puts it at the set's root. None of the values is
+ * the game's.
  */
 class TableBuildChaosManifestTest {
 
   private static final String SHA = "0123456789abcdef0123456789abcdef01234567";
-  private static final DataVersion POOLED = new DataVersion("0.0.4", "test-3", SHA);
-  private static final DataVersion LISTED = new DataVersion("0.0.5", "test-4", SHA);
+  private static final DataVersion CHAOS = new DataVersion("0.0.4", "test-3", SHA);
+  private static final DataVersion AT_ROOT = new DataVersion("0.0.5", "test-4", SHA);
   private static final String MANIFEST = "csv_logic/chaos/chaos_manifest.toml";
+  private static final String DATA_MANIFEST = "data_manifest.toml";
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   @TempDir Path temp;
@@ -53,6 +52,9 @@ class TableBuildChaosManifestTest {
         "csv_logic/chaos/first.toml",
         "[CHARACTER.Delta]\nHitpoints = 10\n\n"
             + "[ACTION.ChaosSpawn]\nClassType = \"ActionSpawn\"\nCount = 3\n");
+    // set by no listing unless a test lists them
+    files.put("csv_logic/characters/fast.toml", "[CHARACTER.Alpha]\nSpeed = 3.0\n");
+    files.put("csv_logic/chaos/tough.toml", "[CHARACTER.Delta]\nHitpoints = 20\n");
     return files;
   }
 
@@ -67,16 +69,26 @@ class TableBuildChaosManifestTest {
     return MAPPER.readTree(folder.resolve(name + ".json").toFile());
   }
 
+  private static String listing(String... paths) {
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < paths.length; i++) {
+      out.append("[Entry").append(i).append("]\n Path='").append(paths[i]).append("'\n");
+    }
+    return out.toString();
+  }
+
   @Test
-  @DisplayName("pooled by path, chaos/ files load before characters/ ones, whatever the listing")
-  void pooledByPath() throws IOException {
-    Path built = build(POOLED, files());
-    assertThat(table(built, "character_buffs").path("rows").path("Rage").path("index").asInt())
-        .isEqualTo(1);
+  @DisplayName("the chaos files' rows follow the data manifest's, in the chaos manifest's order")
+  void rowsAfterTheManifest() throws IOException {
+    Path built = build(CHAOS, files());
+    JsonNode buffs = table(built, "character_buffs").path("rows");
+    assertThat(buffs.path("Rage").path("index").asInt()).isEqualTo(1);
+    assertThat(buffs.path("Rage").path("columns").path("DamagePerSecond").asInt()).isEqualTo(5);
+
     JsonNode characters = table(built, "characters").path("rows");
-    assertThat(characters.path("Delta").path("index").asInt()).isEqualTo(2);
+    assertThat(characters.path("Gamma").path("index").asInt()).isEqualTo(2);
     assertThat(characters.path("Alpha_chaos").path("index").asInt()).isEqualTo(3);
-    assertThat(characters.path("Gamma").path("index").asInt()).isEqualTo(4);
+    assertThat(characters.path("Delta").path("index").asInt()).isEqualTo(4);
     assertThat(characters.path("Alpha_EV1").path("index").asInt()).isEqualTo(5);
     assertThat(characters.path("Alpha_chaos").path("columns").path("Hitpoints").asInt())
         .isEqualTo(701);
@@ -85,32 +97,54 @@ class TableBuildChaosManifestTest {
   }
 
   @Test
-  @DisplayName("pooled by path, a file listed again, or in both manifests, loads once")
-  void pooledRepeatsLoadOnce() throws IOException {
-    Map<String, String> repeated = files();
-    repeated.put(
-        MANIFEST,
-        "[First]\n Path='csv_logic/chaos/first.toml'\n"
-            + "[Second]\n Path='csv_logic/chaos/second.toml'\n"
-            + "[FirstAgain]\n Path='csv_logic/chaos/first.toml'\n"
-            + "[Gamma]\n Path='csv_logic/characters/gamma.toml'\n");
-    Path once = build(POOLED, files());
-    Path again = build(POOLED, repeated);
-    for (String name : new String[] {"characters", "character_buffs", "actions"}) {
-      assertThat(again.resolve(name + ".json"))
-          .as(name)
-          .content(StandardCharsets.UTF_8)
-          .isEqualTo(Files.readString(once.resolve(name + ".json"), StandardCharsets.UTF_8));
-    }
+  @DisplayName("a file the data manifest lists again loads again there, over the files between")
+  void dataManifestRepeatLoadsAgain() throws IOException {
+    Map<String, String> files = files();
+    files.put(
+        DATA_MANIFEST,
+        listing(
+            "csv_logic/characters/gamma.toml",
+            "csv_logic/characters/fast.toml",
+            "csv_logic/characters/gamma.toml"));
+    JsonNode characters = table(build(CHAOS, files), "characters").path("rows");
+    assertThat(characters.path("Alpha").path("columns").path("Speed").asDouble()).isEqualTo(2.0);
+    assertThat(characters.path("Gamma").path("index").asInt()).isEqualTo(2);
+    assertThat(characters.path("Gamma").path("columns").path("Hitpoints").asInt()).isEqualTo(750);
   }
 
   @Test
-  @DisplayName("listed, the chaos manifest's files follow the data manifest's, wherever it lies")
+  @DisplayName("a file the chaos manifest lists again loads again there, over the files between")
+  void chaosManifestRepeatLoadsAgain() throws IOException {
+    Map<String, String> files = files();
+    files.put(
+        MANIFEST,
+        listing(
+            "csv_logic/chaos/first.toml",
+            "csv_logic/chaos/tough.toml",
+            "csv_logic/chaos/first.toml"));
+    JsonNode characters = table(build(CHAOS, files), "characters").path("rows");
+    assertThat(characters.path("Delta").path("columns").path("Hitpoints").asInt()).isEqualTo(10);
+    assertThat(characters.path("Delta").path("index").asInt()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("a file both manifests list loads again at the chaos manifest's listing")
+  void repeatAcrossTheManifestsLoadsAgain() throws IOException {
+    Map<String, String> files = files();
+    files.put(
+        MANIFEST, listing("csv_logic/characters/fast.toml", "csv_logic/characters/gamma.toml"));
+    JsonNode characters = table(build(CHAOS, files), "characters").path("rows");
+    assertThat(characters.path("Alpha").path("columns").path("Speed").asDouble()).isEqualTo(2.0);
+    assertThat(characters.path("Gamma").path("index").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("the chaos manifest's files follow the data manifest's, wherever it lies")
   void listedAtTheRoot() throws IOException {
     Map<String, String> files = files();
     files.remove(MANIFEST);
     files.put("chaos_manifest.toml", "[First]\n Path='csv_logic/chaos/first.toml'\n");
-    Path built = build(LISTED, files);
+    Path built = build(AT_ROOT, files);
     JsonNode characters = table(built, "characters").path("rows");
     assertThat(characters.path("Gamma").path("index").asInt()).isEqualTo(2);
     assertThat(characters.path("Delta").path("index").asInt()).isEqualTo(3);
@@ -121,7 +155,7 @@ class TableBuildChaosManifestTest {
   void noManifest() {
     Map<String, String> files = files();
     files.remove(MANIFEST);
-    assertThatThrownBy(() -> build(POOLED, files))
+    assertThatThrownBy(() -> build(CHAOS, files))
         .isInstanceOf(IOException.class)
         .hasMessageContaining("lists no " + MANIFEST);
   }
@@ -131,7 +165,7 @@ class TableBuildChaosManifestTest {
   void entryWithoutPath() {
     Map<String, String> files = files();
     files.put(MANIFEST, "Version = 2\n" + files.get(MANIFEST));
-    assertThatThrownBy(() -> build(POOLED, files))
+    assertThatThrownBy(() -> build(CHAOS, files))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining(MANIFEST)
         .hasMessageContaining("Version");
@@ -142,7 +176,7 @@ class TableBuildChaosManifestTest {
   void missingListedFile() {
     Map<String, String> files = files();
     files.remove("csv_logic/chaos/first.toml");
-    assertThatThrownBy(() -> build(POOLED, files))
+    assertThatThrownBy(() -> build(CHAOS, files))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining(MANIFEST + " lists csv_logic/chaos/first.toml");
   }

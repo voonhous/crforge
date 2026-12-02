@@ -49,7 +49,6 @@
   "ROGUE_MAP": 233,
   "ROGUE_CARD": 234
  },
- "manifest_order": "path",
  "registrations": [
   {
    "kind": "manifest files",
