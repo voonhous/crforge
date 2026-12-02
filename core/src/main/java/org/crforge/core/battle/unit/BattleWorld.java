@@ -432,9 +432,13 @@ public class BattleWorld implements HolderPasses {
     settleTypedDamageAtQueue = fixedRules;
     reflectKeyedBySource = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
     queuedHitSideFromAttacker = fixedRules;
+    // Client 17 aims a jump at the landing node it started for, which a pushback's end does not
+    // drop with the route; earlier clients aim it at the route's node.
     this.movementGlobals =
-        movementGlobals.withResetChargeDuringPushbackWhenMovementDisabled(
-            fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));
+        movementGlobals
+            .withResetChargeDuringPushbackWhenMovementDisabled(
+                fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK))
+            .withJumpAimsAtLandingNode(GameVersions.CLIENT_17_456_DATA.contains(tables.version()));
     this.skipKamikazeOnDiscardedHit =
         fixedRules || records.globalBoolean(SKIP_KAMIKAZE_ON_DISCARDED_HIT);
   }

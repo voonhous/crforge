@@ -55,8 +55,9 @@ final class UnitRecords extends RowReader {
    * The columns of a unit the battle does not model, whatever it does: a unit whose row sets one is
    * refused as it is created. A shield's push as it breaks, hiding before the first hit, a buff at
    * a share of its hit points, a dash's contact damage, fixed distance, area effect and closing
-   * action, a limit on the elixir a collector makes, and a spawner's launches. The action a
-   * completed charge runs is refused apart, unless it is of a class whose run is established.
+   * action, the action client 17 runs as a jump over the water lands, a limit on the elixir a
+   * collector makes, and a spawner's launches. The action a completed charge runs is refused apart,
+   * unless it is of a class whose run is established.
    */
   private static final List<String> UNMODELLED_UNIT_COLUMNS =
       List.of(
@@ -67,6 +68,7 @@ final class UnitRecords extends RowReader {
           "DashDistance",
           "AreaEffectOnDash",
           "OnAfterDashAction",
+          "OnAfterJumpAction",
           "ManaGenerateLimit",
           "SpawnProjectile");
 

@@ -106,6 +106,16 @@ public final class MovementState {
   /** Length of the jump arc in game units, the longest remaining distance seen during the jump. */
   private int jumpTotalDistance;
 
+  /** Value of {@link #jumpLandingNode} while no jump has a landing node. */
+  public static final int NO_LANDING_NODE = -1;
+
+  /**
+   * The route node a jump over the water started for, kept apart from the route; {@link
+   * #NO_LANDING_NODE} until a jump starts and again once it lands. Client 17 aims every step of the
+   * jump at it, so a jump whose route a pushback's end dropped still lands on it.
+   */
+  private int jumpLandingNode = NO_LANDING_NODE;
+
   /** Remaining dash time in milliseconds. */
   private int dashTimeMs;
 
