@@ -392,9 +392,7 @@ class BattleHoveringTest {
   }
 
   @Test
-  @DisplayName(
-      "a crown tower takes a heal buff's heal per second at its level, raised by the crown-tower"
-          + " percent, at each hit, not the hit's share of it")
+  @DisplayName("a crown tower takes the heal buff's version-specific amount at its level")
   void aCrownTowerTakesTheWholeHealPerHit() {
     Standard1v1Battle match = passiveTowers();
     match.getBattle().step();
@@ -423,7 +421,11 @@ class BattleHoveringTest {
     int healPerSecond =
         Shipped.scaledAtPackedLevel(
             Shipped.number(HEALER, "HealPerSecond"), HEALER, king.getPackedLevel());
-    int perSecond = (percent * healPerSecond + 99) / 100;
+    int perSecond =
+        GameData.client17()
+            ? Shipped.scaledAtPackedLevel(
+                HEALER.value("Heal").get("BaseHealing").asInt(), HEALER, king.getPackedLevel())
+            : (percent * healPerSecond + 99) / 100;
     assertThat(heals).containsExactly(perSecond);
   }
 
@@ -449,6 +451,14 @@ class BattleHoveringTest {
             .healPerSecond(healer.healPerSecond())
             .hitFrequency(healer.hitFrequency())
             .allowedOverHealPercent(150)
+            .heal(
+                GameData.client17()
+                    ? new HealType(
+                        healer.heal().base(),
+                        healer.heal().tower(),
+                        150,
+                        healer.heal().levelScaling())
+                    : null)
             .build();
     knight.getBuffs().apply(overHeal, 1000, knight.getPackedLevel(), knight, 0);
     for (int visit = 0; visit < visitsToTheFirstHit(); visit++) {
@@ -463,6 +473,11 @@ class BattleHoveringTest {
                 Shipped.number(HEALER, "HealPerSecond"), HEALER, knight.getPackedLevel())
             * Shipped.number(HEALER, "HitFrequency")
             / 1000;
+    if (GameData.client17()) {
+      heal =
+          Shipped.scaledAtPackedLevel(
+              HEALER.value("Heal").get("BaseHealing").asInt(), HEALER, knight.getPackedLevel());
+    }
     int expected = Math.min(maximum * 150 / 100, maximum + heal);
     assertThat(expected).as("past the maximum").isGreaterThan(maximum);
     assertThat(knight.getHitPoints().getHitPoints()).isEqualTo(expected);

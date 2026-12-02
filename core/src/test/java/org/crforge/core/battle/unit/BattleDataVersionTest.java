@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.data.GameTables;
@@ -52,7 +53,7 @@ class BattleDataVersionTest {
 
     assertThatThrownBy(() -> new Standard1v1Battle(older))
         .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("game client " + GameVersions.CLIENT_16_635_13)
+        .hasMessageContaining("the battle models data versions")
         .hasMessageContaining("does not play tables of data version 14.593.1");
   }
 
@@ -63,20 +64,28 @@ class BattleDataVersionTest {
 
     assertThatThrownBy(() -> new Standard1v1Battle(closed))
         .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("game client " + GameVersions.CLIENT_16_635_13)
+        .hasMessageContaining("the battle models data versions")
         .hasMessageContaining("does not play tables of data version 16.635.3");
   }
 
   @Test
   @DisplayName("tables of each data version the modelled client runs are played")
-  void theClientsDataVersionsArePlayed(@TempDir Path folder) throws IOException {
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
-      Path dir = Files.createDirectories(folder.resolve(version));
-      Standard1v1Battle battle = new Standard1v1Battle(labelled(dir, version));
+  void theClientsDataVersionsArePlayed() {
+    // Every data version the battle plays whose tables this build made: the lock's compatible
+    // versions, the configured one always among them.
+    Path root = GameTables.configuredDirectory().orElseThrow().getParent();
+    List<String> built =
+        GameVersions.BATTLE_DATA.stream()
+            .filter(version -> Files.isDirectory(root.resolve(version)))
+            .sorted()
+            .toList();
+    assertThat(built).contains(GameData.tables().version());
+    for (String version : built) {
+      Standard1v1Battle battle = new Standard1v1Battle(GameTables.load(root.resolve(version)));
       battle.getBattle().step();
       assertThat(battle.getWorld().getRecords()).isNotNull();
     }
-    assertThat(GameData.tables().version()).isIn(GameVersions.CLIENT_16_635_13_DATA);
+    assertThat(GameData.tables().version()).isIn(GameVersions.BATTLE_DATA);
   }
 
   @Test

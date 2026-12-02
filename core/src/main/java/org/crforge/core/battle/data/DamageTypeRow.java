@@ -70,6 +70,11 @@ record DamageTypeRow(Form form, String name, List<String> fields, Map<String, Js
     return amount("TowerDamage", none);
   }
 
+  /** Its BuildingDamage override; the fallback applies when it leaves the field out. */
+  int buildingDamage(int none) {
+    return amount("BuildingDamage", none);
+  }
+
   /** Its Flags, written as one comma-separated text or as a list of names; none when left out. */
   Set<String> flags() {
     JsonNode written = columns.get("Flags");

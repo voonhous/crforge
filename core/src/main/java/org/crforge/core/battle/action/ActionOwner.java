@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import org.crforge.core.battle.filter.FilterSubject;
 import org.crforge.core.battle.filter.ObjectCensus;
+import org.crforge.core.battle.unit.HealType;
 import org.crforge.core.pathfinding.combat.HitPoints;
 import org.crforge.core.pathfinding.combat.RarityTable;
 
@@ -21,6 +22,16 @@ public interface ActionOwner {
 
   /** The owner's hit points, or null for an owner without them. */
   HitPoints actionHitPoints();
+
+  /** Queues a client 17 heal on this owner before the tick's damage drain. */
+  default void queueHeal(HealType type, int added) {
+    queueHeal(null, type, added);
+  }
+
+  /** The heal's level scaling uses its cause, when one exists, rather than its recipient. */
+  default void queueHeal(ActionOwner cause, HealType type, int added) {
+    throw new UnsupportedOperationException("this owner cannot queue healing");
+  }
 
   /**
    * The value a variable holds for the owner; for one never written, the variable's start value
@@ -305,13 +316,12 @@ public interface ActionOwner {
         action.name() + " on an owner other than a character, not modelled");
   }
 
-  /**
-   * What a mark's run, or its hand-over's, asks of the battle about the owner. Only a character
-   * runs one.
-   *
-   * @param action the row
-   * @return the owner's answers
-   */
+  /** The movement gate and self-lock used by a Mega Minion hero's return warp. */
+  default MegaMinionHeroAbility.ReturnHost megaMinionReturnHost() {
+    throw new UnsupportedOperationException("this owner cannot lock or gate a return warp");
+  }
+
+  /** What a mark's run, or its hand-over's, asks of its character owner. */
   default SetIndicatorOnTarget.Host markHost(BattleAction action) {
     throw new UnsupportedOperationException(
         action.name() + " on an owner other than a character, not modelled");

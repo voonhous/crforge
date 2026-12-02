@@ -1297,6 +1297,12 @@ class BattleCloneTest {
     // the tick of the Clone's hit; its group runs in the next tick, its buff put on after 50 ms.
     assertThat(clone.getBuffs().carries("Invisibility")).isFalse();
     scene.step(1);
+    if (GameData.client17()) {
+      // Client 17 counts action delays before closing cleanup: a newly admitted clone
+      // keeps its first 50 ms until the following tick's countdown.
+      assertThat(clone.getBuffs().carries("Invisibility")).isFalse();
+      scene.step(1);
+    }
     assertThat(clone.getBuffs().carries("Invisibility")).isTrue();
     assertThat(knight.getBuffs().carries("Invisibility")).isFalse();
   }

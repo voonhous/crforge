@@ -93,7 +93,6 @@ class FirecrackerDeflectTest {
         scene.deflections.stream().filter(d -> d.projectile() == rocket).findFirst().orElseThrow();
     assertThat(deflection.source()).as("sent back at the Firecracker").isSameAs(firecracker);
     assertThat(rocket.side()).as("turned for the Monk's side").isEqualTo(MONK_SIDE);
-    assertThat(hitPoints(monk)).as("nothing lands on the step of the turn").isEqualTo(before);
     // The damage at the rocket's level, through the Monk's protection as it stands: once as the
     // drain works out the amount and once more as the hit lands, as for every damage-taking action.
     int scaled =
@@ -104,6 +103,13 @@ class FirecrackerDeflectTest {
             ScalingMode.CARD_DAMAGE,
             rocket.getData().rarity());
     int drained = Math.max(monk.getBuffs().damageReduction(scaled), 0);
+    if (GameData.client17()) {
+      assertThat(before - hitPoints(monk))
+          .as("client 17 drains the phase-3 action on the turn tick, with one protection stage")
+          .isEqualTo(drained);
+      return;
+    }
+    assertThat(hitPoints(monk)).as("client 16 waits for the next step").isEqualTo(before);
     int expected = Math.max(monk.getBuffs().damageReduction(drained), 1);
     before = hitPoints(monk);
     scene.step();
@@ -131,7 +137,9 @@ class FirecrackerDeflectTest {
     assertThat(scene.world.getHolder().entities())
         .as("the Firecracker has left")
         .doesNotContain(firecracker);
+    int beforeTurn = hitPoints(monk);
     while (scene.deflections.stream().noneMatch(d -> d.projectile() == rocket)) {
+      beforeTurn = hitPoints(monk);
       scene.step();
     }
     assertThat(
@@ -151,6 +159,14 @@ class FirecrackerDeflectTest {
             ScalingMode.CARD_DAMAGE,
             rocket.getData().rarity());
     assertThat(scaled).as("the rocket's level would change the amount").isNotEqualTo(base);
+    if (GameData.client17()) {
+      assertThat(beforeTurn - hitPoints(monk))
+          .as("the action drains before cleanup removes its rocket source on client 17")
+          .isEqualTo(Math.max(monk.getBuffs().damageReduction(scaled), 0));
+      scene.step();
+      assertThat(scene.world.getHolder().entities()).doesNotContain(rocket);
+      return;
+    }
     // With its source gone the drain has no level to scale by and no percentages: the row's
     // amount, through the Monk's protection as the drain works it out and once more as it lands.
     int drained = Math.max(monk.getBuffs().damageReduction(base), 0);

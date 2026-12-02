@@ -16,6 +16,7 @@ import static org.crforge.core.battle.Shipped.numbers;
 import static org.crforge.core.battle.Shipped.row;
 import static org.crforge.core.battle.Shipped.text;
 import static org.crforge.core.battle.Shipped.unitRow;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -120,6 +121,23 @@ class ActionDamageScalingTest {
     List<Hit> hits = hits(battle);
     CharacterEntity tesla = battle.deploy(0, records.unit("Tesla"), LEVEL, 1, 9000, 20000, "tesla");
     List<Boolean> hiddenAtHit = new ArrayList<>();
+    if (GameData.client17()) {
+      battle
+          .getWorld()
+          .addObserver(
+              new WorldObserver() {
+                @Override
+                public void buffDamaged(
+                    int tick,
+                    WorldEntity target,
+                    BuffInstance buff,
+                    int amount,
+                    int before,
+                    DamageResult result) {
+                  hits.add(new Hit(tick, null, target, amount, result.landed()));
+                }
+              });
+    }
     // Deployed and hidden long before the cast: no enemy comes into its range.
     battle.placeAreaEffect(100, "Earthquake", LEVEL, 0, 9000, 20000, "quake");
     int before = 0;
@@ -141,21 +159,30 @@ class ActionDamageScalingTest {
     // The hidden damage area the Earthquake's starting action spawns hits once a HitSpeed from its
     // HitSpeedOffset on, while its life lasts.
     GameRow area =
-        row(
-            "area_effect_objects",
-            text(text(row("area_effect_objects", "Earthquake"), "OnStartingAction"), "SpawnData"));
-    int life = number(area, "LifeDuration");
-    int count = 0;
-    for (int at = number(area, "HitSpeedOffset"); at < life; at += number(area, "HitSpeed")) {
-      count++;
+        GameData.client17() ? row("area_effect_objects", "Earthquake") : hiddenDamageArea();
+    int count;
+    int scaled;
+    if (GameData.client17()) {
+      GameRow buff = row("character_buffs", text(area, "Buff"));
+      count = number(area, "LifeDuration") / number(buff, "HitFrequency");
+      scaled =
+          commonScaled(
+              buff.value("Damage").get("BuildingDamage").asInt(),
+              PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
+    } else {
+      count = 0;
+      for (int at = number(area, "HitSpeedOffset");
+          at < number(area, "LifeDuration");
+          at += number(area, "HitSpeed")) {
+        count++;
+      }
+      scaled =
+          commonScaled(
+              baseDamage(text(area, "OnHitAction")),
+              PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
     }
     assertThat(onTesla).as("the hidden damage's hits on the Tesla").hasSize(count);
     assertThat(hiddenAtHit).as("the Tesla is hidden as each hit lands").containsOnly(true);
-    // Its hit action's base damage at level 11 of the hidden damage area's Common row.
-    int scaled =
-        commonScaled(
-            baseDamage(text(area, "OnHitAction")),
-            PackedLevel.fromLevel(LEVEL, RarityTable.COMMON));
     assertThat(onTesla).allSatisfy(h -> assertThat(h.amount()).isEqualTo(scaled));
     assertThat(onTesla).allSatisfy(h -> assertThat(h.landed()).isTrue());
     assertThat(tesla.getHitPoints().getHitPoints()).isLessThanOrEqualTo(before - count * scaled);
@@ -305,6 +332,9 @@ class ActionDamageScalingTest {
       "Earthquake's hidden damage hit queued on the last step before the tiebreaker, whose area the"
           + " tiebreaker's clearing removes, is dealt with no source and lands nothing")
   void hiddenDamageHitWhoseAreaTheClearingRemovedLandsNothing() {
+    assumeFalse(
+        GameData.client17(),
+        "client 17 removed EarthquakeHiddenDamage and drains phase-3 damage on the same tick");
     int timeUp = timeUpTick();
     // The hidden damage area hits from the post-hook, so its hit is queued after the step's drain
     // and dealt on the next step. Cast so that its last hit is queued on the last step before the
@@ -342,9 +372,8 @@ class ActionDamageScalingTest {
 
   @Test
   @DisplayName(
-      "an area effect's scaled damage-taking hit drained after the area has left stays refused"
-          + " while hits are not held")
-  void scaledHitOfALeftAreaOutsideTheHoldIsRefused() {
+      "a scaled hit retains its queued amount after its area leaves on client 17; client 16 refuses")
+  void scaledHitOfALeftAreaFollowsTheClientRules() {
     GameTables tables = GameData.tables();
     BattleRecords records = new BattleRecords(tables);
     Standard1v1Battle battle = new Standard1v1Battle(tables, LEVEL, false);
@@ -363,21 +392,21 @@ class ActionDamageScalingTest {
     }
     // No Ladder battle reaches this outside the tiebreaker: an area leaves only at a cleanup after
     // its life, a step after its last hit is drained. It is made here by hand.
-    TakeDamage.Damage damage =
-        new TakeDamage.Damage(
-            baseDamage(text(hiddenDamageArea(), "OnHitAction")),
-            -1,
-            false,
-            false,
-            false,
-            true,
-            true);
+    TakeDamage.Damage damage = new TakeDamage.Damage(100, -1, false, false, false, true, true);
     battle.getWorld().getHits().queueActionDamage(quake, tesla, damage, 0);
     battle.getWorld().clearingRemoval(quake);
     assertThat(battle.getWorld().isHitsHeld()).isFalse();
-    assertThatThrownBy(() -> battle.getBattle().step())
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("no longer in the battle");
+    if (GameData.client17()) {
+      int before = tesla.getHitPoints().getHitPoints();
+      battle.getWorld().getHits().drainTypedHits();
+      assertThat(before - tesla.getHitPoints().getHitPoints())
+          .as("client 17 keeps the amount calculated before the area left")
+          .isEqualTo(commonScaled(100, quake.getPackedLevel()));
+    } else {
+      assertThatThrownBy(() -> battle.getBattle().step())
+          .isInstanceOf(UnsupportedOperationException.class)
+          .hasMessageContaining("no longer in the battle");
+    }
   }
 
   /** The step an evolved Electro Giant kept in place first has its pulse area in the battle. */

@@ -21,6 +21,10 @@ import org.crforge.core.fidelity.FidelityStatus;
  * entry, which tells the target's runs whether the hit is a Reflected one and lets it through to a
  * hidden target under DamagesHidden.
  *
+ * <p>Client 17 calculates the amount and protection when the hit is queued. The damage entry uses
+ * that settled amount without a second reduction; a source leaving before the drain does not change
+ * it. The deferred calculations and source-loss refusals below describe client 16.
+ *
  * <p>The level scaling is the card damage scaling of the source's own row: the amount times the
  * multiplier of the source row's rarity for the step of the source's level, over 100, on a 32-bit
  * product, with step 0 and a row without a rarity leaving the amount as it is. The source is the
@@ -60,6 +64,7 @@ public final class TakeDamage extends RowAction {
    * @param baseDamage the amount against anything but a crown tower, and against one without a
    *     tower amount
    * @param towerDamage the amount against a crown tower, or {@link #NO_TOWER_DAMAGE}
+   * @param buildingDamage the non-tower building override, or -1 for the base amount
    * @param reflected true under the Reflected flag, which a counter never counters
    * @param noProtection true under NoProtection: the target's protection is skipped
    * @param noAmplification true under NoAmplification: the source's percentages are skipped
@@ -70,6 +75,7 @@ public final class TakeDamage extends RowAction {
   public record Damage(
       int baseDamage,
       int towerDamage,
+      int buildingDamage,
       boolean reflected,
       boolean noProtection,
       boolean noAmplification,
@@ -81,8 +87,34 @@ public final class TakeDamage extends RowAction {
      *
      * @param crownTower true when the target is a crown tower
      */
+    public Damage(
+        int baseDamage,
+        int towerDamage,
+        boolean reflected,
+        boolean noProtection,
+        boolean noAmplification,
+        boolean levelScaled,
+        boolean damagesHidden) {
+      this(
+          baseDamage,
+          towerDamage,
+          -1,
+          reflected,
+          noProtection,
+          noAmplification,
+          levelScaled,
+          damagesHidden);
+    }
+
     public int amount(boolean crownTower) {
-      return crownTower && towerDamage >= 0 ? towerDamage : baseDamage;
+      return amount(crownTower, crownTower);
+    }
+
+    public int amount(boolean crownTower, boolean building) {
+      if (crownTower && towerDamage >= 0) {
+        return towerDamage;
+      }
+      return building && buildingDamage >= 0 ? buildingDamage : baseDamage;
     }
   }
 

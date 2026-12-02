@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Builder;
+import org.crforge.core.battle.TargetLocks;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -84,6 +85,15 @@ public final class MegaMinionHeroAbility extends RowAction {
   private static final int WAITING = 2;
   private static final int RETURNING = 3;
 
+  /** The return's movement gate and self-lock, introduced in client 17. */
+  public interface ReturnHost {
+    int id();
+
+    TargetLocks locks();
+
+    boolean movementAllowed();
+  }
+
   /**
    * The row's columns besides the shared ones.
    *
@@ -109,6 +119,8 @@ public final class MegaMinionHeroAbility extends RowAction {
       boolean returnOnTargetDeath,
       int returnDelayMs,
       String returnWarpRow,
+      boolean returnRequiresLock,
+      boolean delayReturnIfMoveDisabled,
       int activeKey,
       int originXKey,
       int originYKey) {}
@@ -222,7 +234,7 @@ public final class MegaMinionHeroAbility extends RowAction {
           }
         }
         case WAITING -> {
-          if (returnDue(holder)) {
+          if (returnDue(holder) && returnReady(holder)) {
             // The return flies to the origin with no target, listed and started like the warp.
             holder.list(
                 holder
@@ -234,10 +246,34 @@ public final class MegaMinionHeroAbility extends RowAction {
         case RETURNING -> {
           if (listed(holder, columns.returnWarpRow()) == null) {
             state = IDLE;
+          } else if (columns.returnRequiresLock()) {
+            refreshReturnLock(holder);
           }
         }
         default -> {}
       }
+    }
+
+    private void refreshReturnLock(ActionHolder holder) {
+      ReturnHost host = holder.getOwner().megaMinionReturnHost();
+      // Client 17 requests channel 0, priority 1000, flags 0, timeout 100ms.
+      host.locks().request(host.id(), host.id(), 0, 1000, 0, 100);
+    }
+
+    private boolean returnReady(ActionHolder holder) {
+      Columns columns = handOver.columns;
+      if (!columns.returnRequiresLock() && !columns.delayReturnIfMoveDisabled()) {
+        return true;
+      }
+      ReturnHost host = holder.getOwner().megaMinionReturnHost();
+      if (columns.delayReturnIfMoveDisabled() && !host.movementAllowed()) {
+        return false;
+      }
+      if (columns.returnRequiresLock() && !host.locks().claim(host.id(), host.id(), 0)) {
+        refreshReturnLock(holder);
+        return false;
+      }
+      return true;
     }
 
     /** The idle step: the target, the deploy actions and a requested warp. */

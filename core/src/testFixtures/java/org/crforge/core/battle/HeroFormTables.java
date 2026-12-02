@@ -426,8 +426,14 @@ public final class HeroFormTables {
         .put("OnReRollStartAction", REROLL_HEAL)
         .put("OnDeflectedAction", REROLL_TURNED)
         .put("GameTagsToSetWhileOnReRolling", "NO_ATTACK,UNTARGETABLE,NO_DAMAGE");
-    WrittenRows.action(rows, REROLL_HEAL, "ActionHeal")
-        .put("Value", "(max_hp - hp) * " + HEAL_PERCENT_VARIABLE + " / 100");
+    ObjectNode heal = WrittenRows.action(rows, REROLL_HEAL, "ActionHeal");
+    String expression = "(max_hp - hp) * " + HEAL_PERCENT_VARIABLE + " / 100";
+    if (GameData.client17()) {
+      heal.put("BaseValue", expression);
+      heal.putObject("HealData").put("LevelScaling", false);
+    } else {
+      heal.put("Value", expression);
+    }
     WrittenRows.action(rows, REROLL_TURNED, "ActionChangeGameObjectData")
         .put("NewCharacterData", ROLL_DEFLECTED);
     // The deflector.

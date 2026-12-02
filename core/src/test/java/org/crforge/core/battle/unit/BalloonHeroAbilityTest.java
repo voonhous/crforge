@@ -65,7 +65,9 @@ class BalloonHeroAbilityTest {
 
   /** The interval row the projectile runs as it starts, which speeds it up. */
   private static final String SPEED_UP_INTERVAL =
-      Shipped.text(Shipped.row("projectiles", PROJECTILE), "OnStartingAction");
+      Shipped.actionOfClass(
+          Shipped.text(Shipped.row("projectiles", PROJECTILE), "OnStartingAction"),
+          "ActionInterval");
 
   /** The speed-up interval written: a run every 150 ms, the first 50 ms in. */
   private static final int SPEED_UP_EVERY_MS = 150;

@@ -44,6 +44,11 @@ public interface HolderPasses {
   /** Runs after every entity's post-hook and before the phase 3 action pass. */
   void afterPostHooks();
 
+  /** Whether phase 3 queued more work that must be drained before this tick can finish. */
+  default boolean repeatAfterPostHooks() {
+    return false;
+  }
+
   /** Runs after the phase 3 action pass and before the closing cleanup. */
   void postPass(int tick);
 }

@@ -16,6 +16,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -38,10 +39,11 @@ import org.crforge.core.fidelity.FidelityStatus;
  *   <li>every entity's running actions;
  *   <li>every entity's pending actions of phase 2;
  *   <li>every entity's post-hook;
- *   <li>the holder's after-post-hooks step, then every entity's pending actions of phase 3;
+ *   <li>the holder's after-post-hooks step, then every entity's pending actions of phase 3; client
+ *       17 repeats these passes while damage or healing remains queued;
  *   <li>the holder post-pass;
- *   <li>cleanup again;
- *   <li>the end-of-tick action countdown, over the live list rather than the snapshot.
+ *   <li>cleanup and the end-of-tick action countdown over the live list. Version 16 cleans up
+ *       first; version 17 counts down first, so newly admitted objects keep their full delay.
  * </ol>
  *
  * <p>Three consequences that the rest of the simulation leans on. Entities are visited in ascending
@@ -78,6 +80,9 @@ import org.crforge.core.fidelity.FidelityStatus;
 public class EntityHolder {
 
   private final HolderPasses passes;
+
+  /** Client 17 counts down pending actions before admitting objects created during this tick. */
+  @Setter private boolean actionCountdownBeforeCleanup;
 
   /** The registered entities in ascending id. */
   private final List<BattleEntity> live = new ArrayList<>();
@@ -456,13 +461,21 @@ public class EntityHolder {
       for (BattleEntity entity : snapshot) {
         entity.postHook();
       }
-      passes.afterPostHooks();
-      pendingPass(snapshot, EntityActions.PHASE_POST_GAME_OBJECT_TICK);
+      do {
+        passes.afterPostHooks();
+        pendingPass(snapshot, EntityActions.PHASE_POST_GAME_OBJECT_TICK);
+      } while (passes.repeatAfterPostHooks());
       pendingPassesDone = true;
       passes.postPass(tick);
-      cleanup();
+      if (!actionCountdownBeforeCleanup) {
+        cleanup();
+      }
       for (BattleEntity entity : live) {
         entity.actions().endOfTick();
+      }
+      if (actionCountdownBeforeCleanup) {
+        // Client 17 counts down the live list before the closing cleanup.
+        cleanup();
       }
     } finally {
       ticking = false;

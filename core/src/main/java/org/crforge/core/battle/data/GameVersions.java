@@ -91,6 +91,19 @@ public final class GameVersions {
    */
   public static final Set<String> CLIENT_16_635_13_DATA = Set.of(DATA_16_635_8);
 
+  /** Client 17.456.261206, required from 2026-12-01, and the data version it is served. */
+  public static final String CLIENT_17_456_261206 = "17.456.261206";
+
+  public static final String DATA_17_456_261206 = "17.456.261206";
+
+  public static final Set<String> CLIENT_17_456_DATA = Set.of(DATA_17_456_261206);
+
+  /**
+   * The data versions the battle plays: 16.635.8 with client 16.635.13's rules, 17.456.261206 with
+   * client 17.456's.
+   */
+  public static final Set<String> BATTLE_DATA = Set.of(DATA_16_635_8, DATA_17_456_261206);
+
   private GameVersions() {
     // Constants only
   }

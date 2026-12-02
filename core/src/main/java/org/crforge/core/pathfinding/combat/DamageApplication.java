@@ -93,6 +93,31 @@ public final class DamageApplication {
       int directionX,
       int directionY,
       DamageQueries queries) {
+    return damage(hitPoints, damage, dedupeId, directionX, directionY, queries, false);
+  }
+
+  /**
+   * Client 17's entry for a hit carrying a damage type. Its amount already includes protection and
+   * amplification from the queueing step; the entry only runs the guards and bookkeeping.
+   */
+  public static DamageResult settledTypedHit(
+      HitPoints hitPoints,
+      int damage,
+      int dedupeId,
+      int directionX,
+      int directionY,
+      DamageQueries queries) {
+    return damage(hitPoints, damage, dedupeId, directionX, directionY, queries, true);
+  }
+
+  private static DamageResult damage(
+      HitPoints hitPoints,
+      int damage,
+      int dedupeId,
+      int directionX,
+      int directionY,
+      DamageQueries queries,
+      boolean settled) {
     if (queries.damageForbidden()
         || queries.immune()
         || queries.hidden()
@@ -100,7 +125,7 @@ public final class DamageApplication {
         || damage < 1) {
       return DamageResult.NOTHING;
     }
-    if (queries.targetHasBuffComponent()) {
+    if (!settled && queries.targetHasBuffComponent()) {
       damage = Math.max(queries.modifyDamage(damage), 1);
       int extra = queries.extraDamage();
       if (extra > 0) {

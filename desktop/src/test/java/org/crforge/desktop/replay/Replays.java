@@ -80,7 +80,13 @@ final class Replays {
    * configured version's command types.
    */
   static ObjectNode archerQueenWithEveryField() {
-    return withCommandTypes(read(ARCHER_QUEEN_EVERY_FIELD));
+    ObjectNode document = withCommandTypes(read(ARCHER_QUEEN_EVERY_FIELD));
+    // The current row may retain a legacy ID after earlier locations were removed.
+    var location = tables().table("locations").row("PvP_spiritempress");
+    int legacy = location.intValue("LegacyGlobalId");
+    ((ObjectNode) document.path("battle"))
+        .put("location", legacy != 0 ? legacy : 15000000 + location.index());
+    return document;
   }
 
   /** Sets each command's type to the configured version's: an ability command's, else a play's. */

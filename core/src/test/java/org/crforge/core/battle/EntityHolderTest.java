@@ -229,6 +229,30 @@ class EntityHolderTest {
   }
 
   @Test
+  void client17CountsDownBeforeTheClosingCleanup() {
+    EntityHolder holder = new EntityHolder(HolderPasses.NONE);
+    holder.setActionCountdownBeforeCleanup(true);
+    RecordingEntity first = new RecordingEntity("first");
+    RecordingEntity late = new RecordingEntity("late");
+    first.duringPostHook =
+        () -> {
+          first.removable = true;
+          holder.add(late);
+        };
+    holder.add(first);
+
+    holder.tick(0);
+
+    assertThat(log)
+        .contains("first endOfTick")
+        .doesNotContain("late endOfTick", "late preHook", "late postHook");
+    assertThat(holder.entities()).containsExactly(late);
+    log.clear();
+    holder.tick(1);
+    assertThat(log).contains("late endOfTick", "late preHook", "late postHook");
+  }
+
+  @Test
   @DisplayName("an entity added during a tick is first visited on the next tick")
   void additionWaitsForTheNextTick() {
     EntityHolder holder = new EntityHolder(HolderPasses.NONE);

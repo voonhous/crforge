@@ -357,6 +357,9 @@ public final class ScenarioWriter {
    * clients the simulator knows runs it.
    */
   private static String clientOf(String dataVersion) {
+    if (GameVersions.CLIENT_17_456_DATA.contains(dataVersion)) {
+      return GameVersions.CLIENT_17_456_261206;
+    }
     if (GameVersions.CLIENT_16_635_13_DATA.contains(dataVersion)) {
       return GameVersions.CLIENT_16_635_13;
     }
@@ -736,9 +739,9 @@ public final class ScenarioWriter {
     return id(table, table.row(row));
   }
 
-  /** A row's data id: its table's id times a million plus its index. */
+  /** A row's replay ID, retaining stable location IDs across table changes. */
   private static int id(GameTable table, GameRow row) {
-    return Integer.parseInt(table.id()) * ReplayScenario.IDS_PER_TABLE + row.index();
+    return ReplayDataIds.of(table, row);
   }
 
   /** Writes pinned fields, each its one value. */

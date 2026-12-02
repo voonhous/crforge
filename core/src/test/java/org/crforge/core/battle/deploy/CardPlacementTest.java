@@ -31,6 +31,21 @@ import org.junit.jupiter.api.io.TempDir;
 class CardPlacementTest {
 
   @Test
+  void client17MirrorsTheListAcrossTheLaneIndependentlyOfSide() {
+    DeployCard.Listed second = new DeployCard.Listed(null, -1000, 1000);
+    assertThat(CardPlacement.listOffset(second, true, 0, 3500, 36, true))
+        .containsExactly(-1000, -1000);
+    assertThat(CardPlacement.listOffset(second, true, 0, 9000, 36, true))
+        .containsExactly(1000, -1000);
+    assertThat(CardPlacement.listOffset(second, true, 1, 8999, 36, true))
+        .containsExactly(-1000, 1000);
+    assertThat(CardPlacement.listOffset(second, true, 1, 14500, 36, true))
+        .containsExactly(1000, 1000);
+    assertThat(CardPlacement.listOffset(second, false, 0, 3500, 36, true))
+        .containsExactly(1000, -1000);
+  }
+
+  @Test
   @DisplayName(
       "a listed character's offset: both negated for the bottom side, the one across negated for"
           + " the top side from the middle on when the card mirrors it")

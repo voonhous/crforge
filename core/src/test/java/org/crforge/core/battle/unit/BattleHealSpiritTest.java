@@ -63,10 +63,14 @@ class BattleHealSpiritTest {
     GameData.alterLoaded(
         tablesFolder,
         "character_buffs",
-        rows ->
-            GameData.columns(rows, "HealSpiritBuff")
-                .put("HealPerSecond", 400)
-                .put("HitFrequency", 250));
+        rows -> {
+          var buff = GameData.columns(rows, "HealSpiritBuff").put("HitFrequency", 250);
+          if (GameData.client17()) {
+            buff.putObject("Heal").put("BaseHealing", 100);
+          } else {
+            buff.put("HealPerSecond", 400);
+          }
+        });
     GameData.alterLoaded(
         tablesFolder,
         "characters",

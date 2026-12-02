@@ -378,6 +378,12 @@ public class BattleWorld implements HolderPasses {
    */
   @Getter private boolean skipKamikazeOnDiscardedHit;
 
+  /** Client 17 drains hits and healing queued by phase 3 again within the same tick. */
+  private boolean repeatDamageDrain;
+
+  /** Client 17 settles inline damage amounts before adding them to the queue. */
+  @Getter private boolean settleTypedDamageAtQueue;
+
   /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
@@ -390,8 +396,7 @@ public class BattleWorld implements HolderPasses {
   /**
    * Loads the game's tables into the battle: declares their variables and game tags and keeps the
    * records and action rows built from them, which the battle's entities build their actions from.
-   * The battle models the rules of one game client, so tables of a data version that client has not
-   * run are refused, whatever their rows: they would play under rules they were never run with.
+   * The data version selects the supported client's rules; other versions are refused.
    *
    * @param tables the game tables of one data version
    * @throws UnsupportedOperationException for tables of a data version the battle does not model
@@ -403,28 +408,30 @@ public class BattleWorld implements HolderPasses {
     this.flagBits = EntityFlags.of(tables);
     this.records = new BattleRecords(tables);
     this.actions = new ActionRows(tables, records);
-    // The game reads both globals' rows with no test for a missing one, so tables without either
-    // are refused, naming it, rather than read as a clear flag.
+    // 17.456 removed both switches and keeps their enabled behavior. Earlier clients read the
+    // globals strictly; an absent row there still indicates incompatible data.
+    boolean fixedRules = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
+    holder.setActionCountdownBeforeCleanup(fixedRules);
+    repeatDamageDrain = fixedRules;
+    settleTypedDamageAtQueue = fixedRules;
     this.movementGlobals =
         movementGlobals.withResetChargeDuringPushbackWhenMovementDisabled(
-            records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));
-    this.skipKamikazeOnDiscardedHit = records.globalBoolean(SKIP_KAMIKAZE_ON_DISCARDED_HIT);
+            fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));
+    this.skipKamikazeOnDiscardedHit =
+        fixedRules || records.globalBoolean(SKIP_KAMIKAZE_ON_DISCARDED_HIT);
   }
 
   /**
-   * Refuses tables whose data version is not one the battle models: a data version game client
-   * 16.635.13 has run ({@link GameVersions#CLIENT_16_635_13_DATA}).
+   * Refuses tables whose data version is not one the battle models.
    *
    * @param tables the game tables
    * @throws UnsupportedOperationException for any other data version
    */
   public static void requireModelled(GameTables tables) {
-    if (!GameVersions.CLIENT_16_635_13_DATA.contains(tables.version())) {
+    if (!GameVersions.BATTLE_DATA.contains(tables.version())) {
       throw new UnsupportedOperationException(
-          "the battle models the rules of game client "
-              + GameVersions.CLIENT_16_635_13
-              + ", which runs data versions "
-              + new TreeSet<>(GameVersions.CLIENT_16_635_13_DATA)
+          "the battle models data versions "
+              + new TreeSet<>(GameVersions.BATTLE_DATA)
               + "; it does not play tables of data version "
               + tables.version());
     }
@@ -3715,6 +3722,12 @@ public class BattleWorld implements HolderPasses {
   public boolean pushByArea(WorldEntity victim, int fromX, int fromY, int distance) {
     return victim instanceof CharacterEntity character
         && character.pushedByAreaDamage(fromX, fromY, distance);
+  }
+
+  @Override
+  public boolean repeatAfterPostHooks() {
+    // Client 17 repeats the drain and phase 3 until both queues are empty.
+    return repeatDamageDrain && hits.hasQueuedDamageOrHealing();
   }
 
   @Override

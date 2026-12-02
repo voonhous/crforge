@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.unit.HealType;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.Healing;
@@ -16,13 +17,15 @@ import org.crforge.core.pathfinding.combat.HitPoints;
 @Fidelity(
     status = FidelityStatus.PARTIAL,
     note =
-        "Settled: the owner healed by the value's expression, which is not level-scaled, with the"
-            + " over-heal percentage, and nothing for an owner without hit points. Not modelled: a"
-            + " flat value put through the owner's level scaling, which no row of the data uses.")
+        "Version 16 applies the expression immediately with the over-heal percentage. Version 17"
+            + " queues HealData plus BaseValue, scaled together at the instigator's level when"
+            + " requested, and drains healing before damage. Owners without hit points do nothing."
+            + " Version 16 flat level-scaled healing remains unmodelled.")
 public final class Heal extends RowAction {
 
   private final IntSupplier value;
   private final int maxOverHealPercent;
+  private final HealType type;
 
   /**
    * @param row the row's shared columns
@@ -33,14 +36,32 @@ public final class Heal extends RowAction {
     super(row);
     this.value = value;
     this.maxOverHealPercent = maxOverHealPercent;
+    this.type = null;
+  }
+
+  /** Client 17 queues a typed heal; its expression is an addition to the per-hit base amount. */
+  public Heal(ActionRow row, IntSupplier value, HealType type) {
+    super(row);
+    this.value = value;
+    this.type = type;
+    this.maxOverHealPercent = type.maxHealPercent();
   }
 
   @Override
   public ActionInstance start(ActionHolder holder) {
+    return start(holder, null, null);
+  }
+
+  @Override
+  public ActionInstance start(ActionHolder holder, ActionHolder instigator, ActionContext context) {
     ActionOwner owner = holder.getOwner();
     HitPoints hp = owner == null ? null : owner.actionHitPoints();
     if (hp != null) {
-      Healing.heal(hp, value.getAsInt(), maxOverHealPercent, owner.kingTower());
+      if (type == null) {
+        Healing.heal(hp, value.getAsInt(), maxOverHealPercent, owner.kingTower());
+      } else {
+        owner.queueHeal(instigator == null ? null : instigator.getOwner(), type, value.getAsInt());
+      }
     }
     return null;
   }

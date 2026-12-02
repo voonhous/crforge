@@ -59,10 +59,8 @@ class SnowballRollDeflectTest {
 
   /** The roll its starting group runs. */
   private static final String ROLL =
-      actionNames(text(row("projectiles", ROLLING), "OnStartingAction"), "SubActions").stream()
-          .filter(action -> "ActionRollingProjectile".equals(text(action, "ClassType")))
-          .findFirst()
-          .orElseThrow();
+      org.crforge.core.battle.Shipped.actionOfClass(
+          text(row("projectiles", ROLLING), "OnStartingAction"), "ActionRollingProjectile");
 
   /** How far the roll goes down its side's forward. */
   private static final int DISTANCE = number(ROLL, "DistanceY");

@@ -18,6 +18,24 @@ class TargetLocksTest {
   private static final int CHANNEL = 1;
 
   @Test
+  void aTimedSelfLockCanBeRefreshedWhileReturningAndExpiresAfterward() {
+    TargetLocks locks = new TargetLocks();
+    locks.request(10, 10, 0, 1000, 0, 100);
+    assertThat(locks.claim(10, 10, 0)).isFalse();
+    locks.postPass();
+    locks.prePass(id -> true);
+    assertThat(locks.claim(10, 10, 0)).isTrue();
+    // The holder refreshes the timeout even though flags 0 makes the request return false.
+    assertThat(locks.request(10, 10, 0, 1000, 0, 100)).isFalse();
+    locks.prePass(id -> true);
+    assertThat(locks.claim(10, 10, 0)).isTrue();
+    // Another object cannot prolong this lock.
+    assertThat(locks.request(11, 10, 0, 1000, 0, 1000)).isFalse();
+    locks.prePass(id -> true);
+    assertThat(locks.claim(10, 10, 0)).isFalse();
+  }
+
+  @Test
   @DisplayName("a request is only filed; the post-pass grants the highest priority per target")
   void thePostPassGrantsTheHighestPriority() {
     TargetLocks locks = new TargetLocks();

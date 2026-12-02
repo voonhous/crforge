@@ -46,6 +46,7 @@ import org.crforge.core.battle.action.GuardHost;
 import org.crforge.core.battle.action.Knockback;
 import org.crforge.core.battle.action.LumberjackGhostWait;
 import org.crforge.core.battle.action.MegaKnightUppercut;
+import org.crforge.core.battle.action.MegaMinionHeroAbility;
 import org.crforge.core.battle.action.MusketeerSnipe;
 import org.crforge.core.battle.action.NetAttackHost;
 import org.crforge.core.battle.action.PopBalloons;
@@ -4973,10 +4974,35 @@ public class CharacterEntity extends WorldEntity {
     };
   }
 
-  /**
-   * What a Boss Bandit ability's run on the character asks of the battle: the battle tick, its id,
-   * the target locks and its state; its start and steps are told to the battle's observers.
-   */
+  /** The movement gate and self-lock for the client 17 return warp. */
+  @Override
+  public MegaMinionHeroAbility.ReturnHost megaMinionReturnHost() {
+    return new MegaMinionHeroAbility.ReturnHost() {
+      @Override
+      public int id() {
+        return getId();
+      }
+
+      @Override
+      public TargetLocks locks() {
+        return world.locks();
+      }
+
+      @Override
+      public boolean movementAllowed() {
+        // Client 17 requires an active movement component, positive
+        // buff-scaled movement speed, neither NO_MOVE nor NO_MOVE_ALLOW_ATTRACT.
+        return component(MOVEMENT_SLOT) != null
+            && isActive(MOVEMENT_SLOT)
+            && getBuffs().speed(100) > 0
+            && (getView().getFlags()
+                    & (getView().getFlagBits().noMove()
+                        | getView().getFlagBits().noMoveAllowAttract()))
+                == 0;
+      }
+    };
+  }
+
   @Override
   public BossBanditAbility.Host bossBanditHost(BossBanditAbility action) {
     return new BossBanditAbility.Host() {

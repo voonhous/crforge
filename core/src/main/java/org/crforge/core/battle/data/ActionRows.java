@@ -457,7 +457,7 @@ public final class ActionRows {
                   "HideActions",
                   "SpawnCharacterDeployTime",
                   "SpawnCharaterRadius")),
-          Map.entry("ActionHeal", Set.of("Value", "MaxOverHealPercent")),
+          Map.entry("ActionHeal", Set.of("Value", "MaxOverHealPercent", "BaseValue", "HealData")),
           Map.entry("ActionKill", Set.of("OnKillAction")),
           Map.entry(
               "ActionSetAttackSequenceIndex",
@@ -816,6 +816,8 @@ public final class ActionRows {
                   "ReturnOnTargetDeath",
                   "ReturnDelay",
                   "ReturnWarpAction",
+                  "ReturnRequiresLock",
+                  "DelayReturnIfMoveDisabled",
                   "WarpWindowActiveKey",
                   "WarpWindowOriginXKey",
                   "WarpWindowOriginYKey",
@@ -945,6 +947,8 @@ public final class ActionRows {
                   "PrefabAsset",
                   "OffsetZ",
                   "TargetOffsetZ",
+                  // 17.456's effect action passes this only to the view.
+                  "AttachToProjectileTarget",
                   "PauseIfTrue")),
           // The Goblin Hut's life state: its spawns, their point and child, the filter its finder
           // asks, the actions it runs on its owner, and the tag only the owner's effect rows read.
@@ -1599,8 +1603,7 @@ public final class ActionRows {
             case "ActionRunActionAtHealth" ->
                 new RunActionAtHealth(
                     shared, ints(f, "HealthPercentages"), actions(f.get("Actions")));
-            case "ActionHeal" ->
-                new Heal(shared, expression(f.get("Value")), integer(f, "MaxOverHealPercent"));
+            case "ActionHeal" -> heal(name, shared, f);
             case "ActionKill" -> new Kill(shared, action(f.get("OnKillAction")));
             case "ActionSetAttackSequenceIndex" ->
                 new SetAttackSequenceIndex(
@@ -2751,6 +2754,17 @@ public final class ActionRows {
               .build());
     }
 
+    /** Client 17 queues a typed heal; earlier clients heal immediately from Value. */
+    private Heal heal(String name, ActionRow shared, JsonNode f) {
+      if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+        refuseShared(name, f, "BaseValue", "HealData");
+        return new Heal(shared, expression(f.get("Value")), integer(f, "MaxOverHealPercent"));
+      }
+      refuseShared(name, f, "Value", "MaxOverHealPercent");
+      var type = HealTypeRecords.read(f.get("HealData"), name);
+      return new Heal(shared, expression(f.get("BaseValue")), type);
+    }
+
     /**
      * A capture's columns. Its four actions are built here, so a row the battle cannot take is
      * refused as the capture is built, and each is built again on what it runs on as it is
@@ -2758,7 +2772,23 @@ public final class ActionRows {
      * Refused: a row without a filter, and the shared columns its run does not read.
      */
     private CaptureCharacter captureCharacter(String name, ActionRow shared, JsonNode f) {
-      refuseUnread(name, f, true);
+      if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+        // The 17.456 Snowball starts its rolling action through the holder's immediate next
+        // chain, which ActionHolder already schedules alongside the capture.
+        refuseShared(
+            name,
+            f,
+            "NextActionWait",
+            "ActionPausedIfTrue",
+            "ForceStopIfTrue",
+            "ActionDelay",
+            "UpdatePhase",
+            "GameTagsToSet",
+            "ExecuteIfTrue",
+            "Singleton");
+      } else {
+        refuseUnread(name, f, true);
+      }
       if (!sets(f, "TargetFilter")) {
         throw new UnsupportedOperationException(
             name + " captures without TargetFilter, which is not modelled");
@@ -3586,6 +3616,14 @@ public final class ActionRows {
               .returnOnTargetDeath(bool(f, "ReturnOnTargetDeath"))
               .returnDelayMs(integer(f, "ReturnDelay"))
               .returnWarpRow(rowName(f.get("ReturnWarpAction")))
+              .returnRequiresLock(
+                  f.has("ReturnRequiresLock")
+                      ? bool(f, "ReturnRequiresLock")
+                      : GameVersions.CLIENT_17_456_DATA.contains(tables.version()))
+              .delayReturnIfMoveDisabled(
+                  f.has("DelayReturnIfMoveDisabled")
+                      ? bool(f, "DelayReturnIfMoveDisabled")
+                      : GameVersions.CLIENT_17_456_DATA.contains(tables.version()))
               .activeKey(
                   ActionContext.key(
                       text(f, "WarpWindowActiveKey", MegaMinionHeroAbility.DEFAULT_ACTIVE_KEY)))
@@ -4023,7 +4061,9 @@ public final class ActionRows {
             name + " writes its Damage as other than a table, which is not modelled");
       }
       for (String field : type.fields()) {
-        if (!Set.of("BaseDamage", "TowerDamage", "Flags", "Effect").contains(field)) {
+        if (!Set.of("BaseDamage", "TowerDamage", "Flags", "Effect").contains(field)
+            && !(GameVersions.CLIENT_17_456_DATA.contains(tables.version())
+                && field.equals("BuildingDamage"))) {
           throw new UnsupportedOperationException(
               name + " sets " + field + " in its Damage, which is not modelled");
         }
@@ -4039,6 +4079,7 @@ public final class ActionRows {
       return new TakeDamage.Damage(
           type.baseDamage(),
           type.towerDamage(TakeDamage.NO_TOWER_DAMAGE),
+          type.buildingDamage(-1),
           flags.contains("Reflected"),
           flags.contains("NoProtection"),
           flags.contains("NoAmplification"),

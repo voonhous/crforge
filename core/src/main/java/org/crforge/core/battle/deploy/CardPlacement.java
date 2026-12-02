@@ -112,6 +112,23 @@ public final class CardPlacement {
       List<MaskEntity> entities,
       boolean symmetricalSnap,
       boolean laneSequence) {
+    return place(tileMap, card, x, y, side, entities, symmetricalSnap, laneSequence, false);
+  }
+
+  /**
+   * A placement with client 17's list mirroring rule: a mirrored list turns X by the lane alone.
+   * Earlier clients always turn the bottom side's X, regardless of the lane.
+   */
+  public static Result place(
+      TileMap tileMap,
+      DeployCard card,
+      int x,
+      int y,
+      int side,
+      List<MaskEntity> entities,
+      boolean symmetricalSnap,
+      boolean laneSequence,
+      boolean laneMirroredList) {
     int code = MapCheck.check(tileMap, card, x, y);
     if (code != MapCheck.OK) {
       return new Result(code, 0, 0, null, 0, List.of());
@@ -203,7 +220,13 @@ public final class CardPlacement {
                 laneSequence);
       } else {
         offset =
-            listOffset(card.listed().get(k - groups), card.listOffsetsXMirrored(), side, px, w);
+            listOffset(
+                card.listed().get(k - groups),
+                card.listOffsetsXMirrored(),
+                side,
+                px,
+                w,
+                laneMirroredList);
       }
       int ux = px + offset[0];
       int uy = py + offset[1];
@@ -266,8 +289,23 @@ public final class CardPlacement {
    */
   static int[] listOffset(
       DeployCard.Listed listed, boolean mirrored, int side, int x, int widthCells) {
+    return listOffset(listed, mirrored, side, x, widthCells, false);
+  }
+
+  static int[] listOffset(
+      DeployCard.Listed listed,
+      boolean mirrored,
+      int side,
+      int x,
+      int widthCells,
+      boolean laneMirroredList) {
     boolean bottom = (side & 1) == 0;
-    boolean turnX = bottom || mirrored && x >= widthCells * 250;
+    // 17.456 selects the right lane when mirrored,
+    // otherwise bottom. In 16 the two flags were combined with OR.
+    boolean turnX =
+        laneMirroredList && mirrored
+            ? x >= widthCells * 250
+            : bottom || mirrored && x >= widthCells * 250;
     return new int[] {
       turnX ? -listed.offsetX() : listed.offsetX(), bottom ? -listed.offsetY() : listed.offsetY()
     };

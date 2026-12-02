@@ -1496,16 +1496,35 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * entity is hidden, with no dedupe id and no heading.
    */
   DamageResult takeDamageOverTime(int damage, SpawnHost source) {
+    return takeDamageOverTime(damage, source, null);
+  }
+
+  /** The guards client 17 asks before adding a typed hit to the queue. */
+  boolean acceptsTypedDamage(boolean passesHidden) {
+    DamageQueries queries = damageQueries(passesHidden);
+    return hitPoints != null
+        && !queries.damageForbidden()
+        && !queries.hidden()
+        && !queries.immune()
+        && !queries.untouchable();
+  }
+
+  /** Client 17's type skips the second protection reduction at the entry. */
+  DamageResult takeDamageOverTime(int damage, SpawnHost source, BuffDamage type) {
     if (hitPoints == null) {
       return DamageResult.NOTHING;
     }
     int shieldBefore = hitPoints.getShield();
     // A character or tower that applied the buff counts its hits.
+    DamageQueries queries =
+        damageQueries(
+            type != null && type.damagesHidden(),
+            source instanceof WorldEntity dealer ? dealer : null,
+            false);
     DamageResult result =
-        DamageApplication.overTime(
-            hitPoints,
-            damage,
-            damageQueries(false, source instanceof WorldEntity dealer ? dealer : null, false));
+        type == null
+            ? DamageApplication.overTime(hitPoints, damage, queries)
+            : DamageApplication.settledTypedHit(hitPoints, damage, 0, 0, 0, queries);
     shieldHit(damage, shieldBefore, source);
     refreshHitPoints();
     return result;
@@ -1650,6 +1669,31 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   void takeHeal(int amount, int overHealPercent) {
     Healing.heal(hitPoints, amount, overHealPercent, data.king());
     refreshHitPoints();
+  }
+
+  /** Client 17 never lowers existing over-heal when a lower-cap heal arrives. */
+  void takeTypedHeal(int amount, int maxHealPercent) {
+    Healing.typedHeal(hitPoints, amount, maxHealPercent, data.king());
+    refreshHitPoints();
+  }
+
+  @Override
+  public void queueHeal(ActionOwner cause, HealType type, int added) {
+    int amount = type.amount(getTargetView().crownTower()) + added;
+    if (type.levelScaling() && cause != null) {
+      // Client 17 uses the cause's level/rarity and adds the
+      // expression before scaling. A missing cause is Common level zero.
+      amount =
+          LevelScaling.scale(
+              ScalingGlobals.standard(),
+              amount,
+              cause.actionPackedLevel(),
+              ScalingMode.CARD_DAMAGE,
+              cause instanceof AreaEffectEntity area
+                  ? area.getData().rarity()
+                  : cause.actionRarity());
+    }
+    world.getHits().queueActionHeal(this, amount, type.maxHealPercent());
   }
 
   void refreshHitPoints() {
@@ -3265,14 +3309,12 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
           "a damage that reaches hidden units reaches " + name() + ", which is not modelled");
     }
     int shieldBefore = hitPoints.getShield();
+    DamageQueries queries = damageQueries(passesHidden, dealer, true, null, cause, reflected);
     DamageResult result =
-        DamageApplication.damage(
-            hitPoints,
-            amount,
-            0,
-            directionX,
-            directionY,
-            damageQueries(passesHidden, dealer, true, null, cause, reflected));
+        world.isSettleTypedDamageAtQueue()
+            ? DamageApplication.settledTypedHit(
+                hitPoints, amount, 0, directionX, directionY, queries)
+            : DamageApplication.damage(hitPoints, amount, 0, directionX, directionY, queries);
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
     return result;

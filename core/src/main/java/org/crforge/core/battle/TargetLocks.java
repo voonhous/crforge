@@ -36,8 +36,8 @@ import org.crforge.core.fidelity.FidelityStatus;
         "Settled line for line: the request, the claim, the lock held by another, the queued"
             + " release, the pre-pass's drop and release queue and the post-pass's grant per"
             + " channel, the first of equals keeping it. Held by the reference battle"
-            + " cg_giantbuffer_buffs_friends. The timeouts are never set in this build and are"
-            + " carried as none.")
+            + " cg_giantbuffer_buffs_friends. Client 17 requests may set a timeout and refresh"
+            + " it on a held lock; Mega Minion's return keeps a 100ms self-lock alive while flying.")
 public final class TargetLocks {
 
   /** The two channels the manager is made with. */
@@ -50,7 +50,7 @@ public final class TargetLocks {
   private static final int STEP_MS = 50;
 
   /** One filed request, until the next post-pass. */
-  private record Request(int owner, int target, int priority, int flags) {}
+  private record Request(int owner, int target, int priority, int flags, int timeout) {}
 
   /** One held lock. */
   private static final class Lock {
@@ -93,12 +93,20 @@ public final class TargetLocks {
    * @param flags the request's flags, kept on the lock it becomes
    */
   public boolean request(int owner, int target, int channel, int priority, int flags) {
+    return request(owner, target, channel, priority, flags, NO_TIMEOUT);
+  }
+
+  /** Client 17 can refresh a held lock's timeout, or carry one on a new request. */
+  public boolean request(int owner, int target, int channel, int priority, int flags, int timeout) {
     for (Lock lock : held) {
       if (lock.target == target && lock.channel == channel) {
+        if (lock.owner == owner) {
+          lock.timeout = timeout;
+        }
         return (flags & 2) != 0 && lock.owner == owner;
       }
     }
-    requests.get(channel).add(new Request(owner, target, priority, flags));
+    requests.get(channel).add(new Request(owner, target, priority, flags, timeout));
     return true;
   }
 
@@ -183,7 +191,9 @@ public final class TargetLocks {
         best.put(request.target(), request);
       }
       for (Request request : best.values()) {
-        held.add(new Lock(request.target(), request.owner(), channel, request.flags(), NO_TIMEOUT));
+        held.add(
+            new Lock(
+                request.target(), request.owner(), channel, request.flags(), request.timeout()));
       }
     }
     for (List<Request> channel : requests) {

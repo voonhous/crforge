@@ -237,7 +237,9 @@ class BattleMightyMinerTest {
     assertThat(scene.miner.hidden()).isTrue();
     // A burn with a short hit frequency, on for longer than the walk across and the landing.
     BuffData burn = scene.match.getWorld().getRecords().buff(BURN);
-    assertThat(burn.damagePerSecond()).as("a burn that deals damage").isPositive();
+    assertThat(burn.damage() == null ? burn.damagePerSecond() : burn.damage().base())
+        .as("a burn that deals damage")
+        .isPositive();
     scene.miner.getBuffs().apply(burn, BURN_TIME_MS, scene.miner.getPackedLevel(), null, 1);
     int full = scene.miner.getHitPoints().getHitPoints();
 

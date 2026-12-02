@@ -109,7 +109,12 @@ class BattleRunOnResolvedTest {
           ObjectNode filter =
               GameData.columns(filters, "Enemy_Characters_No_Buildings_Or_Towers").deepCopy();
           if (checker != null) {
-            filter.putArray("FilterIfNotBuffedByChecker").add(checker);
+            if (GameData.client17()) {
+              filter.putArray("FilterIfNotBuffed").add(checker);
+              filter.putArray("FilterIfNotBuffedConditions").add("CreatedByChecker");
+            } else {
+              filter.putArray("FilterIfNotBuffedByChecker").add(checker);
+            }
           }
           ObjectNode row = filters.putObject(FILTER);
           row.put("index", filters.size());

@@ -63,8 +63,8 @@ class DamageEntryReductionTest {
   @Test
   @DisplayName(
       "a Zap on the Valkyrie hero under its whirlwind's damage reduction takes the reduction off"
-          + " in the damage type's stage and again at the damage entry")
-  void zapLosesTheReductionTwice() {
+          + " once on client 17 and in both damage stages on client 16")
+  void zapReductionFollowsTheClientDamageEntry() {
     GameTables tables = GameData.tables();
     BattleRecords records = new BattleRecords(tables);
 
@@ -73,21 +73,23 @@ class DamageEntryReductionTest {
     // The same Zap while the buff is listed.
     int reduced = firstHitOnHero(tables, records, "Zap", true);
 
-    assertThat(reduced).isEqualTo(plain * LEFT / 100 * LEFT / 100);
+    assertThat(reduced)
+        .isEqualTo(GameData.client17() ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
   }
 
   @Test
   @DisplayName(
       "a Poison's damage over time on the Valkyrie hero under its whirlwind's damage reduction"
-          + " takes the reduction off as the buff hits and again at the damage entry")
-  void poisonLosesTheReductionTwice() {
+          + " takes protection once on client 17 and twice on client 16")
+  void poisonReductionFollowsTheClientDamageEntry() {
     GameTables tables = GameData.tables();
     BattleRecords records = new BattleRecords(tables);
 
     int plain = firstHitOnHero(tables, records, "Poison", false);
     int reduced = firstHitOnHero(tables, records, "Poison", true);
 
-    assertThat(reduced).isEqualTo(plain * LEFT / 100 * LEFT / 100);
+    assertThat(reduced)
+        .isEqualTo(GameData.client17() ? plain * LEFT / 100 : plain * LEFT / 100 * LEFT / 100);
   }
 
   /**

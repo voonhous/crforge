@@ -289,7 +289,7 @@ public record ReplayFormat(
     for (String version : GameVersions.CLIENT_16_402_17_DATA) {
       byVersion.put(version, V16_402_18.forDataVersion(version));
     }
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
+    for (String version : GameVersions.BATTLE_DATA) {
       byVersion.put(version, V16_635_1.forDataVersion(version));
     }
     return Map.copyOf(byVersion);
@@ -302,7 +302,7 @@ public record ReplayFormat(
     for (String version : GameVersions.CLIENT_16_402_17_DATA) {
       byVersion.put(version, V14_593_1.forDataVersion(version));
     }
-    for (String version : GameVersions.CLIENT_16_635_13_DATA) {
+    for (String version : GameVersions.BATTLE_DATA) {
       byVersion.put(version, V14_593_1.forDataVersion(version));
     }
     return Map.copyOf(byVersion);
@@ -340,6 +340,22 @@ public record ReplayFormat(
     return dataVersion == null
         ? Optional.empty()
         : Optional.ofNullable(GENERATED_BY_VERSION.get(dataVersion));
+  }
+
+  /**
+   * Whether a replay may carry the client 17 input summary (ReplayScenario reads it): generated
+   * battles carry it empty, the game's replays one entry per player, and older recordings may omit
+   * it.
+   */
+  public boolean inputSummary() {
+    return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
+  }
+
+  /** Client 17 player-data fields qualified only at the recorded startup sentinel. */
+  public Map<String, String> optionalPlayerPins() {
+    return GameVersions.CLIENT_17_456_DATA.contains(dataVersion)
+        ? Map.of("rgptwhl", "-1", "rgptwhr", "-1")
+        : Map.of();
   }
 
   /** The same fields, as another data version's. */

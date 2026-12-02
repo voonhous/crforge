@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import org.crforge.core.battle.unit.BuffDamage;
 import org.crforge.core.battle.unit.BuffData;
+import org.crforge.core.battle.unit.HealType;
 
 /**
  * The character buffs of the battle, built from the character buffs table or an inline buff row.
@@ -120,6 +122,9 @@ final class BuffRecords extends RowReader {
           "ProjectileEffect",
           "RemoveEffect",
           "Scale",
+          // 17.456 evaluates this expression for view scale and effect transforms;
+          // it does not affect battle rules.
+          "ScaleExpression",
           "ShadowAlpha",
           "StatsTags",
           "SwitchTeamContinuosEffect",
@@ -188,7 +193,9 @@ final class BuffRecords extends RowReader {
           && sets(row, column)
           && !inertDamageReductionAction(row, column)
           && !modelledBuffTags(row, column)
-          && !(BUFF_HOOK_COLUMNS.contains(column) && readHook(row, column))) {
+          && !(BUFF_HOOK_COLUMNS.contains(column) && readHook(row, column))
+          && !(GameVersions.CLIENT_17_456_DATA.contains(tables.version())
+              && (column.equals("Damage") || column.equals("Heal")))) {
         unmodelled.add(column);
       }
     }
@@ -201,6 +208,8 @@ final class BuffRecords extends RowReader {
         unmodelled.add(column);
       }
     }
+    BuffDamage damage = buffDamage(row, unmodelled);
+    HealType heal = buffHeal(row, unmodelled);
     Collections.sort(unmodelled);
     return BuffData.builder()
         .name(row.name())
@@ -211,6 +220,8 @@ final class BuffRecords extends RowReader {
         .spawnSpeedMultiplier(row.intValue("SpawnSpeedMultiplier"))
         .hitFrequency(row.intValue("HitFrequency"))
         .damagePerSecond(row.intValue("DamagePerSecond"))
+        .damage(damage)
+        .heal(heal)
         .crownTowerDamagePerHit(row.intValue("CrownTowerDamagePerHit"))
         .crownTowerDamagePercent(row.intValue("CrownTowerDamagePercent"))
         .characterCrownTowerDamagePercent(row.intValue("CharacterCrownTowerDamagePercent"))
@@ -264,6 +275,42 @@ final class BuffRecords extends RowReader {
         .spawnerAliveRequired(row.bool("SpawnerAliveRequired"))
         .unmodelledColumns(unmodelled)
         .build();
+  }
+
+  /** The version 17 per-hit type; unsupported flags and actions remain explicit refusals. */
+  private BuffDamage buffDamage(GameRow row, List<String> unmodelled) {
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      return null;
+    }
+    DamageTypeRow type = records.damageType(row.value("Damage"));
+    if (type == null) {
+      return null;
+    }
+    if (!type.read()
+        || !Set.of("BaseDamage", "BuildingDamage", "TowerDamage", "Effect", "Flags")
+            .containsAll(type.fields())
+        || !Set.of("DamagesHidden").containsAll(type.flags())) {
+      unmodelled.add("Damage");
+      return null;
+    }
+    return new BuffDamage(
+        type.baseDamage(),
+        type.buildingDamage(-1),
+        type.towerDamage(-1),
+        type.flags().contains("DamagesHidden"));
+  }
+
+  /** A buff's heal type is an inline value in client 17, with no named-row table of its own. */
+  private HealType buffHeal(GameRow row, List<String> unmodelled) {
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version()) || !sets(row, "Heal")) {
+      return null;
+    }
+    try {
+      return HealTypeRecords.read(row.value("Heal"), row.name());
+    } catch (UnsupportedOperationException error) {
+      unmodelled.add("Heal");
+      return null;
+    }
   }
 
   /**

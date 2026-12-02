@@ -22,6 +22,7 @@ import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchSide;
@@ -185,6 +186,9 @@ public final class ReplayScenario {
 
   /** The game mode column of the card level adjustment. */
   private static final String CARD_LEVEL_ADJUSTMENT = "CardLevelAdjustment";
+
+  /** The client 17 replay's root field summarizing each player's input (inputSummary). */
+  private static final String INPUT_SUMMARY = "input_summary";
 
   /**
    * The card level adjustment of a friendly battle and a challenge. Under it the game sets the
@@ -534,13 +538,15 @@ public final class ReplayScenario {
         "$",
         with(
             format.rootPins().keySet(),
-            "rndSeed",
-            "time",
-            "endTick",
-            "battle",
-            "cmd",
-            "evt",
-            ReplayCapture.FIELD));
+            with(
+                format.inputSummary() ? List.of(INPUT_SUMMARY) : List.of(),
+                "rndSeed",
+                "time",
+                "endTick",
+                "battle",
+                "cmd",
+                "evt",
+                ReplayCapture.FIELD)));
     JsonNode battle = required(scenario, "battle");
     onlyFields(
         battle,
@@ -665,6 +671,9 @@ public final class ReplayScenario {
     }
     if (accounts.get(0)[0] == accounts.get(1)[0] && accounts.get(0)[1] == accounts.get(1)[1]) {
       refuse("two sides of one account, whose commands name no side", "battle.avatarN.accountID");
+    }
+    if (format.inputSummary()) {
+      inputSummary(scenario, accounts);
     }
     List<ScenarioPlan.Play> plays = new ArrayList<>();
     List<ScenarioPlan.Ability> abilities = new ArrayList<>();
@@ -894,9 +903,17 @@ public final class ReplayScenario {
       onlyFields(
           entry,
           field,
-          format.excludedEvolutions()
-              ? with(format.playerData(), ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD)
-              : format.playerData().toArray(String[]::new));
+          with(
+              format.optionalPlayerPins().keySet(),
+              format.excludedEvolutions()
+                  ? with(format.playerData(), ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD)
+                  : format.playerData().toArray(String[]::new)));
+      format
+          .optionalPlayerPins()
+          .forEach(
+              (name, expected) -> {
+                if (entry.has(name)) pin(entry, name, expected, field + "." + name);
+              });
       if (format.excludedEvolutions()) {
         excludedEvolutions.add(excludedEvolutions(entry, field));
       }
@@ -1385,7 +1402,17 @@ public final class ReplayScenario {
     String field = "cmd[" + index + "]";
     JsonNode body = required(command, "c");
     onlyFields(command, field, "ct", "c");
-    onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
+    if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel", "drag");
+      // 17.456 command 153 writes this optional input-style flag, but its battle
+      // executor does not read it. It does not change a card's play: the game played 200 of its
+      // 17.456.261206 replays to the same trace with every drag turned.
+      if (body.has("drag") && !body.get("drag").isBoolean()) {
+        throw new IllegalArgumentException(field + ".c.drag must be a boolean");
+      }
+    } else {
+      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
+    }
     pin(body, "sid", "-1");
     int side = side(body, field, accounts);
     JsonNode item = required(body, "sel");
@@ -1958,40 +1985,33 @@ public final class ReplayScenario {
     return row;
   }
 
-  /**
-   * The row a data id names, for presenting a scenario: its table's id times a million plus the
-   * row's index.
-   *
-   * @param id the data id
-   * @return the row, or empty when the tables hold no such row
-   */
+  /** The row a replay data ID names, including retained and hashed location IDs. */
   public Optional<GameRow> find(int id) {
     String tableId = Integer.toString(id / IDS_PER_TABLE);
-    int index = id % IDS_PER_TABLE;
     for (String name : tables.tableNames()) {
       GameTable table = tables.table(name);
-      if (table.id().equals(tableId)) {
-        return table.rows().stream().filter(row -> row.index() == index).findFirst();
+      if (table.id().equals(tableId) || name.equals("locations")) {
+        Optional<GameRow> found =
+            table.rows().stream().filter(row -> ReplayDataIds.of(table, row) == id).findFirst();
+        if (found.isPresent()) {
+          return found;
+        }
       }
     }
     return Optional.empty();
   }
 
-  /** The row of a data id: its table's id times a million plus the row's index. */
+  /** The row of an identifier carried by a replay. */
   private GameRow row(int id, String field) {
+    Optional<GameRow> found = find(id);
+    if (found.isPresent()) {
+      return found.get();
+    }
     String tableId = Integer.toString(id / IDS_PER_TABLE);
-    int index = id % IDS_PER_TABLE;
     for (String name : tables.tableNames()) {
-      GameTable table = tables.table(name);
-      if (!table.id().equals(tableId)) {
-        continue;
+      if (tables.table(name).id().equals(tableId)) {
+        throw new IllegalArgumentException(field + "=" + id + " names no row of " + name);
       }
-      for (GameRow row : table.rows()) {
-        if (row.index() == index) {
-          return row;
-        }
-      }
-      throw new IllegalArgumentException(field + "=" + id + " names no row of " + name);
     }
     throw new UnsupportedScenarioException(
         "a row of table " + tableId + ", which the game tables do not hold", field + "=" + id);
@@ -2057,14 +2077,71 @@ public final class ReplayScenario {
   }
 
   /** Accepts only the value the mapping was established on. */
+  /**
+   * Reads the client 17 input summary, when the replay carries one: a list with at most one entry
+   * per side, each naming the side's account ({@code idHi}, {@code idLo}) and, optionally, whether
+   * the player dragged a card during the battle ({@code had_any_drags}). Generated battles carry it
+   * empty, the game's replays one entry per player (one entry only in 32 of 19,505 replays of
+   * 17.456.261206). It is the client's account of how a player gave input, not a command, so the
+   * battle takes nothing from it: the game played 200 of those replays to the same trace with the
+   * list emptied, and with every entry's {@code had_any_drags} turned and the two entries swapped.
+   * Any other shape or field is refused.
+   *
+   * @param scenario the replay
+   * @param accounts each side's account, high and low word
+   */
+  private void inputSummary(JsonNode scenario, List<int[]> accounts) {
+    JsonNode summary = scenario.get(INPUT_SUMMARY);
+    if (summary == null) {
+      return;
+    }
+    if (!summary.isArray()) {
+      refuse("an input summary that is not a list", INPUT_SUMMARY + "=" + summary);
+      return;
+    }
+    boolean[] named = new boolean[2];
+    for (int i = 0; i < summary.size(); i++) {
+      String field = INPUT_SUMMARY + "[" + i + "]";
+      JsonNode entry = summary.get(i);
+      if (!entry.isObject() || !entry.has("idHi") || !entry.has("idLo")) {
+        refuse("an input summary entry that names no account", field + "=" + entry);
+        continue;
+      }
+      onlyFields(entry, field, "idHi", "idLo", "had_any_drags");
+      if (entry.has("had_any_drags") && !entry.get("had_any_drags").isBoolean()) {
+        refuse(
+            "an input summary entry whose had_any_drags is no boolean", field + ".had_any_drags");
+      }
+      int side;
+      try {
+        side = side(entry, field, accounts);
+      } catch (IllegalArgumentException e) {
+        refuse("an input summary entry naming neither side's account", field);
+        continue;
+      }
+      if (named[side]) {
+        refuse("two input summary entries of one side", field);
+      }
+      named[side] = true;
+    }
+    mapping.put(
+        INPUT_SUMMARY,
+        "carried: each player's account and had_any_drags, at most one entry per side; how the"
+            + " player gave input, no battle input");
+  }
+
   private void pin(JsonNode node, String field, String expected) {
+    pin(node, field, expected, field);
+  }
+
+  private void pin(JsonNode node, String field, String expected, String where) {
     JsonNode value = required(node, field);
     if (!value.toString().equals(expected)) {
       refuse(
-          "a value of " + field + " other than " + expected + ", which has no production input",
-          field + "=" + value);
+          "a value of " + where + " other than " + expected + ", which has no production input",
+          where + "=" + value);
     }
-    mapping.put(field, "pinned: " + expected);
+    mapping.put(where, "pinned: " + expected);
   }
 
   /**

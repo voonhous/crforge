@@ -19,6 +19,7 @@ import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.SetIndicatorOnTarget;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchCard;
 import org.crforge.core.battle.match.MatchSide;
@@ -170,6 +171,11 @@ class BattleMegaMinionReturnTest {
       assertThat(mark(hero).pinnedY()).isEqualTo(originY);
     }
     step(battle);
+    if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      // Client 17 requests its self-lock now; the post-pass grants it for the next step.
+      assertThat(runs(hero)).doesNotContain(RETURN);
+      step(battle);
+    }
     assertThat(runs(hero)).contains(RETURN);
     // The return lands the hero on the origin, in the step its run finishes.
     ActionInstance back = listed(hero, RETURN);
