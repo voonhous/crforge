@@ -46,6 +46,8 @@ public final class BlowdartDamageRun extends ActionInstance {
   /**
    * The side each damage is dealt for: the side of the poison area whose start or further hit last
    * raised the amount, and none (-1) until one does. A unit the poison kills dies for that side.
+   * Client 17 still keeps it, but its damage entry takes no side, so there the poison's hit, which
+   * has no attacker, kills for no side (see {@link HitQueue#dealQueuedDamage}).
    */
   @Getter private int side = -1;
 
@@ -143,7 +145,7 @@ public final class BlowdartDamageRun extends ActionInstance {
     leftMs -= STEP_MS;
     if (clockMs % damage.getColumns().hitSpeedMs() == 0 && owner.getHitPoints() != null) {
       // The damage entry queues the hit, with no attacker and the run's side, for the holder's
-      // damage drain.
+      // damage drain; client 17's entry drops the side.
       owner.world.getHits().dealQueuedDamage(owner.getTargetView(), amount, 0, 0, side);
     }
     if (leftMs <= 0) {

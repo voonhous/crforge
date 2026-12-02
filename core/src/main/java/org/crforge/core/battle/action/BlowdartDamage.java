@@ -23,7 +23,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  * off the duration; on each whole HitSpeed of the clock the object takes the amount, with no
  * attacker, and once the duration is out the run finishes. The damage entry queues the amount for
  * the holder's damage drain, after every post-hook, so an object the poison kills is still alive
- * for the post-hooks of that tick and dies at the drain.
+ * for the post-hooks of that tick and dies at the drain. Before client 17 it dies for the side of
+ * the area that last raised the amount; on client 17, whose damage entry takes no side, for none,
+ * so its death pays no elixir and schedules no killed action.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,

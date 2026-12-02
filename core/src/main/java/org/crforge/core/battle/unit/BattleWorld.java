@@ -393,6 +393,14 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean reflectKeyedBySource;
 
   /**
+   * Client 17's damage entry takes no side: a queued hit's side is its attacker's, and none (-1)
+   * for a hit with no attacker. Earlier clients' entry takes the side it is handed, so a hit with
+   * no attacker may still kill for a side (the evolved Dart Goblin's poison, see {@link
+   * HitQueue#dealQueuedDamage}).
+   */
+  @Getter private boolean queuedHitSideFromAttacker;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -423,6 +431,7 @@ public class BattleWorld implements HolderPasses {
     repeatDamageDrain = fixedRules;
     settleTypedDamageAtQueue = fixedRules;
     reflectKeyedBySource = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
+    queuedHitSideFromAttacker = fixedRules;
     this.movementGlobals =
         movementGlobals.withResetChargeDuringPushbackWhenMovementDisabled(
             fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));

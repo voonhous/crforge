@@ -26,6 +26,7 @@ import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.pathfinding.combat.DamageResult;
@@ -47,11 +48,15 @@ import org.junit.jupiter.api.io.TempDir;
  * side, at its own end of the arena and written to make one child in each post-hook, is played;
  * once every dart has landed the tower is left with one hit point, so the next poison hit kills it.
  *
- * <p>The hit the run queues carries the side of the poison area that last raised its amount, the
- * thrower's: a unit the poison kills at the drain dies for that side, so in a match a unit whose
- * row gives the opponent elixir on its death pays it to the thrower's king. The hit has no
- * attacker, so the killed action of such a unit is handed a cause that carries that side alone, no
- * object.
+ * <p>Before client 17, the hit the run queues carries the side of the poison area that last raised
+ * its amount, the thrower's: a unit the poison kills at the drain dies for that side, so in a match
+ * a unit whose row gives the opponent elixir on its death pays it to the thrower's king. The hit
+ * has no attacker, so the killed action of such a unit is handed a cause that carries that side
+ * alone, no object.
+ *
+ * <p>Client 17's damage entry takes no side: a queued hit's side is its attacker's, and none
+ * without one. The poison's hit has no attacker, so a unit it kills dies for no side: its death
+ * pays no elixir and its killed action is not scheduled.
  */
 class BattleBlowdartPoisonDrainTest {
 
@@ -262,9 +267,15 @@ class BattleBlowdartPoisonDrainTest {
     assertThat(HitPoints.alive(unit.getHitPoints())).as("the poison kills the unit").isFalse();
   }
 
+  /** Whether the tables are of a data version client 17's rules play. */
+  private static boolean client17() {
+    return GameVersions.CLIENT_17_456_DATA.contains(tables.version());
+  }
+
   @Test
   @DisplayName(
-      "a unit the poison kills at the drain pays its ManaOnDeathForOpponent to the thrower's side")
+      "a unit the poison kills at the drain pays its ManaOnDeathForOpponent to the thrower's side,"
+          + " and nothing on client 17, where the poison's hit carries no side")
   void aPoisonKillPaysTheThrowersSide() {
     Standard1v1Battle battle = new Standard1v1Battle(tables, LEVEL, false);
     LadderMatch match = battle.startLadderMatch(DECK, DECK, 0, 0);
@@ -283,6 +294,11 @@ class BattleBlowdartPoisonDrainTest {
     int before = match.side(0).getElixir();
     stepUntilDead(battle, blob);
 
+    if (client17()) {
+      // A death for no side pays no one.
+      assertThat(paid).isEmpty();
+      return;
+    }
     // The row's ManaOnDeathForOpponent in thousandths of an elixir, paid in ten-thousandths.
     int payout = records.unit(BLOB).manaOnDeathForOpponent() * 10;
     assertThat(paid).containsExactly(BLOB + " 0 " + payout);
@@ -292,7 +308,8 @@ class BattleBlowdartPoisonDrainTest {
   @Test
   @DisplayName(
       "the Boss Bandit the poison kills checks its killer with a cause that carries the thrower's"
-          + " side alone, no object: its check of the killer's row runs nothing")
+          + " side alone, no object: its check of the killer's row runs nothing; on client 17 it"
+          + " dies for no side and its check is not scheduled")
   void aPoisonKillHandsTheKilledActionTheSideAlone() {
     Standard1v1Battle battle = new Standard1v1Battle(tables, LEVEL, false);
     List<String> scheduled = new ArrayList<>();
@@ -325,6 +342,11 @@ class BattleBlowdartPoisonDrainTest {
     stepUntilDead(battle, bossBandit);
     battle.getBattle().step();
 
+    if (client17()) {
+      assertThat(scheduled).isEmpty();
+      assertThat(runs).isEmpty();
+      return;
+    }
     String check = records.unit("BossBandit").onKilledAction();
     assertThat(scheduled).containsExactly("BossBandit by null side 0 [" + check + "]");
     // The check runs with no object to compare, and so schedules neither of its actions.

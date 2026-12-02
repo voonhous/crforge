@@ -96,8 +96,9 @@ public final class EntityDeaths {
    * <p>A buff's damage over time kills with the buff's source as the attacker, for the side the
    * buff was applied for (see {@link HitQueue#dealBuffDamageNow}). A death with a killing side and
    * no attacker - the damage of a buff whose source has left the battle or never had one, or a hit
-   * of the evolved Dart Goblin's poison run, which kills for the run's side - is handed in the game
-   * a cause that carries that side alone and no object, which the battle does not hold. The battle
+   * of the evolved Dart Goblin's poison run, which kills for the run's side before client 17 and
+   * for no side on client 17 (see {@link HitQueue#dealQueuedDamage}) - is handed in the game a
+   * cause that carries that side alone and no object, which the battle does not hold. The battle
    * schedules the killed action with no cause when no action of its chain reads more of a cause
    * than its object (see {@link BattleAction#readsSideAloneCause}): the evolved Wall Breaker's
    * spawn, whose source is its owner, and the Boss Bandit's check of its killer's row, which finds
