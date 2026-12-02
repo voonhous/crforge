@@ -27,13 +27,13 @@ class ReplayLocationIdTest {
   }
 
   @Test
-  void aNewLocationUsesItsNativeClassAndNameHash() {
+  void aNewLocationUsesItsClassAndNameHash() {
     assumeTrue(GameData.client17());
     var tables = GameData.tables();
     var locations = tables.table("locations");
     var row = locations.row("PvP_fightholidayspirit");
     assertThat(row.intValue("LegacyGlobalId")).isZero();
-    // Exact wire identifier observed from the current native location row.
+    // The identifier the game writes for this location row.
     int id = 1473399674;
     assertThat(ReplayDataIds.of(locations, row)).isEqualTo(id);
     assertThat(new ReplayScenario(tables).find(id)).contains(row);

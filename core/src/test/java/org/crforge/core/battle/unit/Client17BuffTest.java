@@ -16,8 +16,9 @@ import org.crforge.core.battle.data.GameVersions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Client 17 native witnesses: per-hit amounts, one protection stage, and healing before damage. The
- * explicit typed rows select the new behavior even when the surrounding test tables are 16.
+ * Client 17's buff damage and healing: per-hit amounts, one protection stage, and healing before
+ * damage. The explicit typed rows select the new behavior even when the surrounding test tables are
+ * 16.
  */
 class Client17BuffTest {
   private static Standard1v1Battle battle() {
@@ -44,7 +45,7 @@ class Client17BuffTest {
     Standard1v1Battle battle = battle();
     CharacterEntity unit = knight(battle);
     unit.getHitPoints().setHitPoints(20);
-    // Both one-shot buffs are visited on the same tick. Native 17 queues 33 damage and 39
+    // Both one-shot buffs are visited on the same tick. Client 17 queues 33 damage and 39
     // healing, then drains healing first: 20 + 39 - 33 = 26, with the unit still alive.
     unit.getBuffs().apply(damage(-1), 1000, 0, null, 1);
     unit.getBuffs()
@@ -73,7 +74,7 @@ class Client17BuffTest {
     for (int i = 0; i < 11; i++) {
       battle.getBattle().step();
     }
-    // Native 10e73fc: 33 at Common packed level 10 is 84, regardless of the 550ms period.
+    // 33 at Common packed level 10 is 84, regardless of the 550ms period.
     assertThat(before - unit.getHitPoints().getHitPoints()).isEqualTo(84);
   }
 

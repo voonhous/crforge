@@ -300,7 +300,7 @@ final class BuffRecords extends RowReader {
         type.flags().contains("DamagesHidden"));
   }
 
-  /** Native LogicHealData is an inline value, with no separate named-row table. */
+  /** A buff's heal type is an inline value in client 17, with no named-row table of its own. */
   private HealType buffHeal(GameRow row, List<String> unmodelled) {
     if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version()) || !sets(row, "Heal")) {
       return null;

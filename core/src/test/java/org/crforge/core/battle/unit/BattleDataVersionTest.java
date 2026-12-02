@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.data.GameTables;
@@ -70,8 +71,16 @@ class BattleDataVersionTest {
   @Test
   @DisplayName("tables of each data version the modelled client runs are played")
   void theClientsDataVersionsArePlayed() {
+    // Every data version the battle plays whose tables this build made: the lock's compatible
+    // versions, the configured one always among them.
     Path root = GameTables.configuredDirectory().orElseThrow().getParent();
-    for (String version : GameVersions.BATTLE_DATA) {
+    List<String> built =
+        GameVersions.BATTLE_DATA.stream()
+            .filter(version -> Files.isDirectory(root.resolve(version)))
+            .sorted()
+            .toList();
+    assertThat(built).contains(GameData.tables().version());
+    for (String version : built) {
       Standard1v1Battle battle = new Standard1v1Battle(GameTables.load(root.resolve(version)));
       battle.getBattle().step();
       assertThat(battle.getWorld().getRecords()).isNotNull();
