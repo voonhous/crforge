@@ -88,8 +88,10 @@
 <text x="395" y="553" class="m" font-size="13" text-anchor="middle" fill="#0550ae">client 16.402.17's rules</text>
 <rect x="593" y="537" width="236" height="22" rx="4" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.2"/>
 <text x="711" y="553" class="m" font-size="13" text-anchor="middle" fill="#0550ae">16.635.1's rules</text>
-<rect x="832" y="537" width="356" height="22" rx="4" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="1010" y="553" class="m" font-size="13" text-anchor="middle" fill="#0550ae">16.635.13's (the same rules)</text>
+<rect x="832" y="537" width="138" height="22" rx="4" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="901" y="553" class="m" font-size="13" text-anchor="middle" fill="#0550ae">16.635.13's</text>
+<rect x="973" y="537" width="215" height="22" rx="4" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="1081" y="553" class="m" font-size="13" text-anchor="middle" fill="#0550ae">17.456.261206's rules</text>
 <rect x="30" y="622" width="34" height="12" rx="3" fill="#8c959f"/>
 <text x="70" y="632" class="s" font-size="13" fill="#57606a">accepted, then refused from the x</text>
 <rect x="315" y="622" width="34" height="12" rx="3" fill="#4ac26b"/>
