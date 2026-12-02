@@ -409,6 +409,14 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean deathSpawnBuffRefusedAfterKamikaze;
 
   /**
+   * Client 17 keeps, on each buff instance, every source's latest application, and gives the
+   * instance the highest level among the sources whose application has not run out whenever one
+   * applies it (see {@link BuffInstance#applyFromSource}). Earlier clients keep the higher level of
+   * the instance and the application.
+   */
+  @Getter private boolean buffLevelBySource;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -441,6 +449,7 @@ public class BattleWorld implements HolderPasses {
     reflectKeyedBySource = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
     queuedHitSideFromAttacker = fixedRules;
     deathSpawnBuffRefusedAfterKamikaze = fixedRules;
+    buffLevelBySource = fixedRules;
     // Client 17 aims a jump at the landing node it started for, which a pushback's end does not
     // drop with the route; earlier clients aim it at the route's node.
     this.movementGlobals =
