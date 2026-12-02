@@ -667,9 +667,10 @@ class BattleElectroGiantTest {
 
   @Test
   @DisplayName(
-      "the riders' shots are keyed by the Goblin Giant they ride on: until the Giant attacks"
-          + " itself, only the first of them deals the reflected damage, every one hands the buff")
-  void ridersShareTheParentsKey() {
+      "a rider's shot is struck back at the Goblin Giant it rides on, keyed by the rider's own"
+          + " attack on client 17.456 (every shot deals the reflected damage) and by the Giant's"
+          + " before it (only the first, until the Giant attacks itself); every one hands the buff")
+  void aRidersShotIsKeyedByItsClientsRule() {
     Scene scene = new Scene();
     scene.match.play(0, GameData.card("GoblinGiant"), LEVEL, 1, X, Y + 2500, "goblin");
 
@@ -683,8 +684,20 @@ class BattleElectroGiantTest {
     CharacterEntity giant = (CharacterEntity) shots.get(0).struck();
     // The Giant takes buildings only: it has made no attack of its own, so its key never changed.
     assertThat(giant.getAttackCount()).isZero();
-    assertThat(shots).allSatisfy(r -> assertThat(r.buff()).isEqualTo(BUFF));
-    assertThat(shots.stream().filter(r -> r.damage() > 0)).hasSize(1);
+    assertThat(shots)
+        .allSatisfy(
+            r -> {
+              assertThat(r.buff()).isEqualTo(BUFF);
+              assertThat(r.struck()).isSameAs(giant);
+            });
+    if (GameData.client17()) {
+      // Client 17.456 keys the damage by the rider, before the swap to its parent: each shot is
+      // a new attack of its rider, so each deals the damage to the Giant.
+      assertThat(shots).allSatisfy(r -> assertThat(r.damage()).isPositive());
+    } else {
+      // Client 16.635.13 keys it by the Giant: its riders' shots share one key.
+      assertThat(shots.stream().filter(r -> r.damage() > 0)).hasSize(1);
+    }
   }
 
   @Test

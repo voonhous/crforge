@@ -238,7 +238,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
 
   /**
    * The attack keys a reflecting entity has dealt its damage back for, never cleared: each the
-   * attack count and id of the one it struck back, the attacker or the parent it rides on.
+   * attack count and id of the one the reflect keyed the hit by (see {@link #reflectOnce}).
    */
   private final List<Long> reflectedKeys = new ArrayList<>();
 
@@ -574,12 +574,13 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
 
   /**
    * Lists the attack a hit on this reflecting entity came from, by the attack count and id of the
-   * one struck back - the source, or the parent it rides on, so every shot of a parent's riders is
-   * the parent's current attack: true the first time, when the reflect deals its damage, and false
-   * for every later hit of the same attack.
+   * one the reflect keys it by - on client 17 the hit's source, a rider for its own shot; before it
+   * the one struck back, the parent a rider rides on, so every shot of a parent's riders is the
+   * parent's current attack: true the first time, when the reflect deals its damage, and false for
+   * every later hit of the same attack.
    */
-  boolean reflectOnce(WorldEntity struck) {
-    long key = ((long) struck.getAttackCount() << 32) | (struck.getId() & 0xffffffffL);
+  boolean reflectOnce(WorldEntity keyed) {
+    long key = ((long) keyed.getAttackCount() << 32) | (keyed.getId() & 0xffffffffL);
     if (reflectedKeys.contains(key)) {
       return false;
     }
