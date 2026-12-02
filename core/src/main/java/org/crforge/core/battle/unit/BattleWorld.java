@@ -401,6 +401,14 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean queuedHitSideFromAttacker;
 
   /**
+   * Client 17's buff apply refuses a buff with a death spawn on a unit whose Kamikaze hit has ended
+   * with no Kamikaze time: the end of the hit deleted the unit's death spawn buffs, and none is put
+   * back before its kill, so a curse that reaches it in the same tick leaves no death spawn.
+   * Earlier clients list it, and the kill makes its death spawn.
+   */
+  @Getter private boolean deathSpawnBuffRefusedAfterKamikaze;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -432,6 +440,7 @@ public class BattleWorld implements HolderPasses {
     settleTypedDamageAtQueue = fixedRules;
     reflectKeyedBySource = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
     queuedHitSideFromAttacker = fixedRules;
+    deathSpawnBuffRefusedAfterKamikaze = fixedRules;
     // Client 17 aims a jump at the landing node it started for, which a pushback's end does not
     // drop with the route; earlier clients aim it at the route's node.
     this.movementGlobals =

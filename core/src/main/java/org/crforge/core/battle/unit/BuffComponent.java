@@ -41,13 +41,14 @@ import org.crforge.core.pathfinding.target.TargetingState;
  * first, each handed what the one after it answered, and may put another buff in its place; only
  * the evolved Rage Barbarian's ghost wait does. Then a building takes nothing of a buff that
  * ignores buildings, an entity tagged against buffs takes nothing, and a crown tower nothing of one
- * that spares them. Otherwise an instance of the same row is refreshed instead of a second one
- * listed: any instance of the row, or with stacking only the one the same source applied, or for a
- * buff specific to a player only one from the same side. A refresh keeps the longer time, growing
- * the whole by the difference, and the higher level. A buff added as an individual one, as Dark
- * Magic's are, refreshes nothing. With nothing to refresh a new instance is listed last, its level
- * packed against the buff's rarity. A buff with a death spawn that would make another with a death
- * spawn give way is refused.
+ * that spares them. On client 17 a buff with a death spawn is not put on a unit whose Kamikaze hit
+ * has ended with no Kamikaze time. Otherwise an instance of the same row is refreshed instead of a
+ * second one listed: any instance of the row, or with stacking only the one the same source
+ * applied, or for a buff specific to a player only one from the same side. A refresh keeps the
+ * longer time, growing the whole by the difference, and the higher level. A buff added as an
+ * individual one, as Dark Magic's are, refreshes nothing. With nothing to refresh a new instance is
+ * listed last, its level packed against the buff's rarity. A buff with a death spawn that would
+ * make another with a death spawn give way is refused.
  *
  * <p><b>Riders.</b> An apply on a parent that carries riders, the Goblin Giant or the Ram, that was
  * not refused ends by handing the buff to each rider in the order they were made: every row but a
@@ -350,6 +351,16 @@ public final class BuffComponent implements BattleComponent {
       return;
     }
     if (entity.getData().ignoreBuffs().contains(buff.name())) {
+      return;
+    }
+    // Client 17: a buff with a death spawn is not put on a unit whose Kamikaze hit has ended,
+    // unless its row drains it over a Kamikaze time; the end of the hit deleted the ones it
+    // carried.
+    if (world.isDeathSpawnBuffRefusedAfterKamikaze()
+        && buff.deathSpawnCount() >= 1
+        && entity instanceof CharacterEntity unit
+        && unit.isKamikazeHitEnded()
+        && unit.getData().kamikazeTimeMs() == 0) {
       return;
     }
     int level = PackedLevel.pack(packedLevel, buff.rarity());

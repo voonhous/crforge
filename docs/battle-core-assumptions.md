@@ -69,6 +69,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   Only a hit the unit's tags forbid does not end so, and, on client 16.635.1, a hit discarded because its target left the attack range during the wind-up: under the global LOGIC_SKIP_KAMIKAZE_ON_DISCARDED_HIT, which 16.635.3 sets, such a hit skips its end and the unit lives on. The 16.402.x data versions do not publish the global, so their hits always end. No reference battle holds the skip yet.
 
+  Before the kill the end deletes the buffs with a death spawn it carries (the Witch Mother's curse, the Goblin Curse), so the kill makes no death spawn for them. On client 17.456 a buff with a death spawn put on it after that, before the kill at the tick's damage drain, is refused: a curse that lands in the tick of the hit leaves no hog either. On client 16.635.13 (data version 16.635.8) it is listed, and the kill makes its death spawn.
+
   A child its death spawn makes with a deploy time faces the way it faced, which no run holds.
 
   A row with a Kamikaze time, the Skeleton Barrel, only marks its hit ended. It deletes no buff and kills nothing, and its hits go on landing.
