@@ -385,6 +385,14 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean settleTypedDamageAtQueue;
 
   /**
+   * Whose attack a reflect deals its damage back once for. Client 17 keys it by the source of the
+   * hit, before the swap to the parent a source rides on, so each of a rider's own attacks strikes
+   * the parent; client 16.635.13 keys it by the one struck, the parent, whose riders' shots then
+   * share one key until the parent attacks itself.
+   */
+  @Getter private boolean reflectKeyedBySource;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -414,6 +422,7 @@ public class BattleWorld implements HolderPasses {
     holder.setActionCountdownBeforeCleanup(fixedRules);
     repeatDamageDrain = fixedRules;
     settleTypedDamageAtQueue = fixedRules;
+    reflectKeyedBySource = GameVersions.CLIENT_17_456_DATA.contains(tables.version());
     this.movementGlobals =
         movementGlobals.withResetChargeDuringPushbackWhenMovementDisabled(
             fixedRules || records.globalBoolean(RESET_CHARGE_DURING_PUSHBACK));

@@ -1204,7 +1204,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   It takes ZapFreeze for 500 ms at the Giant's level on every reflected hit, so its combat gate drops its reference that tick and its attack timer stands still until the stun ends.
 
-  The reflected damage, 192 at level 11, or 128 against a crown tower, comes once per attack. That is keyed by the attack count, raised by every hit not cancelled for distance, and the id of the one struck, the parent for a rider's shot, listed on the Giant and never cleared. So the shots of a Goblin Giant's Spear Goblins or the Ram Rider's bola deal the damage once until the parent attacks itself.
+  The reflected damage, 192 at level 11, or 128 against a crown tower, comes once per attack. That is keyed by an attack count, raised by every hit not cancelled for distance, and an id, listed on the Giant and never cleared. On client 17.456 the key is the source's, taken before the swap to the parent: each shot of a Goblin Giant's Spear Goblins or of the Ram Rider's bola is its rider's own attack and deals the damage to the parent. On client 16.635.13 (data version 16.635.8) the key is the one struck's, the parent for a rider's shot, so those shots deal the damage once until the parent attacks itself.
 
   The damage is not dealt inside the hit but appended to the damage queue, which the drain reads again after every hit. So it lands in the same drain after every hit queued before it (an arrow or a shot that lands on the attacker that step meets its shield first), and the attacker it kills dies there. It is dealt through the damage entry with the Giant as the attacker and the battle's holds and the hidden test lifted.
 

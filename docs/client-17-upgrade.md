@@ -16,4 +16,5 @@ Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.
 - **Ability statistics.** `CountsAsAbilityActivation` is a reported statistic and changes nothing in the battle.
 - **Queued damage.** Inline action and area damage, `BuildingDamage` included, is settled when it is queued and kept if its source is gone before the drain. 16.635.8 keeps the earlier order.
 - **Support cards.** The support card's `SummonerAction` is scheduled at the battle's start, so the Royal Chef cooks with the new ordinary King Tower row.
+- **Electro Giant's reflect.** The once-per-attack key of the reflected damage is the source's attack count and id, taken before the swap to the parent a rider rides on, so each of a rider's own attacks deals the damage to its parent. 16.635.8 keys it by the parent, whose riders' shots share one key.
 - **Location ids.** A location's replay id is its `LegacyGlobalId`, or else the hash of its class and name, not its position in the table; replays are read and written with it.
