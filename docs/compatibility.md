@@ -21,9 +21,25 @@ It follows for the data too. The game only serves a data version to clients that
 
 Each bar runs from the day a client version was first seen to the required update the game server refused it from; the ranges, the data served and the battle rules followed are the ones in the tables below.
 
-## Reference client: 16.635.13
+## Reference client: 17.456.261206
 
-The simulator's battle rules follow client 16.635.13 (`GameVersions.CLIENT_16_635_13`), from 2026-11-19. What it is compatible with:
+The simulator's battle rules follow client 17.456.261206 (`GameVersions.CLIENT_17_456_261206`), from 2026-12-02. What it is compatible with:
+
+### Client range: 17.456.261206 to current
+
+| Client version | Seen as | First seen |
+| --- | --- | --- |
+| 17.456.261206 | the reference client, installed on a test phone; the update the game server asked clients of the 16.635 range for on 2026-12-01 | 2026-12-01 |
+
+The range began with the required update of 2026-12-01 that closed client 16.635.13's range (below). The range's minimum has not been checked against the game server.
+
+Every data version served to a client of this range is compatible; the pairs are in [Game Versions](game-versions.md). `GameVersions.CLIENT_17_456_DATA` lists the ones the simulator has game tables for (17.456.261206), and CI tests each of them (`compatible` in `crforge-data.lock`). The client ships data version 17.456.261204 in its package and is served 17.456.261206; their table files are the same. The reference battles of 17.456.261206 are the game's own recordings on it: every listing of 16.635.8, recorded again on client 17.456.261206. CI holds them to `conformance/reference-expectations/17.456.261206.json`.
+
+The rules that changed from client 16.635.13 are in [Client 17.456 battle rules](client-17-upgrade.md). The battle picks its rules by the data version of the tables, so client 16.635.13's rules still play data version 16.635.8, which stays in `compatible` with its reference battles.
+
+## Former reference client: 16.635.13
+
+The simulator's battle rules followed client 16.635.13 (`GameVersions.CLIENT_16_635_13`) from 2026-11-19 until 2026-12-02; they still play data version 16.635.8. What it was compatible with:
 
 ### Client range: 16.635.10 to 16.635.13 (closed 2026-12-01)
 
@@ -34,7 +50,7 @@ The simulator's battle rules follow client 16.635.13 (`GameVersions.CLIENT_16_63
 
 The range's minimum was checked against the game server on 2026-11-19: it refused clients 16.635.1 to 16.635.9 with the update-required status and accepted 16.635.10. It accepted every patch tried above that too, 16.635.11, .12, .14, .15, .16, .20 and .50 included, which are not known as released clients, so the server checks only the minimum, as it did for the 16.402 range.
 
-The range closed with a required update on 2026-12-01: the game server refused client 16.635.13 with the update-required status and asked for an update to client 17.456.261206, a new `major.minor`. The server checks only a minimum, so every client of the range is refused. Client 17.456.261206 was first seen the same day (pairs in [Game Versions](game-versions.md)). The simulator's last state on this range is the release [v16.635.13-range-16.635.10-16.635.13](https://github.com/voonhous/crforge/releases/tag/v16.635.13-range-16.635.10-16.635.13); the next reference client's section is added here when the simulator moves to it.
+The range closed with a required update on 2026-12-01: the game server refused client 16.635.13 with the update-required status and asked for an update to client 17.456.261206, a new `major.minor`. The server checks only a minimum, so every client of the range is refused. Client 17.456.261206 was first seen the same day (pairs in [Game Versions](game-versions.md)). The simulator's last state on this range is the release [v16.635.13-range-16.635.10-16.635.13](https://github.com/voonhous/crforge/releases/tag/v16.635.13-range-16.635.10-16.635.13); the simulator moved to client 17.456.261206 on 2026-12-02 (above).
 
 The range began with the required update of 2026-11-19 that closed client 16.635.1's range (below). No new data version came with it: the server still serves data version 16.635.8 to clients of this range. Clients 16.635.10 and 16.635.13 were released while client 16.635.1 was still accepted and met it in the same battles, so by the reasoning above they share its battle rules. The move to 16.635.13 checked it too: client 16.635.13 reads the game data as client 16.635.1 does (its schema facts, `tables/.../schema/16.635.13.json`, equal 16.635.1's), and it plays every reference battle of 16.635.8 the same, tick for tick, as client 16.635.1 recorded it.
 
