@@ -14,8 +14,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
+import java.util.function.Consumer;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,7 @@ class ReplayScenarioTest {
       var entry = (ObjectNode) scenario.path("battle").path("hbd").get(0);
       entry.put(name, -1);
       var mapping = new ReplayScenario(tables);
-      if (org.crforge.core.battle.data.GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
         mapping.translate(scenario);
         assertThat(mapping.mapping()).containsEntry("battle.hbd[0]." + name, "pinned: -1");
         entry.put(name, 0);
@@ -43,28 +45,62 @@ class ReplayScenarioTest {
   }
 
   @Test
-  void acceptsOnlyTheEmptyClient17InputSummary() {
+  void readsTheClient17InputSummaryOfEachSide() {
     ObjectNode scenario = fit(Scenarios.knight());
     var mapping = new ReplayScenario(tables);
     // Existing recordings and generated cases need not include the new recorder field.
     mapping.translate(scenario);
-    scenario.putArray("input_summary");
-    if (org.crforge.core.battle.data.GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
-      mapping.translate(scenario);
-      assertThat(mapping.mapping()).containsEntry("input_summary", "pinned: []");
-      scenario.withArray("input_summary").addObject().put("unmapped", 1);
+    ArrayNode summary = scenario.putArray("input_summary");
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
       assertThatThrownBy(() -> mapping.translate(scenario))
           .isInstanceOf(UnsupportedScenarioException.class)
           .hasMessageContaining("input_summary");
-      scenario.putNull("input_summary");
-      assertThatThrownBy(() -> mapping.translate(scenario))
-          .isInstanceOf(UnsupportedScenarioException.class)
-          .hasMessageContaining("input_summary");
-    } else {
-      assertThatThrownBy(() -> mapping.translate(scenario))
+      return;
+    }
+    // Generated battles carry it empty.
+    mapping.translate(scenario);
+    // The game's replays carry one entry per player: its account, and had_any_drags or not.
+    summarize(summary, scenario, 0).put("had_any_drags", true);
+    summarize(summary, scenario, 1);
+    mapping.translate(scenario);
+    assertThat(mapping.mapping().get("input_summary")).startsWith("carried:");
+  }
+
+  @Test
+  void refusesAClient17InputSummaryItCannotRead() {
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      return;
+    }
+    ObjectNode scenario = fit(Scenarios.knight());
+    var mapping = new ReplayScenario(tables);
+    List<Consumer<ObjectNode>> cases =
+        List.of(
+            s -> summarize(s.putArray("input_summary"), s, 0).put("unmapped", 1),
+            s -> summarize(s.putArray("input_summary"), s, 0).put("had_any_drags", 1),
+            s -> summarize(s.putArray("input_summary"), s, 0).put("idLo", 12345),
+            s -> {
+              ArrayNode summary = s.putArray("input_summary");
+              summarize(summary, s, 1);
+              summarize(summary, s, 1);
+            },
+            s -> s.putArray("input_summary").add(1),
+            s -> s.putNull("input_summary"));
+    for (var change : cases) {
+      ObjectNode changed = scenario.deepCopy();
+      change.accept(changed);
+      assertThatThrownBy(() -> mapping.translate(changed), changed.get("input_summary").toString())
           .isInstanceOf(UnsupportedScenarioException.class)
           .hasMessageContaining("input_summary");
     }
+  }
+
+  /** Adds an input summary entry naming a side's account, as the game's replays write it. */
+  private static ObjectNode summarize(ArrayNode summary, JsonNode scenario, int side) {
+    JsonNode avatar = scenario.path("battle").path("avatar" + side);
+    return summary
+        .addObject()
+        .put("idHi", avatar.path("accountID.hi").asInt(0))
+        .put("idLo", avatar.path("accountID.lo").asInt());
   }
 
   @BeforeAll

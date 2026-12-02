@@ -343,14 +343,12 @@ public record ReplayFormat(
   }
 
   /**
-   * Optional root fields accepted only at their established values. Client 17's recorder adds an
-   * empty input summary at battle startup; older recordings and generated cases may omit it.
-   * Nonempty summaries remain unsupported until their entries have a mapping.
+   * Whether a replay may carry the client 17 input summary (ReplayScenario reads it): generated
+   * battles carry it empty, the game's replays one entry per player, and older recordings may omit
+   * it.
    */
-  public Map<String, String> optionalRootPins() {
-    return GameVersions.CLIENT_17_456_DATA.contains(dataVersion)
-        ? Map.of("input_summary", "[]")
-        : Map.of();
+  public boolean inputSummary() {
+    return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
   }
 
   /** Client 17 player-data fields qualified only at the recorded startup sentinel. */

@@ -5,7 +5,7 @@ Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.
 ## What changes on client 17.456
 
 - **Data versions.** `GameVersions` registers client 17.456.261206 and its data version 17.456.261206 beside 16.635.8; the battle accepts both.
-- **Replays.** A card command may carry the boolean `drag`, and the replay version is the new one. An empty `input_summary` and the player data fields `rgptwhl` and `rgptwhr` at -1 are read; any other value of them is refused.
+- **Replays.** A card command may carry the boolean `drag`, and the replay version is the new one. The `input_summary` is read: empty, as generated battles carry it, or one entry per player as the game's replays do (the player's account and the boolean `had_any_drags`); neither it nor `drag` changes the battle (the game played 200 of its 17.456.261206 replays to the same trace with them changed). Any other shape of it is refused. The player data fields `rgptwhl` and `rgptwhr` are read at -1; any other value of them is refused.
 - **Buff damage and healing.** A buff's `Damage` and `Heal` are inline types, applied per hit whatever its `HitFrequency`. A typed buff's protection applies once, and queued healing is applied before queued damage.
 - **ActionHeal.** Its `BaseValue` and `HealData` are read, their sum scaled at the instigator's level when the row asks for it; a lower healing cap keeps hit points already above it.
 - **Troop lists.** An explicit troop list is mirrored by lane, Three Musketeers included.
