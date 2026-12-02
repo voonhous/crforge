@@ -1,18 +1,18 @@
 {
   "content_version": "17.456.261206",
   "battles": 19505,
-  "to_the_end": 99.5,
-  "ticks_agreed": 99.8,
+  "to_the_end": 99.8,
+  "ticks_agreed": 99.9,
   "outcomes": {
-    "diagnostic_match": 19418,
-    "mismatch": 87
+    "diagnostic_match": 19483,
+    "mismatch": 22
   },
   "first_failures": {
-    "mismatch $.entities[].hp": 73,
+    "mismatch $.entities[].hp": 8,
     "mismatch $.entities[].side": 7,
     "mismatch $.entities[].state": 5,
     "mismatch $.entities[].x": 2
   },
   "set": "0c724e0c13415cb8",
-  "commit": "6f186c0e0a7ce026c514fa770c64c756013cbb11"
+  "commit": "7e0a30f0f3aa59572a0169debaf66ef7b4e4d395"
 }
