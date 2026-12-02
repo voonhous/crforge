@@ -24,6 +24,12 @@ import org.crforge.core.pathfinding.grid.PathfindingGlobals;
  *     held, so that its next walk searches a fresh one from where the pushback left it; a rule of
  *     the game build rather than a published value, off unless set. The battle core's world sets it
  *     as it is built; the legacy grid pathfinding system leaves it off
+ * @param resetChargeDuringPushbackWhenMovementDisabled whether a pushback's visit resets the charge
+ *     of an entity whose movement is disabled
+ * @param jumpAimsAtLandingNode whether a jump over the water aims at the landing node it started
+ *     for, kept apart from the route, rather than at the route's node: client 17's rule, under
+ *     which a jump whose route a pushback's end dropped still lands where it was going; off unless
+ *     set
  */
 public record MovementGlobals(
     int width,
@@ -32,7 +38,8 @@ public record MovementGlobals(
     boolean friendlyOnlyOcclusions,
     boolean spawnPathfindReachedRadiusFromSpeed,
     boolean pushbackEndDropsRoute,
-    boolean resetChargeDuringPushbackWhenMovementDisabled) {
+    boolean resetChargeDuringPushbackWhenMovementDisabled,
+    boolean jumpAimsAtLandingNode) {
 
   /**
    * The settings of the standard game over a grid of the given width.
@@ -46,6 +53,7 @@ public record MovementGlobals(
         PathfindingGlobals.PATHFINDING_SAMEPATH_EPSILON,
         PathfindingGlobals.PATHFINDING_FRIENDLYONLY_OCCLUSIONS,
         PathfindingGlobals.LOGIC_SPAWN_PATHFIND_REACHED_RADIUS_FROM_SPEED,
+        false,
         false,
         false);
   }
@@ -64,7 +72,8 @@ public record MovementGlobals(
         friendlyOnlyOcclusions,
         spawnPathfindReachedRadiusFromSpeed,
         drops,
-        resetChargeDuringPushbackWhenMovementDisabled);
+        resetChargeDuringPushbackWhenMovementDisabled,
+        jumpAimsAtLandingNode);
   }
 
   /**
@@ -82,6 +91,25 @@ public record MovementGlobals(
         friendlyOnlyOcclusions,
         spawnPathfindReachedRadiusFromSpeed,
         pushbackEndDropsRoute,
-        resets);
+        resets,
+        jumpAimsAtLandingNode);
+  }
+
+  /**
+   * These settings with a jump aiming at the landing node it started for, or at the route's node.
+   *
+   * @param aims true for client 17's rule: the landing node, kept apart from the route
+   * @return the settings with that rule
+   */
+  public MovementGlobals withJumpAimsAtLandingNode(boolean aims) {
+    return new MovementGlobals(
+        width,
+        touchdownRestrictedSideMovement,
+        samePathEpsilon,
+        friendlyOnlyOcclusions,
+        spawnPathfindReachedRadiusFromSpeed,
+        pushbackEndDropsRoute,
+        resetChargeDuringPushbackWhenMovementDisabled,
+        aims);
   }
 }

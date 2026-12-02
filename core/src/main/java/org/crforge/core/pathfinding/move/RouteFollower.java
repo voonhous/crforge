@@ -39,8 +39,10 @@ import org.crforge.core.pathfinding.math.FixedMath;
  *
  * <p>A jump-enabled unit that reaches the edge of water on its route jumps it: the route becomes
  * the single node of the first land cell beyond the water, and the unit asks for the jumping state,
- * which it leaves for the moving state once fewer than two jump steps remain. Each state request is
- * handed to the owner through the chain as it is made, and applied at once.
+ * which it leaves for the moving state once fewer than two jump steps remain. On client 17 the jump
+ * aims at that landing node kept apart from the route, so a pushback in the air, whose end drops
+ * the route, does not turn the jump away from it. Each state request is handed to the owner through
+ * the chain as it is made, and applied at once.
  *
  * <p>A dashing unit flies at its jump speed toward its dash's single node and lands where the dash
  * ends; the landing is handed to the owner through the chain. The negative-speed branches of the
@@ -56,7 +58,10 @@ import org.crforge.core.pathfinding.math.FixedMath;
             + " golem_death_pushes_minipekka_pekka; the dash visit, its stop in range, its"
             + " constant time and height profile and speeds of 250 and above, by card_Assassin,"
             + " grid_clone_over_bandit_dash, card_MegaKnight and grid_log_under_megaknight_jump."
-            + " Not held by any fixture: the held-position head and a dash stopped on water.")
+            + " Traced on game client 17.456, no reference battle holds it yet: the jump toward"
+            + " its kept landing node after a pushback in the air. Not held by any fixture: the"
+            + " held-position head, a dash stopped on water and client 17's jump without a landing"
+            + " node.")
 public final class RouteFollower {
 
   /** Largest distance one displacement may cover, in game units. */
@@ -266,7 +271,8 @@ public final class RouteFollower {
    * centre of the first node below it that is not, or of the route's goal when water runs to the
    * end.
    *
-   * <p>The route becomes that one node, with the direction pointed at it; the distance to it is
+   * <p>The route becomes that one node, with the direction pointed at it, and the node is also kept
+   * apart as the jump's landing node, which client 17's jump visit aims at; the distance to it is
    * kept as the jump's total, and the jumping state is asked for at once. The substep loop's later
    * iterations, if any, walk the new route.
    */
@@ -299,6 +305,7 @@ public final class RouteFollower {
     chain.mark("set_jump_target");
     SingleNodeRoute.set(
         component, owner, config, targetX, targetY, 1, grid.getWidth(), grid.getHeight());
+    component.setJumpLandingNode(node);
     int squared = FixedMath.guardedSumOfSquares(targetX - owner.getX(), targetY - owner.getY());
     component.setJumpTotalDistance(
         squared == FixedMath.INT_MAX ? FixedMath.SATURATED_DISTANCE : FixedMath.isqrt(squared));
@@ -318,6 +325,13 @@ public final class RouteFollower {
    * entity's next pre-hook folds the samples into its height offset, the live height the contact
    * passes compare, so the visit that lands, which takes no sample, leaves the entity at its last
    * sample's height until the pre-hook after it.
+   *
+   * <p>Which node the jump aims at is the client's rule. Earlier clients aim at the route's node,
+   * through the waypoint selector, so a jump whose route a pushback's end dropped heads where an
+   * empty route points. Client 17 aims at the landing node the jump started for, kept apart from
+   * the route, and asks for the moving state at once, without a step, when there is none; its
+   * landing also empties the route, clears the route-leads-away bit and forgets the landing node
+   * before it asks for the moving state.
    */
   private static void jumpVisit(
       MovementState component,
@@ -331,8 +345,22 @@ public final class RouteFollower {
       return;
     }
     int jumpHeight = config.jumpHeight();
-    int[] waypoint =
-        WaypointSelector.selectWaypoint(component, owner, config, globals, queries, chain);
+    int[] waypoint;
+    if (globals.jumpAimsAtLandingNode()) {
+      int node = component.getJumpLandingNode();
+      if (node < 0) {
+        chain.requestState("set_state_moving", GridEntityState.MOVING);
+        return;
+      }
+      int width = globals.width();
+      waypoint =
+          new int[] {
+            (node % width) * TileMap.CELL_UNITS + TileMap.CELL_UNITS / 2,
+            (node / width) * TileMap.CELL_UNITS + TileMap.CELL_UNITS / 2
+          };
+    } else {
+      waypoint = WaypointSelector.selectWaypoint(component, owner, config, globals, queries, chain);
+    }
     step(chain, component, owner, waypoint, speed, 1, 0);
     int total = component.getJumpTotalDistance();
     if (component.getPushbackBudget() != 0) {
@@ -350,6 +378,11 @@ public final class RouteFollower {
     int done = FixedMath.divOrZero(distance, speed);
     int position = Math.min(Math.min(done, steps - done) * 2, JUMP_SAMPLES);
     if (done <= 1) {
+      if (globals.jumpAimsAtLandingNode()) {
+        component.setRoute(new Route());
+        component.setRouteLeadsAway(0);
+        component.setJumpLandingNode(MovementState.NO_LANDING_NODE);
+      }
       chain.requestState("set_state_moving", GridEntityState.MOVING);
       return;
     }
