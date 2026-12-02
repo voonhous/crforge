@@ -3776,8 +3776,10 @@ public class CharacterEntity extends WorldEntity {
    * runs in the same pass and it leaves at the tick's closing cleanup; a projectile it launched
    * flies on without it. Before the kill, every buff instance it carries whose row has a death
    * spawn is deleted, without its death spawn or its remove action (see {@link
-   * BuffComponent#deleteDeathSpawns()}). A shield of its own would take the kill, which is not
-   * modelled.
+   * BuffComponent#deleteDeathSpawns()}). On client 17 data none is put back before the kill: the
+   * buff apply refuses a death spawn buff on a unit whose hit has ended so (see {@link
+   * BattleWorld#isDeathSpawnBuffRefusedAfterKamikaze()}). A shield of its own would take the kill,
+   * which is not modelled.
    *
    * <p>A row with a Kamikaze time only marks its hit ended: it deletes no buff, drains no shield
    * and kills nothing, and its state visit drains its hit points from this tick on, while its hits

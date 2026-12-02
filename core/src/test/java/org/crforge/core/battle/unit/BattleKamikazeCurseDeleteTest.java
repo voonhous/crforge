@@ -24,7 +24,10 @@ import org.junit.jupiter.api.io.TempDir;
  * A curse on a Kamikaze unit as its hit ends. The game deletes every buff instance whose row has a
  * death spawn (the Witch Mother's curse, the Goblin Curse) from the unit before the unit kills
  * itself, so the kill makes no death spawn: no curse hog or curse goblin is made for a spirit that
- * jumps cursed.
+ * jumps cursed. On client 17 a death spawn buff is no longer put on a unit whose Kamikaze hit has
+ * ended (with no Kamikaze time), so a curse that reaches the unit between the end of its hit and
+ * its kill at the tick's damage drain is refused too; earlier clients list it, and the kill then
+ * makes its death spawn.
  *
  * <p>The scene: side 0's Fire Spirit and side 1's Valkyrie, played on the same tick in the left
  * lane, meet at the river, and the Fire Spirit's hit ends with its own kill. A few ticks before its
@@ -165,5 +168,51 @@ class BattleKamikazeCurseDeleteTest {
     }
 
     assertThat(events).containsExactly((KILL - 1) + " removed from " + spirit.name());
+  }
+
+  @Test
+  @DisplayName(
+      "a curse put on a Kamikaze spirit after its hit has ended, before its kill, is refused on"
+          + " client 17 and leaves no death spawn; earlier clients list it and the kill makes one")
+  void aCurseAfterTheHitEndIsRefusedOnClient17(@TempDir Path folder) throws IOException {
+    GameTables tables = written(folder);
+    Standard1v1Battle match = new Standard1v1Battle(tables, 1, true);
+    match.getWorld().seed(SEED);
+    BuffData curse = match.getWorld().getRecords().buff(CURSE);
+    List<String> events = new ArrayList<>();
+    List<Boolean> listedAtTheEnd = new ArrayList<>();
+    match
+        .getWorld()
+        .addObserver(
+            new WorldObserver() {
+              @Override
+              public void kamikazeHitEnded(int tick, WorldEntity unit, boolean kills) {
+                // The curse reaches the spirit in the tick of its hit, after the end of the hit
+                // and before the drain that kills it, as a curse projectile landing then would.
+                unit.getBuffs().apply(curse, CURSE_MS, 0, null, 1);
+                listedAtTheEnd.add(unit.getBuffs().carries(CURSE));
+              }
+
+              @Override
+              public void buffDeathSpawn(
+                  int tick, WorldEntity dying, BuffInstance buff, List<CharacterEntity> spawned) {
+                events.add(tick + " death spawn of " + dying.name());
+              }
+            });
+    match.play(100, match.getWorld().getRecords().card("FireSpirits"), 1, 0, 3500, 14500, "F");
+    match.play(100, match.getWorld().getRecords().card("Valkyrie"), 1, 1, 3500, 18500, "V");
+    while (match.getBattle().getTick() < LAST_TICK) {
+      match.getBattle().step();
+    }
+    CharacterEntity spirit = match.getPlays().get(0).units().get(0);
+
+    assertThat(HitPoints.alive(spirit.getHitPoints())).as("its hit killed it").isFalse();
+    if (GameData.client17()) {
+      assertThat(listedAtTheEnd).containsExactly(false);
+      assertThat(events).isEmpty();
+    } else {
+      assertThat(listedAtTheEnd).containsExactly(true);
+      assertThat(events).containsExactly((KILL - 1) + " death spawn of " + spirit.name());
+    }
   }
 }
