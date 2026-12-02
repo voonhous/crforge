@@ -530,6 +530,11 @@ public final class HitQueue {
    * the opponent go as for a kill of that side (see {@link EntityDeaths#entityDied}). A hit dealt
    * after the tick's drain waits for the next tick's.
    *
+   * <p>Client 17's damage entry takes no side: it takes the record's side from the hit's attacker
+   * alone, so a hit with none keeps none (see {@link BattleWorld#isQueuedHitSideFromAttacker}). A
+   * target such a hit kills dies for no side: its death pays no elixir and schedules no killed
+   * action.
+   *
    * @param target the view the hit resolved against
    * @param damage hit points the hit deals, before the target's guards and the clamp to zero
    * @param directionX direction of the hit along the arena's width
@@ -538,7 +543,8 @@ public final class HitQueue {
    */
   public void dealQueuedDamage(
       TargetView target, int damage, int directionX, int directionY, int side) {
-    queuedHits.add(new DirectHitDue(null, target, damage, directionX, directionY, side));
+    int recorded = world.isQueuedHitSideFromAttacker() ? -1 : side;
+    queuedHits.add(new DirectHitDue(null, target, damage, directionX, directionY, recorded));
   }
 
   /**
