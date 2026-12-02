@@ -1,6 +1,6 @@
 # Client 17.456 battle rules
 
-Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.md)). The battle core holds its rules beside client 16.635.13's and picks them by the data version of the tables: data version 16.635.8 plays with client 16.635.13's rules, data version 17.456.261206 with client 17.456's. The lock, the example battles and the reference battles stay on 16.635.8 until the data version under work moves to 17.456.261206.
+Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.md)). The battle core holds its rules beside client 16.635.13's and picks them by the data version of the tables: data version 16.635.8 plays with client 16.635.13's rules, data version 17.456.261206 with client 17.456's. The lock, the example battles and the reference battles are on 17.456.261206; 16.635.8 left CI's compatible data versions with the move ([Compatibility](compatibility.md)).
 
 ## What changes on client 17.456
 
