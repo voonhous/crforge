@@ -54,6 +54,9 @@ class BattleAirToGroundTest {
   /** The evolved Royal Hog's fall, an air-to-ground row with an action once on the ground. */
   private static final String FALL = "RoyalHog_EV1_To_Ground";
 
+  /** The hero Wizard's lift, a ground-to-air row. */
+  private static final String LIFT = "WizardHero_ground_to_air";
+
   /**
    * The configured tables with Vines' area effect and its air-to-ground run written with the
    * timings the scenes count on, the run's fields then edited.
@@ -470,6 +473,52 @@ class BattleAirToGroundTest {
     assertThat(hog.getData().name()).isEqualTo("RoyalHog_EV1_Grounded");
     assertThat(hog.getView().isAir()).isFalse();
     assertThat(hog.getTargetView().z()).as("its live height").isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "a Knight Vines holds on the ground and a ground-to-air run then lifts is pushed back down"
+          + " each step by the flying height the lift gave it: at height 0 and on the ground layer"
+          + " under both force tags, where a Knight out of Vines' reach flies at that height")
+  void aHeldUnitLiftedStaysOnTheGround(@TempDir Path folder) throws IOException {
+    vines(folder, fields -> {});
+    // The hero Wizard's lift written as a plain one: a climb of 200 ms to 2000, held well past
+    // Vines' hold, with no action at the height or at the start of the descent.
+    int height = 2000;
+    GameData.alterLoaded(
+        folder,
+        "actions",
+        rows -> {
+          ObjectNode fields = GameData.fields(rows, LIFT);
+          fields.remove("ActionOnFlyHeightReached");
+          fields.remove("ActionOnStartDescending");
+          fields.put("FlyingHeight", height);
+          fields.put("TransitionDuration", 200);
+          fields.put("TotalDuration", 6000);
+        });
+    GameTables tables = GameTables.load(folder);
+    Scene scene = new Scene(tables);
+    CharacterEntity held =
+        scene.match.deploy(0, GameData.unit("Knight"), LEVEL, 1, X, Y, "held knight");
+    CharacterEntity free =
+        scene.match.deploy(0, GameData.unit("Knight"), LEVEL, 1, X, Y - 8000, "free knight");
+    scene.match.placeAreaEffect(0, "Vines_AeO", LEVEL, 0, X, Y, "vines");
+    scene.steps(19);
+    assertThat(scene.runs).containsExactly("18 start phase 0 counter 2000 height -1");
+
+    BattleWorld world = scene.match.getWorld();
+    for (CharacterEntity knight : List.of(held, free)) {
+      BattleAction lift = world.getActions().build(LIFT, world.binding(knight));
+      knight.actionHolder().schedule(lift, ActionHolder.OWN_DELAY, false, knight.actionHolder());
+    }
+    // The climb's five steps, then the hold, well inside Vines' hold of the first Knight.
+    scene.steps(12);
+    long both = world.forceIsAir() | world.forceIsGround();
+    assertThat(free.getTargetView().z()).as("the free Knight's live height").isEqualTo(height);
+    assertThat(free.getView().isAir()).isTrue();
+    assertThat(held.getView().getFlags() & both).as("both force tags").isEqualTo(both);
+    assertThat(held.getTargetView().z()).as("the held Knight's live height").isZero();
+    assertThat(held.getView().isAir()).as("on the ground layer at height 0").isFalse();
   }
 
   @Test

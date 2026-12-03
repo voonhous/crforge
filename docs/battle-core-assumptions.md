@@ -175,6 +175,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   As the run finishes, an air unit's route is emptied (ResetPathAtEnd). So a route a ground search gave it while it was held, after a push for one, is not flown along, and its next route preparation makes it a straight air route again.
 
+  On the ground each step of the hold pushes the unit down by the flying height a ground-to-air run gave it as that run started, and 0 for a unit no such run lifted. So a ground unit Vines holds that a ground-to-air run then lifts, as the hero Wizard's ability lifts the hero after Vines picked it, has each of the lift's pushes cancelled by the hold's. It stays at height 0, and with FORCE_IS_AIR from the lift and FORCE_IS_GROUND from the hold its layer is read from that height: it is a ground unit to every reader, its flying row taken at the lift's height included. A Sparky's shot, whose area reaches only ground units, kills such a hero in the air form (held by a recorded battle).
+
   A unit carrying riders, the Goblin Giant, is held like any ground unit. Its riders, which nothing targets, get no run and follow it.
 
   A hovering unit (the Ghost and its evolution, the Battle Healer) is held from the start for the whole 2000 ms, raising FORCE_IS_GROUND on every step, the last one too, and finishes there with no climb. It has no height, and the 1 up its hold pushes each step is clamped away by the fold. Under the tag it no longer hovers, so a push that leaves it on the river moves it off the water.
