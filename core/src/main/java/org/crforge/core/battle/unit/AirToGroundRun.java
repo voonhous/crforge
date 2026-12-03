@@ -19,13 +19,16 @@ import org.crforge.core.fidelity.FidelityStatus;
  * ground (phase 0) the unit is held for the whole duration; an air unit descends (1) for the
  * transition, is held on the ground (2) for the whole less two transitions, and climbs (3) for the
  * transition; a hovering unit is held (2) from the start for the whole duration and finishes there,
- * with no climb. The row's action once on the ground is scheduled on the unit, the unit its cause,
- * once: at the end of the descent for an air unit, or at the start for a unit that starts on the
- * ground; a hold that starts on the ground never descends, so it never schedules it again. Each
- * step of a phase pushes the height change of that step, for a unit with a movement component, and
- * every held step raises FORCE_IS_GROUND, on the ground only when the row asks for it. The run's
- * finish resets the path of a unit that started at a flying height, when the row asks for it. Each
- * start, phase change, finish and re-trigger is told to the battle's observers.
+ * with no climb. On the ground each step pushes the unit down by the flying height a ground-to-air
+ * run gave it as that run started, 0 for a unit no such run lifts; so a unit held on the ground
+ * that a ground-to-air run then lifts has the lift's pushes cancelled step by step, and stays at
+ * height 0. The row's action once on the ground is scheduled on the unit, the unit its cause, once:
+ * at the end of the descent for an air unit, or at the start for a unit that starts on the ground;
+ * a hold that starts on the ground never descends, so it never schedules it again. Each step of a
+ * phase pushes the height change of that step, for a unit with a movement component, and every held
+ * step raises FORCE_IS_GROUND, on the ground only when the row asks for it. The run's finish resets
+ * the path of a unit that started at a flying height, when the row asks for it. Each start, phase
+ * change, finish and re-trigger is told to the battle's observers.
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
@@ -41,7 +44,10 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " start by BattleAirToGroundTest and recorded Vines battles on the Ghost and its"
             + " evolution; its re-trigger by a recorded Mirror of Vines. A clone's copy of its"
             + " unit's run, held, descending and climbing, and the landing actions a clone skips,"
-            + " by recorded Clones of a held Baby Dragon and of falling evolved Royal Hogs.")
+            + " by recorded Clones of a held Baby Dragon and of falling evolved Royal Hogs. The"
+            + " push on the ground, minus the flying height a ground-to-air run gave the unit,"
+            + " held by BattleAirToGroundTest and by a recorded battle of a hero Wizard Vines"
+            + " held before its ability lifted it.")
 final class AirToGroundRun extends ActionInstance {
 
   /** Milliseconds one step takes off the counter. */
@@ -154,7 +160,11 @@ final class AirToGroundRun extends ActionInstance {
         if (counter <= 0) {
           end();
         } else {
-          push(0, pushes);
+          // The hold on the ground pushes the unit down by the flying height a ground-to-air run
+          // gave it, 0 without one: a unit held here and then lifted, as the hero Wizard Vines
+          // holds before its ability lifts it, has each of the lift's pushes cancelled by this
+          // one, so it stays at height 0 and, under both force tags, on the ground layer.
+          push(-unit.flyingHeightOverride(), pushes);
           if (row.isAllowIsGroundTagOnIdle()) {
             unit.raiseForceIsGround();
           }
