@@ -1265,10 +1265,16 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
 
       // The entry and the bookkeeping refuse an entity in its tunnel, and one the untouchable
       // test refuses with the immunity left after a dash counted: one riding on a parent, one
-      // dashing under a row with a dash immunity, and one whose immunity still lasts.
+      // dashing under a row with a dash immunity, and one whose immunity still lasts. A hit that
+      // passes hidden entities (DamagesHidden) reaches one in its tunnel: the game's untouchable
+      // test asks no state, and the spawn-pathfinding state only makes a unit hidden, which the
+      // entry's gate asks only of a hit without the flag. So client 17's Earthquake, whose buff's
+      // damage carries the flag, hits an evolved Goblin Drill moving underground.
       @Override
       public boolean untouchable() {
-        return tunnelling() || WorldEntity.this.untouchable(true);
+        return passesHidden
+            ? WorldEntity.this.untouchableByTest(true)
+            : tunnelling() || WorldEntity.this.untouchable(true);
       }
 
       @Override
@@ -1469,6 +1475,17 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * @param dashImmunity true to count the immunity left after a dash
    */
   boolean untouchable(boolean dashImmunity) {
+    return false;
+  }
+
+  /**
+   * The game's untouchable test alone, without the tunnel the battle counts as untouchable as well:
+   * a hit the damage entry lets through while the entity is hidden (DamagesHidden) asks only this,
+   * the tunnel being one of the hidden test's states. A tower is never untouchable.
+   *
+   * @param dashImmunity true to count the immunity left after a dash
+   */
+  boolean untouchableByTest(boolean dashImmunity) {
     return false;
   }
 

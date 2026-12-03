@@ -3221,14 +3221,23 @@ public class CharacterEntity extends WorldEntity {
   }
 
   /**
-   * Untouchable while it tunnels, while it rides on a parent, while it dashes under a row with a
-   * dash immunity, and, when asked, while that immunity lasts after the dash. Hiding by its hide
-   * counter does not make it untouchable.
+   * Untouchable while it tunnels, and whenever the game's untouchable test refuses it (see {@link
+   * #untouchableByTest(boolean)}). Hiding by its hide counter does not make it untouchable.
    */
   @Override
   boolean untouchable(boolean dashImmunity) {
-    return tunnelling()
-        || parent != null
+    return tunnelling() || untouchableByTest(dashImmunity);
+  }
+
+  /**
+   * The game's untouchable test alone: while it rides on a parent, while it dashes under a row with
+   * a dash immunity, and, when asked, while that immunity lasts after the dash. The test asks
+   * nothing of the tunnel: a unit in the spawn-pathfinding state, tunnelling to its placement or an
+   * evolved Goblin Drill moving underground, is only hidden there.
+   */
+  @Override
+  boolean untouchableByTest(boolean dashImmunity) {
+    return parent != null
         || getView().getState() == GridEntityState.DASHING
             && getData().dashImmuneToDamageTimeMs() > 0
         || dashImmunity && unit.timers().getDashImmunityRemainingMs() >= 1;
