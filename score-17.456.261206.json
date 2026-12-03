@@ -4,13 +4,12 @@
   "to_the_end": 99.9,
   "ticks_agreed": 99.9,
   "outcomes": {
-    "diagnostic_match": 19503,
-    "mismatch": 2
+    "diagnostic_match": 19504,
+    "mismatch": 1
   },
   "first_failures": {
-    "mismatch $.entities[].hp": 1,
     "mismatch $.entities[].x": 1
   },
   "set": "0c724e0c13415cb8",
-  "commit": "fe50f5757b0a0054b01cc58fee6f7a3bdc789683"
+  "commit": "8fed69483f63a6492a3eb3b2304e8195095c2b0e"
 }
