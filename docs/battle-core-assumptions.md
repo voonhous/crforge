@@ -1031,6 +1031,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   The Skeleton King's ability fires nine ticks into its cast and creates the area effect SkeletonKingGraveyard at the King, which follows it. An ability that collects souls - ResurrectBaseCount set - then gives that area effect a lifetime of its own and clears the souls. The lifetime is SpawnInterval for each character after the first and its SpawnInitialDelay, for ResurrectBaseCount characters and one more for each soul, at most SpawnLimit.
 
+  An ability's area effect is created at the unit's point kept 250 inside each edge of the arena, as the death slot's and a projectile impact's are, on client 16.635.13 as on 17.456. A King pushed onto the arena's side (x 23) casts its graveyard at x 250; a row that follows its parent stands on the unit's own point again from its first update, the edge included, so the graveyard is at x 23 from the next tick on (one battle of the 17.456.261206 coverage set; `BattleAbilityAreaInsetTest`).
+
   A soul is counted as the death slot's notice, after its projectiles, tells every character of the live list of a death, the dying one included. It is counted:
 
   - by a unit whose ability collects souls, not a clone, the copy a champion controller of its side follows

@@ -356,6 +356,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - With a projectile aimed at it whose row keeps its target and deals nothing, that projectile keeps it, follows it across and lands on it. One with damage on its way is refused.
   - A switch from within 250 of the arena's edge aims 250 inside the other edge.
   - A deploy time for the bomb, and a row that stays visible as it routes across, are refused.
+- `BattleAbilityAreaInsetTest` holds an ability's area effect, the Skeleton King's graveyard: a King held on the arena's left edge and one in its far corner have it created 250 inside each edge they stand on, then standing on the King's own point from its first update; one inside the arena has it on the King's point.
 - `BattleDeathAreaInsetTest` holds the death slot's area effect where no recorded battle takes it: a unit dying on the arena's left edge and one in its far corner leave their area effects 250 inside each edge they stood on, and one dying inside the arena leaves it where it stood. A Rage Barbarian pushed onto the left edge and killed there is held by the recorded reference battle `ragebarbarian-edge-death-v1/ragebarb_edge_death_t177`.
 - `BattleMirrorTest` holds the Mirror where the recorded Mirror battles do not reach:
   - A Mirror after a Mirror repeats the same Knight one level up for 4 each, and a Mirror before any card is refused with code 23, nothing taken and nothing cycled.
