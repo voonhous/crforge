@@ -1,10 +1,10 @@
 # Client 17.456 battle rules
 
-Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.md)). The battle core holds its rules beside client 16.635.13's and picks them by the data version of the tables: data version 16.635.8 plays with client 16.635.13's rules, data version 17.456.261206 with client 17.456's. The lock, the example battles and the reference battles are on 17.456.261206; 16.635.8 left CI's compatible data versions with the move ([Compatibility](compatibility.md)).
+Client 17.456.261206 is required from 2026-12-01 ([Compatibility](compatibility.md)). The battle core holds its rules beside client 16.635.13's and picks them by the data version of the tables: data version 16.635.8 plays with client 16.635.13's rules, data versions 17.456.261206 and 17.456.261209 with client 17.456's. The lock and the example battles are on 17.456.261209, and the reference battles on both 17.456 data versions; 16.635.8 left CI's compatible data versions with the move to client 17.456 ([Compatibility](compatibility.md)).
 
 ## What changes on client 17.456
 
-- **Data versions.** `GameVersions` registers client 17.456.261206 and its data version 17.456.261206 beside 16.635.8; the battle accepts both.
+- **Data versions.** `GameVersions` registers client 17.456.261206 and its data versions 17.456.261206 and 17.456.261209 beside 16.635.8; the battle accepts all three.
 - **Replays.** A card command may carry the boolean `drag`, and the replay version is the new one. The `input_summary` is read: empty, as generated battles carry it, or one entry per player as the game's replays do (the player's account and the boolean `had_any_drags`); neither it nor `drag` changes the battle (the game played 200 of its 17.456.261206 replays to the same trace with them changed). Any other shape of it is refused. The player data fields `rgptwhl` and `rgptwhr` are read at -1; any other value of them is refused.
 - **Buff damage and healing.** A buff's `Damage` and `Heal` are inline types, applied per hit whatever its `HitFrequency`. A typed buff's protection applies once, and queued healing is applied before queued damage.
 - **ActionHeal.** Its `BaseValue` and `HealData` are read, their sum scaled at the instigator's level when the row asks for it; a lower healing cap keeps hit points already above it.

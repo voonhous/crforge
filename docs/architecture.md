@@ -379,12 +379,12 @@ At startup the launcher prints:
 - its battle header: the game mode and location, both decks by card name, the end tick, the command count by type
 - either what the mapping read or every reason the replay is refused
 
-For the example replay (`examples/17.456.261206/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 17.456.261206:
+For the example replay (`examples/17.456.261209/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 17.456.261209:
 
 ```
-replay: /home/me/crforge/examples/17.456.261206/battles/scripted_ladder/scenario.json
-  recorded on: client 17.456.261206, data version 17.456.261206 (content sha dacb419a3fe62e06421eb1b1c7567778d7f0e85c)
-  data version: 17.456.261206 (content sha dacb419a3fe62e06421eb1b1c7567778d7f0e85c), named by the replay
+replay: /home/me/crforge/examples/17.456.261209/battles/scripted_ladder/scenario.json
+  recorded on: client 17.456.261206, data version 17.456.261209 (content sha 4637f685fa64fa95993208b291167b1e642fd946)
+  data version: 17.456.261209 (content sha 4637f685fa64fa95993208b291167b1e642fd946), named by the replay
   game mode: Ladder, location FirstMatch
   side 0 deck (red, top): LavaHound, MegaMinion, SkeletonArmy, Lightning, Minions, Tombstone, Arrows, Miner
   side 1 deck (blue, bottom): MegaKnight, ElectroGiant, Assassin, SkeletonWarriors, Tombstone, DarkWitch, SkeletonArmy, RamRider

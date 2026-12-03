@@ -1,13 +1,13 @@
 {
  "corpus": "generated",
  "schema": "crforge.native-battle-smoke.v1",
- "content_version": "17.456.261206",
- "content_sha": "dacb419a3fe62e06421eb1b1c7567778d7f0e85c",
+ "content_version": "17.456.261209",
+ "content_sha": "4637f685fa64fa95993208b291167b1e642fd946",
  "cases": [
   {
    "id": "knight",
    "reference": "battles/knight",
-   "scenario_sha256": "592021e3d26478b7fb7029cb25f14aa0c8d537ed3d01a773114f898ce4c2d3eb",
+   "scenario_sha256": "4fab3421c1f45458b16f79c56ee60c54c7c9c8620be92027e7ebcb9c7591a744",
    "ticks": 600
   }
  ],
