@@ -16,15 +16,20 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.Shipped;
+import org.crforge.core.battle.action.ActionHolder;
+import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.BattleAction;
+import org.crforge.core.battle.action.SetCharacterLevel;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.pathfinding.combat.DamageResult;
+import org.crforge.core.pathfinding.combat.PackedLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -305,6 +310,113 @@ class BattleGoblinsteinTest {
     assertThat(passes).allMatch(pass -> pass.endsWith(" [near]"));
     assertThat(hits).hasSize(count).allMatch(hit -> hit.equals("near " + damage));
     assertThat(far.getHitPoints().getHitPoints()).isEqualTo(far.getHitPoints().getMaximum());
+  }
+
+  @Test
+  @DisplayName(
+      "the tether's hits take the doctor's level as it stands at each pass: a doctor lowered one"
+          + " level after its area effect was made hits for the damage one level down")
+  void theTetherHitsAtTheDoctorsCurrentLevel() {
+    Standard1v1Battle battle = new Standard1v1Battle(GameData.tables(), LEVEL, false);
+    List<TetherHit> hits = tetherHits(battle);
+    CharacterEntity doctor = tetherOverAGolem(battle, BattleGoblinsteinTest::lowerOneLevel);
+
+    // The area effect keeps the level it was made at; the doctor stands one level down.
+    assertThat(hits).isNotEmpty();
+    AreaEffectEntity owner = hits.get(0).owner();
+    assertThat(owner.getFollow()).isSameAs(doctor);
+    assertThat(PackedLevel.level(owner.packedLevel())).isEqualTo(LEVEL);
+    assertThat(doctor.level()).isEqualTo(LEVEL - 1);
+    GameRow doctorRow = Shipped.unitRow("goblinstein_doctor");
+    int damage =
+        Shipped.scaled(
+            Shipped.number("goblinstein_ability_action", "TetherDamage"), doctorRow, LEVEL - 1);
+    assertThat(hits).allMatch(hit -> hit.damage() == damage);
+  }
+
+  @Test
+  @DisplayName(
+      "the tether's hits are scaled by the doctor's rarity, not by the rarity of the area effect"
+          + " it follows")
+  void theTetherHitsAtTheDoctorsRarity(@TempDir Path folder) throws IOException {
+    // The doctor's area effect given another rarity than the doctor's, as the test writes it.
+    GameRow doctorRow = Shipped.unitRow("goblinstein_doctor");
+    String other = Shipped.text(doctorRow, "Rarity").equals("Rare") ? "Epic" : "Rare";
+    GameTables tables =
+        GameData.altered(
+            folder,
+            "area_effect_objects",
+            rows -> GameData.columns(rows, "AOE_goblinstein_ability").put("Rarity", other));
+    Standard1v1Battle battle = new Standard1v1Battle(tables, LEVEL, false);
+    List<TetherHit> hits = tetherHits(battle);
+    CharacterEntity doctor = tetherOverAGolem(battle, unit -> {});
+
+    assertThat(hits).isNotEmpty();
+    AreaEffectEntity owner = hits.get(0).owner();
+    assertThat(owner.getFollow()).isSameAs(doctor);
+    assertThat(owner.getData().rarity().name()).isEqualToIgnoringCase(other);
+    int damage =
+        Shipped.scaled(
+            Shipped.number("goblinstein_ability_action", "TetherDamage"), doctorRow, LEVEL);
+    assertThat(hits).allMatch(hit -> hit.damage() == damage);
+  }
+
+  /** A tether hit: the area effect the tether runs on and the damage it dealt. */
+  private record TetherHit(AreaEffectEntity owner, int damage) {}
+
+  /** Lists every tether hit of the battle. */
+  private static List<TetherHit> tetherHits(Standard1v1Battle battle) {
+    List<TetherHit> hits = new ArrayList<>();
+    battle
+        .getWorld()
+        .addObserver(
+            new WorldObserver() {
+              @Override
+              public void tetherHit(
+                  int tick,
+                  AreaEffectEntity owner,
+                  WorldEntity target,
+                  int damage,
+                  int directionX,
+                  int directionY,
+                  DamageResult result) {
+                hits.add(new TetherHit(owner, damage));
+              }
+            });
+    return hits;
+  }
+
+  /**
+   * Plays Goblinstein, holds the pair still with an enemy Golem on the middle of the segment
+   * between them, hands the doctor to the change, then has it cast and runs the whole tether.
+   * Answers the doctor.
+   */
+  private static CharacterEntity tetherOverAGolem(
+      Standard1v1Battle battle, Consumer<CharacterEntity> change) {
+    battle.play(OPEN, GameData.card("Goblinstein"), LEVEL, 0, 3500, 12000, "g");
+    run(battle, OPEN + 30);
+    CharacterEntity monster = battle.getPlays().get(0).units().get(0);
+    CharacterEntity doctor = battle.getPlays().get(0).units().get(1);
+    for (CharacterEntity end : List.of(monster, doctor)) {
+      end.setActive(CharacterEntity.MOVEMENT_SLOT, false);
+    }
+    int x = (doctor.getView().getX() + monster.getView().getX()) / 2;
+    int y = (doctor.getView().getY() + monster.getView().getY()) / 2;
+    CharacterEntity golem =
+        battle.deploy(
+            battle.getBattle().getTick(), GameData.unit("Golem"), LEVEL, 1, x, y, "golem");
+    golem.setActive(CharacterEntity.MOVEMENT_SLOT, false);
+    run(battle, OPEN + 70);
+    change.accept(doctor);
+    doctor.requestAbility();
+    run(battle, OPEN + 200);
+    return doctor;
+  }
+
+  /** Lowers a unit one level, as a level-changing action run on it does. */
+  private static void lowerOneLevel(CharacterEntity unit) {
+    new ActionHolder(unit)
+        .start(new SetCharacterLevel(ActionRow.named("level"), -1, 1), unit.actionHolder());
   }
 
   @Test

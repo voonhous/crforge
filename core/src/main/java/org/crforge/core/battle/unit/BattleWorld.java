@@ -428,6 +428,14 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean deflectionSkipsEndedAreaEffect;
 
   /**
+   * Client 17 scales a Goblinstein tether's damage at the level and rarity of the object its area
+   * effect follows, as that object stands at each damage pass, so a doctor whose level a
+   * level-changing action lowered after its area effect was made hits for the lower level (see
+   * {@link GoblinsteinRun}). Earlier clients scale it at the area effect's own level and rarity.
+   */
+  @Getter private boolean tetherScaledByFollowed;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -462,6 +470,7 @@ public class BattleWorld implements HolderPasses {
     deathSpawnBuffRefusedAfterKamikaze = fixedRules;
     buffLevelBySource = fixedRules;
     deflectionSkipsEndedAreaEffect = fixedRules;
+    tetherScaledByFollowed = fixedRules;
     // Client 17 aims a jump at the landing node it started for, which a pushback's end does not
     // drop with the route; earlier clients aim it at the route's node.
     this.movementGlobals =
