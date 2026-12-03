@@ -1,12 +1,19 @@
 {
   "content_version": "17.456.261206",
-  "battles": 19505,
-  "to_the_end": 100.0,
-  "ticks_agreed": 100.0,
+  "battles": 51115,
+  "to_the_end": 99.9,
+  "ticks_agreed": 99.9,
   "outcomes": {
-    "diagnostic_match": 19505
+    "diagnostic_match": 51111,
+    "mismatch": 2,
+    "unsupported": 2
   },
-  "first_failures": {},
-  "set": "0c724e0c13415cb8",
-  "commit": "59eace9f53f666acd7bdda29ba19e303ed39b222"
+  "first_failures": {
+    "mismatch $.entities.length": 1,
+    "mismatch $.entities[].x": 1,
+    "unsupported: a tower level index outside the 8 levels of the selection's rarity Legendary": 1,
+    "unsupported: cmd#: a Mirror given in the tick of another play of its side, which the player's client does not list until the next step, is not modelled": 1
+  },
+  "set": "ec5c1793a2eb1a49",
+  "commit": "561ed8875b7aabd18c51c2474c9b1af5d26ae435"
 }
