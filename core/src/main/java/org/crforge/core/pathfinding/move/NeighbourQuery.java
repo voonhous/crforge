@@ -38,6 +38,21 @@ public interface NeighbourQuery {
    */
   List<GridEntity> near(int x, int y, int radius);
 
+  /**
+   * The points of the objects besides the arena entities the same question lists: the objects the
+   * index holds that have no view here and no movement component, each as {x, y} on the ground. A
+   * deflecting area effect is one: the index holds it by its radius while it lives. The push pass,
+   * the avoidance handler and the target selection pass such an object by; only the aligned static
+   * check after the push pass counts it ({@link AlignedStaticCheck}). The default lists none.
+   *
+   * @param x point along the arena's width, in game units
+   * @param y point along the arena's length, in game units
+   * @param radius query radius in game units
+   */
+  default List<int[]> otherObjectsNear(int x, int y, int radius) {
+    return List.of();
+  }
+
   /** Hands a previous answer back. The default does nothing, which suits a fixed answer. */
   default void release(List<GridEntity> result) {
     // Nothing to hand back by default.
