@@ -4,15 +4,13 @@
   "to_the_end": 99.9,
   "ticks_agreed": 99.9,
   "outcomes": {
-    "diagnostic_match": 51112,
-    "mismatch": 1,
+    "diagnostic_match": 51113,
     "unsupported": 2
   },
   "first_failures": {
-    "mismatch $.entities.length": 1,
     "unsupported: a tower level index outside the 8 levels of the selection's rarity Legendary": 1,
     "unsupported: cmd#: a Mirror given in the tick of another play of its side, which the player's client does not list until the next step, is not modelled": 1
   },
   "set": "ec5c1793a2eb1a49",
-  "commit": "72f13c9c46cbc298e2503365912c2b66e31eb0ea"
+  "commit": "d90d8f81410e0e422d5b68edd91bc27299bf67ef"
 }
