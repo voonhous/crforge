@@ -10,7 +10,7 @@
 
 A deterministic Clash Royale battle simulator in Java. Its battle core plays a battle in 50 ms steps on the game's own tables of one data version, and is held tick by tick to battles recorded in the game. A LibGDX debug visualizer plays battles by hand and replays recorded ones. A reinforcement learning environment steps a vector of battles behind flat buffers a Python trainer reads without a copy ([docs/environment.md](docs/environment.md)).
 
-- **Tick-exact**: held tick for tick, with no tolerance, to battles recorded in the game on every data version it supports (17.456.261206, on client 17.456.261206; [compatibility](docs/compatibility.md)). CI replays the reference battles on each change and fails if any outcome moves; the outcome of each is listed in `conformance/reference-expectations/<version>.json`. A coverage set of tens of thousands of real battles is scored after each merge, and the coverage badge above shows the share that matches to the end ([conformance](conformance/README.md))
+- **Tick-exact**: held tick for tick, with no tolerance, to battles recorded in the game on every data version it supports (17.456.261206 and 17.456.261209, on client 17.456.261206; [compatibility](docs/compatibility.md)). CI replays the reference battles on each change and fails if any outcome moves; the outcome of each is listed in `conformance/reference-expectations/<version>.json`. A coverage set of tens of thousands of real battles is scored after each merge, and the coverage badge above shows the share that matches to the end ([conformance](conformance/README.md))
 - **Fast**: **about 127,000 steps a second** on one thread on real Ladder battles, about 6,300 times the game's own 20 steps a second, headless ([docs/performance.md](docs/performance.md))
 
 <p align="center">
@@ -122,13 +122,13 @@ This opens the replay viewer on a replay file instead of a Ladder battle. You ca
 - a replay file (`.json`): one battle and the plays of both sides
 - a file of many replays, one a line (`.jsonl`, or compressed as `.jsonl.zst` or `.jsonl.gz`): the viewer lists them above the arena, and `[` and `]` open the previous and next
 
-To try the viewer, open an example battle this repository ships, [examples/17.456.261206/battles/scripted_ladder/scenario.json](examples/17.456.261206/battles/scripted_ladder/scenario.json), from the repository root:
+To try the viewer, open an example battle this repository ships, [examples/17.456.261209/battles/scripted_ladder/scenario.json](examples/17.456.261209/battles/scripted_ladder/scenario.json), from the repository root:
 
 ```bash
-./gradlew :desktop:run -Pcrforge.assetSource=<source> --args="--replay $PWD/examples/17.456.261206/battles/scripted_ladder/scenario.json"
+./gradlew :desktop:run -Pcrforge.assetSource=<source> --args="--replay $PWD/examples/17.456.261209/battles/scripted_ladder/scenario.json"
 ```
 
-It is a whole battle the battle core played between the debug screen's two decks with a fixed script. [examples/17.456.261206](examples/README.md) holds it and two more battles, one of them a real Ladder battle, anonymized, each with the game's own trace of it, so you can hold the battle core to them. The battle core can write any battle it plays as a replay file (`org.crforge.core.battle.replay.ScenarioWriter`), and the environment writes one for a battle that faults ([fault bundles](docs/environment.md#fault-bundles)).
+It is a whole battle the battle core played between the debug screen's two decks with a fixed script. [examples/17.456.261209](examples/README.md) holds it and two more battles, one of them a real Ladder battle, anonymized, each with the game's own trace of it, so you can hold the battle core to them. The battle core can write any battle it plays as a replay file (`org.crforge.core.battle.replay.ScenarioWriter`), and the environment writes one for a battle that faults ([fault bundles](docs/environment.md#fault-bundles)).
 
 A replay plays only on the tables of the data version it was recorded on. When the replay names its data version, the viewer switches to that version if you have built its tables, and refuses the replay with the reason if you have not. Build a version's tables with `-Pcrforge.dataVersion=<version>`. A replay the battle core cannot play in full is refused with every reason, never played in part.
 
