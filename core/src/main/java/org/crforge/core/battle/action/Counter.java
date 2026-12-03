@@ -26,10 +26,13 @@ import org.crforge.core.fidelity.FidelityStatus;
  * 16.635.1, whose data writes that flag), it has a source and the cooldown is not running, and the
  * owner's answers pass ({@link Host#counterTarget}). It then sets the cooldown, schedules
  * SelfAction on the owner, the hit's source its cause, and InstigatorAction on the source, the
- * owner its cause, both with the run's context and their rows' own delays; writes the hit's amount
- * under DamageKey into the context's main board; counts the counter against TriggerCount, finishing
- * the run once a count of at least 1 is reached; and scales the hit's amount by DefenseScalar
- * percent, truncated. An amount of 0 deals nothing.
+ * owner its cause, both with the run's context and their rows' own delays. The game evaluates an
+ * action's expressions on the owner of the holder it runs on, so InstigatorAction is built for the
+ * source ({@link Host#builtForSource}): a condition in it reads the source's row, tags and state,
+ * as the Ronin's reflect in data version 17.456.261206 reads whether the source is a dashing Golden
+ * Knight. The run then writes the hit's amount under DamageKey into the context's main board;
+ * counts the counter against TriggerCount, finishing the run once a count of at least 1 is reached;
+ * and scales the hit's amount by DefenseScalar percent, truncated. An amount of 0 deals nothing.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -37,7 +40,10 @@ import org.crforge.core.fidelity.FidelityStatus;
         "Settled: the run's elapsed time and cooldown steps, the gates in their order, the"
             + " owner's attack cleared and its one-step no-pushback tag, the cooldown set, the two"
             + " actions with their causes and the run's context, the amount written before the"
-            + " scale, the trigger count and the scale. Traced on game client 16.635.1, no"
+            + " scale, the trigger count and the scale. Traced on game client 17.456: the"
+            + " instigator action runs on the source's holder and its expressions read the"
+            + " source, held by the coverage battles of a Golden Knight dashing onto a Ronin."
+            + " Traced on game client 16.635.1, no"
             + " reference holds it yet: a hit whose damage is flagged NoCounter is not answered,"
             + " as a reflected hit is not. Refused: CounterProjectiles, whose source"
             + " is the projectile's shooter, which no row sets.")
@@ -92,6 +98,17 @@ public final class Counter extends RowAction {
      * @return the source's holder when the owner counters, else null
      */
     ActionHolder counterTarget(Columns columns, SpawnHost source);
+
+    /**
+     * An action of the row as built for the hit's source, whose holder runs it: the game evaluates
+     * an action's expressions on the owner of the holder it runs on, not on the object whose tree
+     * names it.
+     *
+     * @param action the action, as built for the owner
+     * @param source what the hit came from, a source {@link #counterTarget} countered
+     * @return the same action built for the source
+     */
+    BattleAction builtForSource(BattleAction action, SpawnHost source);
   }
 
   /** The row's own columns. */
@@ -143,8 +160,8 @@ public final class Counter extends RowAction {
       if (hit.reflected() || hit.noCounter() || hit.source() == null || cooldownMs >= 1) {
         return;
       }
-      ActionHolder struck =
-          holder.getOwner().counterHost(Counter.this).counterTarget(columns, hit.source());
+      Host host = holder.getOwner().counterHost(Counter.this);
+      ActionHolder struck = host.counterTarget(columns, hit.source());
       if (struck == null) {
         return;
       }
@@ -159,7 +176,9 @@ public final class Counter extends RowAction {
             context);
       }
       if (columns.instigatorAction() != null) {
-        struck.schedule(columns.instigatorAction(), ActionHolder.OWN_DELAY, false, holder, context);
+        // Built for the source, whose holder runs it: its expressions read the source.
+        BattleAction answer = host.builtForSource(columns.instigatorAction(), hit.source());
+        struck.schedule(answer, ActionHolder.OWN_DELAY, false, holder, context);
       }
       if (columns.damageKey() != 0 && context != null) {
         context.write(false, columns.damageKey(), hit.getAmount());

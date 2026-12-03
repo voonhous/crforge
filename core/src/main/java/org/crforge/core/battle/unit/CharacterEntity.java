@@ -4937,43 +4937,59 @@ public class CharacterEntity extends WorldEntity {
    */
   @Override
   public Counter.Host counterHost(Counter action) {
-    return (columns, source) -> {
-      if (!(source instanceof WorldEntity attacker)) {
-        return null;
+    return new Counter.Host() {
+      @Override
+      public ActionHolder counterTarget(Counter.Columns columns, SpawnHost source) {
+        return counterTargetOf(action, columns, source);
       }
-      GameObjectFilter included = columns.includedFilter();
-      if (included == null || !included.matches(attacker.filterSubject(), side() & 1, name())) {
-        if (!columns.counterFlying() && attacker.layerAir()) {
-          return null;
-        }
-        if (attacker.getData().range() > columns.attackerRangeThreshold()) {
-          return null;
-        }
+
+      /** Built afresh for the source: its expressions read the source, whose holder runs it. */
+      @Override
+      public BattleAction builtForSource(BattleAction instigatorAction, SpawnHost source) {
+        return world
+            .getActions()
+            .build(instigatorAction.name(), world.binding((WorldEntity) source));
       }
-      GridEntity view = getView();
-      if ((view.getFlags() & view.getFlagBits().noAttack()) != 0) {
-        return null;
-      }
-      if (!isActive(TARGETING_SLOT)
-          && !(view.getState() == GridEntityState.DEPLOYING && columns.deployActive())) {
-        return null;
-      }
-      if (getBuffs().hitSpeed(COUNTER_SCALE_STEP_MS) < 1) {
-        return null;
-      }
-      // The attacker's buff on damage is applied as its hit is dealt, before the drain counters
-      // the hit, where the game applies it only to a hit the entry lets through.
-      if (attacker.getData().mayBuffOnDamage()) {
-        throw new UnsupportedOperationException(
-            action.name()
-                + " counters a hit of "
-                + attacker.name()
-                + ", whose BuffOnDamage on a countered hit is not modelled");
-      }
-      getTargeting().clearAttack();
-      view.setPendingFlags(view.getPendingFlags() | view.getFlagBits().noPushback());
-      return attacker.actionHolder();
     };
+  }
+
+  /** The counter host's answer for a hit from a source: see {@link Counter.Host#counterTarget}. */
+  private ActionHolder counterTargetOf(Counter action, Counter.Columns columns, SpawnHost source) {
+    if (!(source instanceof WorldEntity attacker)) {
+      return null;
+    }
+    GameObjectFilter included = columns.includedFilter();
+    if (included == null || !included.matches(attacker.filterSubject(), side() & 1, name())) {
+      if (!columns.counterFlying() && attacker.layerAir()) {
+        return null;
+      }
+      if (attacker.getData().range() > columns.attackerRangeThreshold()) {
+        return null;
+      }
+    }
+    GridEntity view = getView();
+    if ((view.getFlags() & view.getFlagBits().noAttack()) != 0) {
+      return null;
+    }
+    if (!isActive(TARGETING_SLOT)
+        && !(view.getState() == GridEntityState.DEPLOYING && columns.deployActive())) {
+      return null;
+    }
+    if (getBuffs().hitSpeed(COUNTER_SCALE_STEP_MS) < 1) {
+      return null;
+    }
+    // The attacker's buff on damage is applied as its hit is dealt, before the drain counters
+    // the hit, where the game applies it only to a hit the entry lets through.
+    if (attacker.getData().mayBuffOnDamage()) {
+      throw new UnsupportedOperationException(
+          action.name()
+              + " counters a hit of "
+              + attacker.name()
+              + ", whose BuffOnDamage on a countered hit is not modelled");
+    }
+    getTargeting().clearAttack();
+    view.setPendingFlags(view.getPendingFlags() | view.getFlagBits().noPushback());
+    return attacker.actionHolder();
   }
 
   /** The movement gate and self-lock for the client 17 return warp. */
