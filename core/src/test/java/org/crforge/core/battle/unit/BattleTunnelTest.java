@@ -20,6 +20,7 @@ import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.pathfinding.GridEntity;
 import org.crforge.core.pathfinding.GridEntityState;
 import org.crforge.core.pathfinding.combat.DamageResult;
+import org.crforge.core.pathfinding.combat.RarityTable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -310,5 +311,62 @@ class BattleTunnelTest {
     match.getBattle().step();
 
     assertThat(BattleGoblinDrillEvoTest.areas(match, "GoblinDrillDamageArea")).isEqualTo(1);
+  }
+
+  /**
+   * A buff row with a typed damage per hit of 100 every 100 ms, with or without the DamagesHidden
+   * flag, and no other column.
+   */
+  private static BuffData typedDamageBuff(boolean damagesHidden) {
+    return BuffData.builder()
+        .name("TypedDamage")
+        .rarity(RarityTable.COMMON)
+        .hitFrequency(100)
+        .damage(new BuffDamage(100, -1, -1, damagesHidden))
+        .build();
+  }
+
+  /**
+   * Applies the buff to a tunnelling Miner and steps the battle while the Miner tunnels, at most 10
+   * steps, collecting every hit of the buff the drain dealt to it.
+   */
+  private static List<DamageResult> buffHitsInTheTunnel(BuffData buff) {
+    Standard1v1Battle match = passiveTowers();
+    CharacterEntity miner = playMiner(match);
+    List<DamageResult> hits = new ArrayList<>();
+    match
+        .getWorld()
+        .addObserver(
+            new WorldObserver() {
+              @Override
+              public void buffDamaged(
+                  int tick,
+                  WorldEntity target,
+                  BuffInstance instance,
+                  int damage,
+                  int before,
+                  DamageResult result) {
+                if (target == miner) {
+                  hits.add(result);
+                }
+              }
+            });
+    miner.getBuffs().apply(buff, 1000, Standard1v1Battle.DEFAULT_LEVEL, null, 1);
+    for (int step = 0; step < 10; step++) {
+      match.getBattle().step();
+      assertThat(miner.getView().getState()).isEqualTo(GridEntityState.SPAWN_PATHFIND);
+    }
+    return hits;
+  }
+
+  @Test
+  @DisplayName(
+      "a buff's typed damage flagged DamagesHidden lands on a tunnelling unit, one without the"
+          + " flag does not: the tunnel only makes it hidden, never untouchable")
+  void aTypedBuffDamageThatReachesHiddenUnitsLandsInTheTunnel() {
+    List<DamageResult> flagged = buffHitsInTheTunnel(typedDamageBuff(true));
+    assertThat(flagged).isNotEmpty().allMatch(DamageResult::landed);
+
+    assertThat(buffHitsInTheTunnel(typedDamageBuff(false))).isEmpty();
   }
 }
