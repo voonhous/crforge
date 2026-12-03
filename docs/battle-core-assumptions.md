@@ -944,6 +944,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   An area effect that deflects projectiles stays in the live list's order and deflects until the cleanup would remove it (its countdown below 0, so on its last step, at 0, it still deflects). Each flying projectile, after each move at its new position and height and at its arrival at its aim, is measured against it as a point within its radius in three dimensions, the area effect on the ground.
 
+  A projectile with a body that flies to a point (the Bowler's ball, the Magic Archer's arrow) takes the deflecting area effects from the spatial index built at the head of the tick instead. So it still finds an area effect whose last update, earlier in the same tick, took its countdown below 0. On client 17.456 the deflection asks the area effect's removal test first, and such an area effect turns nothing: the projectile flies on for its side and the parent takes no damage. On client 16.635.13 (data version 16.635.8) the deflection does not ask it, so the area effect turns the projectile on that last update.
+
   An enemy projectile it touches hits the area effect's parent with its damage at its level, a fresh hit id, through the hit-points entry and the shared validator. The hit is queued for the damage drain with the projectile as its source. So the drain follows a hit it lets through with the projectile's after-damage target buff at the projectile's level (the Monk takes the stun or the slow of a shot it turns; a buff applied before the damage is not given).
 
   The projectile is also sent back at its root owner, a crown tower's shot at its tower, the king's as a princess tower's:
