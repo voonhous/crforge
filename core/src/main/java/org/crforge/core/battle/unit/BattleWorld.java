@@ -2609,6 +2609,11 @@ public class BattleWorld implements HolderPasses {
    * parent, the object it follows; queued, so it joins the live list at the tick's closing cleanup
    * and first updates on the next tick. A row its creation refuses is refused here too.
    *
+   * <p>The point is kept the creation's inset inside each edge of the arena, as the game's ability
+   * keeps it: a unit pushed onto an edge (a Skeleton King at the arena's side) has its area effect
+   * made the inset inside that edge. A row that follows its parent stands on the unit's own point
+   * again from its first update, the edge included.
+   *
    * @param unit the unit whose ability fired
    * @param row the area effect's row
    * @return the area effect
@@ -2617,8 +2622,8 @@ public class BattleWorld implements HolderPasses {
     AreaEffectData data = records.areaEffect(row);
     return createAreaEffect(
         row,
-        unit.getView().getX(),
-        unit.getView().getY(),
+        CharacterSpawns.inset(unit.getView().getX(), tileMap.width()),
+        CharacterSpawns.inset(unit.getView().getY(), tileMap.height()),
         unit.side(),
         unit.getPackedLevel(),
         null,
