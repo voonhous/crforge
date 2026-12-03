@@ -56,6 +56,7 @@ The range began with the required update of 2026-12-01, which asked clients of t
 | --- | --- | --- | --- | --- | --- | --- |
 | 17.456.261206 | 17.456.261204 | `ab747973ec7826568899b07e83549d30b480343f` | not known | shipped | 2026-12-01 | not known |
 | 17.456.261206 | 17.456.261206 | `dacb419a3fe62e06421eb1b1c7567778d7f0e85c` | not known | update | 2026-12-01 | not known |
+| 17.456.261206 | 17.456.261209 | `4637f685fa64fa95993208b291167b1e642fd946` | not known | update | 2026-12-03 | not known |
 
 ## One data set, two labels
 
