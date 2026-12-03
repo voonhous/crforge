@@ -107,7 +107,10 @@ import org.crforge.core.pathfinding.target.TargetingState;
             + " the spell reference battles (the card_ cases of the spells and the"
             + " spell_*_into_push battles); the limited-time homing by card_EliteArcher. The"
             + " chained hop is held by card_ElectroDragon, and the pingpong launch that holds the"
-            + " launcher's targeting until the projectile comes back by card_AxeMan. The random"
+            + " launcher's targeting until the projectile comes back by card_AxeMan; that the hold"
+            + " is on the projectile itself, which the tiebreaker clearing's removal of it at once"
+            + " clears, by BattlePingpongRemovedHoldTest and an Executioner's axe one step from its"
+            + " return as the tiebreaker began in the 17.456.261206 coverage battles. The random"
             + " delay a unit's launch draws is held by card_Hunter. The launch at a target"
             + " indicator attack's signal, to its point, the signal kept as what it was fired at"
             + " and forgotten as it leaves, by card_GoblinMachine. The pending damage a homing"
@@ -412,8 +415,10 @@ public class ProjectileEntity extends BattleEntity
     if (data.pingpongVisualTimeMs() >= 1) {
       // A pingpong projectile is held by its launcher's targeting component, whose visit returns
       // early until the projectile comes back; the resume delay is started at the sweep's time.
+      // The hold is on the projectile itself, so its removal lets the visit go on as well, as the
+      // tiebreaker's clearing, which removes it at once, does before it comes back.
+      launcher.hold(this);
       TargetingState t = launcher.getTargeting();
-      t.setVisitSuspended(true);
       t.setResumeDelayElapsedMs(0);
       t.setResumeDelayMs(data.pingpongVisualTimeMs());
       // Its sweep advances by the step the launcher's buffs make of 50 ms, as its attack does.

@@ -221,7 +221,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   /** The working state of the entity's targeting component: its reference and attack timing. */
   @Getter private final TargetingState targeting;
 
-  /** The hooking projectile the targeting component is held on, or null for none. */
+  /** The hooking or pingpong projectile the targeting component is held on, or null for none. */
   private ProjectileEntity held;
 
   /** Answers which target the targeting component should have now. */
@@ -693,10 +693,11 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
 
   /**
    * Holds the targeting component on a projectile the entity launched: its visit returns early
-   * until the projectile leaves the battle. A hooking projectile holds it so from its launch; a
-   * pingpong projectile that came back while the component was off holds it so from its return.
+   * until the projectile leaves the battle. A hooking projectile and a pingpong projectile hold it
+   * so from their launch; a pingpong projectile's return lets the visit go on earlier (see {@link
+   * #pingpongReturned}).
    *
-   * @param projectile the hooking projectile, or the pingpong projectile that came back
+   * @param projectile the hooking or pingpong projectile
    */
   public void hold(ProjectileEntity projectile) {
     targeting.setVisitSuspended(true);
@@ -3133,6 +3134,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       hold(projectile);
       return;
     }
+    held = null;
     targeting.setVisitSuspended(false);
   }
 
