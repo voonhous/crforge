@@ -19,6 +19,7 @@ import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
 import org.crforge.core.pathfinding.combat.LevelScaling;
+import org.crforge.core.pathfinding.combat.RarityTable;
 import org.crforge.core.pathfinding.combat.ScalingGlobals;
 import org.crforge.core.pathfinding.combat.ScalingMode;
 import org.crforge.core.pathfinding.index.SegmentTests;
@@ -41,9 +42,11 @@ import org.crforge.core.pathfinding.index.SegmentTests;
  * <p>A damage pass runs along the segment from the area effect to the connected object, when there
  * is one. Each character the segment query answers that is touchable and has hit points takes the
  * tether's damage, or its crown tower damage on a crown tower, scaled at the area effect's level
- * and rarity, with the area effect as attacker, the hit queued for the damage drain after the
- * post-hooks; the hit action is scheduled on it at every pass when the two intervals are equal,
- * else once for each emptying of the list.
+ * and rarity (on client 17 at the level and rarity of the unit the area effect follows, the doctor,
+ * as it stands at the pass, see {@link BattleWorld#isTetherScaledByFollowed()}), with the area
+ * effect as attacker, the hit queued for the damage drain after the post-hooks; the hit action is
+ * scheduled on it at every pass when the two intervals are equal, else once for each emptying of
+ * the list.
  *
  * <p>When the connected object leaves, the run forgets it and, the first time, makes the row's
  * death area at its point, for the area effect's side and at its level, the area effect its parent
@@ -62,7 +65,9 @@ import org.crforge.core.pathfinding.index.SegmentTests;
             + " effect leaves; held by the reference battles ability_goblinstein,"
             + " card_Goblinstein and random_battle16_s0009; the hit's hidden test lifted, which"
             + " no run reaches, is translated as the game's; the hit queued for the drain, held by"
-            + " recorded battles where the tether kills an evolved Skeleton Army general. The tags"
+            + " recorded battles where the tether kills an evolved Skeleton Army general; on client"
+            + " 17 the amounts scaled at the followed doctor's level and rarity at each pass, held"
+            + " by recorded battles where an evolved Electro Giant's pulse lowers the doctor. The tags"
             + " set on both ends each tether update are not set, as no battle code reads them;"
             + " the presentation of the beam and its targets is not modelled.")
 final class GoblinsteinRun extends ActionInstance {
@@ -190,14 +195,30 @@ final class GoblinsteinRun extends ActionInstance {
     if (connected == null) {
       return;
     }
+    // The level and rarity the amounts are scaled at: the area effect's own, or on client 17 those
+    // of the object it follows as it stands now.
     int level = owner.packedLevel();
-    int damage = scaled(columns.tetherDamage(), level);
+    RarityTable rarity = owner.getData().rarity();
+    SpawnHost followed = owner.getFollow();
+    if (world.isTetherScaledByFollowed() && followed != null) {
+      if (!(followed instanceof WorldEntity unit)) {
+        throw new UnsupportedOperationException(
+            ability.name()
+                + " on an area effect that follows "
+                + followed.name()
+                + ", which is not a unit: its tether's level is not modelled");
+      }
+      level = unit.packedLevel();
+      rarity = unit.getData().rarity();
+    }
+    int damage = scaled(columns.tetherDamage(), level, rarity);
     int crownDamage =
         scaled(
             columns.tetherCrownTowerDamage() != 0
                 ? columns.tetherCrownTowerDamage()
                 : columns.tetherDamage(),
-            level);
+            level,
+            rarity);
     int ax = owner.getX();
     int ay = owner.getY();
     int bx;
@@ -243,10 +264,10 @@ final class GoblinsteinRun extends ActionInstance {
     }
   }
 
-  /** A tether damage scaled at the area effect's level and rarity. */
-  private int scaled(int value, int level) {
+  /** A tether damage scaled at a packed level and a rarity. */
+  private static int scaled(int value, int level, RarityTable rarity) {
     return LevelScaling.scale(
-        ScalingGlobals.standard(), value, level, ScalingMode.CARD_DAMAGE, owner.getData().rarity());
+        ScalingGlobals.standard(), value, level, ScalingMode.CARD_DAMAGE, rarity);
   }
 
   @Override

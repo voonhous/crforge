@@ -261,6 +261,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   Each touchable one with hit points takes TetherDamage, or TetherCrownTowerDamage on a crown tower, at the area effect's level and rarity, as an area effect's hit with the hidden test lifted. The hit is queued for the damage drain after the post-hooks, as the evolved Battle Ram's carried push queues its hit, so an object it kills dies at the drain and its death action runs in the tick's last pending pass. Each also takes TetherHitAction once until the list of objects it reached is emptied every TetherHitActionInterval.
 
+  On client 17.456 the pass scales TetherDamage and TetherCrownTowerDamage at the level and rarity of the unit the area effect follows, the doctor, as it stands at each pass. So a doctor that a level-changing action lowered after its area effect was made (an evolved Electro Giant's pulse) hits for the lower level. On client 16.635.13 (data version 16.635.8) the pass scales them at the area effect's own level and rarity, set when it was made.
+
   The tags the tether sets on both ends are read by no battle code and are not set.
 
   When the connected unit leaves, the run makes dead_goblinstein at its point, once, for the area effect's side and at its level, the area effect its parent, and holds it, so a later tether runs to it. It never hits, and its looping effect only shows something.
