@@ -417,6 +417,17 @@ public class BattleWorld implements HolderPasses {
   @Getter private boolean buffLevelBySource;
 
   /**
+   * Client 17's deflection asks the deflecting area effect's removal test first and turns nothing
+   * once its countdown is below 0. The pass over a body projectile's cells lists the deflecting
+   * area effects from the spatial index built at the head of the tick, so an area effect whose last
+   * update came earlier in the tick, before the projectile's step, is still listed: on client 17 it
+   * no longer turns the projectile, while earlier clients' deflection, which does not ask the test,
+   * turns it on that last update. The deflection pass over the live list skips such an area effect
+   * on every client (see {@link ProjectileDeflection#deflectPass}).
+   */
+  @Getter private boolean deflectionSkipsEndedAreaEffect;
+
+  /**
    * Which bit of an entity's tag word each flag is, as the loaded game tags table numbers the tags;
    * every entity of the battle shares it. No flag has a bit until the tables are loaded.
    */
@@ -450,6 +461,7 @@ public class BattleWorld implements HolderPasses {
     queuedHitSideFromAttacker = fixedRules;
     deathSpawnBuffRefusedAfterKamikaze = fixedRules;
     buffLevelBySource = fixedRules;
+    deflectionSkipsEndedAreaEffect = fixedRules;
     // Client 17 aims a jump at the landing node it started for, which a pushback's end does not
     // drop with the route; earlier clients aim it at the route's node.
     this.movementGlobals =

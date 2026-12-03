@@ -491,7 +491,9 @@ public final class ProjectileDeflection {
 
   /**
    * The deflection of a projectile by an area effect that touches it: none for a projectile that
-   * has arrived or is on the area effect's own team. Otherwise the object the area effect follows,
+   * has arrived or is on the area effect's own team, and on client 17 none by an area effect the
+   * cleanup would remove, its countdown below 0 (see {@link
+   * BattleWorld#isDeflectionSkipsEndedAreaEffect}). Otherwise the object the area effect follows,
    * its parent, takes the projectile's damage at its level - not the deflected share - with a fresh
    * hit id, when it has hit points, is not listed among those the projectile has hit and the shared
    * validator lets the projectile reach it: the listening runs of a projectile with an action
@@ -602,6 +604,13 @@ public final class ProjectileDeflection {
    * @return true when the projectile was deflected
    */
   boolean deflect(AreaEffectEntity deflector, ProjectileEntity projectile) {
+    // Client 17 asks the area effect's removal test first: one whose update earlier in this tick
+    // took its countdown below 0 turns nothing, though the pass over a body's cells still lists it
+    // from the spatial index built at the head of the tick. The deflection pass over the live list
+    // passes such an area effect over on every client.
+    if (world.isDeflectionSkipsEndedAreaEffect() && deflector.isRemovable()) {
+      return false;
+    }
     if (projectile.isReleased() || (deflector.side() & 1) == (projectile.side() & 1)) {
       return false;
     }
