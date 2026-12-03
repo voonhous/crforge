@@ -179,6 +179,22 @@ public final class ProjectileDeflection {
   }
 
   /**
+   * The points, {x, y}, of the deflecting area effects a plain circle query of the index lists, as
+   * the aligned static check after a unit's push pass asks it: the index holds such an area effect,
+   * it has no movement component and stands on the ground. See {@link #listedDeflectors}.
+   */
+  List<int[]> listedDeflectorPoints(int x, int y, int radius) {
+    if (indexedDeflectors.isEmpty()) {
+      return List.of();
+    }
+    List<int[]> points = new ArrayList<>();
+    for (AreaEffectEntity deflector : listedDeflectors(x, y, radius, 0)) {
+      points.add(new int[] {deflector.getX(), deflector.getY()});
+    }
+    return points;
+  }
+
+  /**
    * The deflection pass at a projectile's arrival: at its aim and the aim's height. A projectile
    * measured only at its target's point and not deflected yet, as Arrows' arrows are, is measured
    * at its ring point instead, the unjittered point of the spell's ring its cast gave it, at the

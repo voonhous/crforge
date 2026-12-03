@@ -230,13 +230,15 @@ public final class MovementChain {
   /**
    * Asks the aligned static neighbours check over the entities within {@link
    * AlignedStaticCheck#QUERY_RADIUS} of the entity's own position, as the push pass does after it
-   * has counted a static neighbour.
+   * has counted a static neighbour, and over the other objects the same query lists.
    */
   public int alignedStaticNeighbours() {
-    List<GridEntity> near =
-        neighbours.near(owner.getX(), owner.getY(), AlignedStaticCheck.QUERY_RADIUS);
+    int x = owner.getX();
+    int y = owner.getY();
+    List<GridEntity> near = neighbours.near(x, y, AlignedStaticCheck.QUERY_RADIUS);
     try {
-      return AlignedStaticCheck.answer(owner, near);
+      return AlignedStaticCheck.answer(
+          owner, near, neighbours.otherObjectsNear(x, y, AlignedStaticCheck.QUERY_RADIUS));
     } finally {
       neighbours.release(near);
     }

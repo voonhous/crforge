@@ -73,6 +73,24 @@ class AlignedStaticCheckTest {
         .isZero();
   }
 
+  @Test
+  @DisplayName(
+      "another object of the index, on the ground, counts with an entity for a unit on the ground"
+          + " and not for a unit in the air")
+  void anotherObjectCountsOnTheGroundOnly() {
+    GridEntity tower = entity(3500, 10800, 0, false);
+    List<int[]> deflector = List.<int[]>of(new int[] {3500, 10000});
+    assertThat(AlignedStaticCheck.answer(entity(3500, 10000, 0, true), List.of(tower), deflector))
+        .isEqualTo(1);
+    assertThat(AlignedStaticCheck.answer(entity(3500, 10000, 0, true), List.of(), deflector))
+        .as("one aligned object alone")
+        .isZero();
+    GridEntity flying = entity(3500, 10000, 1, true);
+    assertThat(AlignedStaticCheck.answer(flying, List.of(entity(3500, 10800, 1, false)), deflector))
+        .as("a unit in the air")
+        .isZero();
+  }
+
   private static GridEntity entity(int x, int y, int height, boolean hasMovementComponent) {
     GridEntity entity = new GridEntity();
     entity.setX(x);

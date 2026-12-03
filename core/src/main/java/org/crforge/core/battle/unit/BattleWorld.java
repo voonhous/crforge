@@ -277,7 +277,9 @@ public class BattleWorld implements HolderPasses {
     // fresh one from where the pushback left it.
     this.movementGlobals =
         MovementGlobals.forStandardArena(tileMap.width()).withPushbackEndDropsRoute(true);
-    this.neighbourQuery = new IndexNeighbourQuery(index);
+    // The game's index also holds each deflecting area effect, which the aligned static check
+    // after a push pass counts; the deflection keeps those.
+    this.neighbourQuery = new IndexNeighbourQuery(index, deflection::listedDeflectorPoints);
     this.holder = new EntityHolder(this);
   }
 
