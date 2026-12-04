@@ -515,8 +515,10 @@ public final class ScenarioWriter {
               + " selection a replay can name places");
     }
     GameRow rarity = tables.table(ReplayScenario.SUPPORT_RARITIES).row(selection.string("Rarity"));
+    // The index the mapping reads: from minus the RelativeLevel (the first level of all) to the
+    // rarity's LevelCount less 1.
     int levelIndex = towers.level() - rarity.intValue("RelativeLevel") - 1;
-    if (levelIndex < 0 || levelIndex >= rarity.intValue("LevelCount")) {
+    if (towers.level() < 1 || levelIndex >= rarity.intValue("LevelCount")) {
       throw new UnsupportedOperationException(
           "side "
               + side

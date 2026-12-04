@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.function.Consumer;
+import org.crforge.core.battle.BattleTowers;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.data.GameVersions;
@@ -382,19 +383,90 @@ class ReplayScenarioTest {
                 "King_CannonTowers", 1, towerLevel("King_CannonTowers", 10)));
   }
 
+  /** The support card id of a tower selection: its table's id times a million plus its index. */
+  private static int selectionId(String selection) {
+    return 159_000_000 + tables.table("support_cards").row(selection).index();
+  }
+
   @Test
-  void refusesATowerLevelOutsideItsSelectionsLevels() {
-    // An Epic selection has its rarity's LevelCount levels, index 0 to the count less 1.
-    int levelCount = ScenarioItems.number(selectionRarity("King_CannonTowers"), "LevelCount");
-    for (int level : new int[] {levelCount, -1}) {
+  void buildsThePrincessSlotsOfANegativeTowerLevelIndexDownToTheFirstLevel() {
+    // A selection of a rarity above Common stands its princess slots RelativeLevel above the first
+    // level, so a level index down to minus its RelativeLevel still names a level from the first:
+    // the game adds the index to the RelativeLevel as it is.
+    int read = 0;
+    for (String selection : ReplayScenario.BUILT_TOWER_SELECTIONS) {
+      int relativeLevel = ScenarioItems.number(selectionRarity(selection), "RelativeLevel");
+      String princessRow =
+          tables.table("support_cards").row(selection).columns().get("StatCharacter").asText();
+      for (int index = -relativeLevel; index < 0; index++) {
+        ObjectNode scenario = fit(Scenarios.knight());
+        ((ObjectNode) scenario.path("battle").path("deck1").path("sc").get(0))
+            .put("d", selectionId(selection))
+            .put("l", index);
+
+        ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+        Standard1v1Battle match = ReplayBattle.build(tables, plan);
+        match.getBattle().step();
+
+        assertThat(plan.towers().get(1).level())
+            .as("%s at level index %d", selection, index)
+            .isEqualTo(towerLevel(selection, index))
+            .isGreaterThanOrEqualTo(1);
+        for (int slot : new int[] {1, 2}) {
+          assertThat(BattleTowers.towerNamed(match.getBattle(), princessRow + "_1_" + slot).level())
+              .as("%s slot %d at level index %d", selection, slot, index)
+              .isEqualTo(towerLevel(selection, index));
+        }
+        read++;
+      }
+    }
+    assertThat(read).as("a built selection of a rarity above Common").isPositive();
+  }
+
+  @Test
+  void writesANegativeTowerLevelIndexBackAsItWasRead() {
+    for (String selection : ReplayScenario.BUILT_TOWER_SELECTIONS) {
+      int relativeLevel = ScenarioItems.number(selectionRarity(selection), "RelativeLevel");
+      if (relativeLevel == 0) {
+        continue;
+      }
       ObjectNode scenario = fit(Scenarios.knight());
       ((ObjectNode) scenario.path("battle").path("deck1").path("sc").get(0))
-          .put("d", 159000001)
-          .put("l", level);
+          .put("d", selectionId(selection))
+          .put("l", -relativeLevel);
+      ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
 
-      assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
-          .isInstanceOf(UnsupportedScenarioException.class)
-          .hasMessageContaining("battle.deck1.sc[0].l=" + level);
+      ObjectNode written = new ScenarioWriter(tables).write(plan);
+
+      assertThat(written.path("battle").path("deck1").path("sc").get(0).path("l").asInt())
+          .as(selection)
+          .isEqualTo(-relativeLevel);
+      assertThat(new ReplayScenario(tables).translate(written).towers())
+          .as(selection)
+          .isEqualTo(plan.towers());
+    }
+  }
+
+  @Test
+  void refusesATowerLevelOutsideItsSelectionsLevels() {
+    // A selection has its rarity's LevelCount levels, index 0 to the count less 1, and below them
+    // the indexes down to minus its RelativeLevel, the first level. One past either end is
+    // refused: below it the game stands the princess slots at the side's own level, and above it
+    // they would pass the rarity's levels.
+    for (String selection : ReplayScenario.BUILT_TOWER_SELECTIONS) {
+      int levelCount = ScenarioItems.number(selectionRarity(selection), "LevelCount");
+      int relativeLevel = ScenarioItems.number(selectionRarity(selection), "RelativeLevel");
+      for (int level : new int[] {levelCount, -relativeLevel - 1}) {
+        ObjectNode scenario = fit(Scenarios.knight());
+        ((ObjectNode) scenario.path("battle").path("deck1").path("sc").get(0))
+            .put("d", selectionId(selection))
+            .put("l", level);
+
+        assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+            .as("%s at level index %d", selection, level)
+            .isInstanceOf(UnsupportedScenarioException.class)
+            .hasMessageContaining("battle.deck1.sc[0].l=" + level);
+      }
     }
   }
 
