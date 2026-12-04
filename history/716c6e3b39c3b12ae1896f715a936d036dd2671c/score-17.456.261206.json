@@ -1,0 +1,15 @@
+{
+  "content_version": "17.456.261206",
+  "battles": 51115,
+  "to_the_end": 99.9,
+  "ticks_agreed": 99.9,
+  "outcomes": {
+    "diagnostic_match": 51114,
+    "unsupported": 1
+  },
+  "first_failures": {
+    "unsupported: cmd#: a Mirror given in the tick of another play of its side, which the player's client does not list until the next step, is not modelled": 1
+  },
+  "set": "ec5c1793a2eb1a49",
+  "commit": "716c6e3b39c3b12ae1896f715a936d036dd2671c"
+}
