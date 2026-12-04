@@ -85,11 +85,13 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  *
  * <p>A play the client's try passes is refused as not modelled at its giving, with an {@link
  * UnsupportedOperationException} and nothing given, when the battle already knows it would refuse
- * the play's run, or the run of a Mirror of its side, as not modelled ({@link
- * Standard1v1Battle#checkGiving}, the runs' own checks): a Mirror and another play of its side
- * given in one tick, whichever is given second, and a play of an evolution slot's card while
- * another play of it is due before its run or after a play of it was refused at its placement. So
- * {@link #tryCard} and {@link #searchCards} refuse it too, and no later step halts on such a play.
+ * the play's run as not modelled ({@link Standard1v1Battle#checkGiving}, the runs' own checks): a
+ * play of an evolution slot's card while another play of it is due before its run or after a play
+ * of it was refused at its placement. So {@link #tryCard} and {@link #searchCards} refuse it too,
+ * and no later step halts on such a play. A Mirror and another play of its side given in one tick
+ * are refused there too, whichever is given second, though the battle runs such a pair: this object
+ * counts a play as promised from its own giving tick, where the client lists it only from the next
+ * step, so the Mirror's item or the later giving's elixir it works out would not be the client's.
  *
  * <p>Only the commands given through this object are counted as promised: a command queued on the
  * battle with its run tick, as a replay's, promises nothing here.
@@ -109,7 +111,10 @@ import org.crforge.core.pathfinding.combat.HitPoints;
             + " play of it of its side waits. Not traced to the tick: the step that drops a"
             + " refused play's expired promise, so a giving whose outcome a promise within two"
             + " ticks of its expiry decides is refused, and so is a Mirror whose item would repeat"
-            + " a waiting Mirror's or variant card's play. No recording holds a giving that the"
+            + " a waiting Mirror's or variant card's play. Not modelled: a command's promise is"
+            + " counted from its own giving tick, where the client lists it only from the next"
+            + " step, so a Mirror and another play of its side given in one tick are refused at"
+            + " the second giving. No recording holds a giving that the"
             + " client refused: the recordings hold the commands it sent. Inferred, not traced:"
             + " the screen's search is handed the row of the dragged hand card, an evolved or"
             + " hero play's row and a variant card's option as the run places them, and a Mirror's"
@@ -723,9 +728,10 @@ public final class PlayerCommands {
       // A Mirror whose king has no last card: the search finds no tile wherever it is dropped.
       return refused(Refusal.NO_TILE, SCREEN, givenTick, runTick, cost);
     }
-    // A play the try passes whose run, or the run of a Mirror of its side given in this tick, the
-    // battle already knows it would refuse as not modelled is refused now, with the run's own
-    // checks: nothing is promised or queued, and no later step halts on it.
+    // A play the try passes whose run the battle already knows it would refuse as not modelled is
+    // refused now, with the run's own checks: nothing is promised or queued, and no later step
+    // halts on it. So is a Mirror and another play of its side given in this tick, which this
+    // object's lists do not count as the client does.
     battle.checkGiving(givenTick, side, deckIndex, name);
     return new Tried(null, deckIndex, kind, cost, searchCard, option, itemCard);
   }

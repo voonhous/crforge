@@ -27,10 +27,10 @@ import org.junit.jupiter.api.Test;
 /**
  * The Mirror where the reference runs do not take it: a Mirror after a Mirror, a Mirror with
  * nothing to repeat, a Mirror of a card that staggers its units, a Mirror given while another play
- * of its side is pending, the tick after one or later, or after one refused at its run, and the
- * plays it refuses - outside a match, in the tick of another play of its side, and about the tick a
- * refused play's promise is dropped - and a Mirror of a champion, by a card or a hero play, whose
- * copy the champion's slot follows.
+ * of its side is pending, in its tick before or after it, the tick after one or later, or after one
+ * refused at its run, and the plays it refuses - outside a match and about the tick a refused
+ * play's promise is dropped - and a Mirror of a champion, by a card or a hero play, whose copy the
+ * champion's slot follows.
  */
 class BattleMirrorTest {
 
@@ -226,20 +226,80 @@ class BattleMirrorTest {
 
   @Test
   @DisplayName(
-      "a Mirror given in the tick of another play of its side is refused, and one given the tick"
-          + " after or later repeats that play")
-  void aMirrorGivenInThePlaysTickIsRefused() {
+      "a Mirror given in the tick of another play of its side, before or after it, repeats the"
+          + " card before that play, which its player's client does not list until the next step")
+  void aMirrorGivenInThePlaysTickRepeatsTheCardBefore() {
+    int knightCost = Shipped.cost("Knight");
+    int archerCost = Shipped.cost("Archer");
+    int mirrorCost = Math.min(knightCost + Shipped.cost("Mirror"), MAX_MANA);
+    for (boolean mirrorFirst : new boolean[] {false, true}) {
+      Standard1v1Battle battle = new Standard1v1Battle(GameData.tables());
+      LadderMatch match = battle.startLadderMatch(MIRRORS, KNIGHTS, 0, 0);
+      battle.play(OPEN + 20, GameData.card("Knight"), LEVEL, 0, 3500, 10000, "k");
+      run(battle, OPEN + 20);
+      // The Archers and the Mirror are given in one tick and run in one tick, in the order given.
+      int tick =
+          Math.max(OPEN + 20 + AFTER_A_PLAY, coveredFrom(battle, match, archerCost + mirrorCost));
+      if (mirrorFirst) {
+        battle.playMirror(tick, "Mirror", LEVEL, 0, 14500, 10000, "m");
+        battle.play(tick, GameData.card("Archer"), LEVEL, 0, 3500, 10000, "a");
+      } else {
+        battle.play(tick, GameData.card("Archer"), LEVEL, 0, 3500, 10000, "a");
+        battle.playMirror(tick, "Mirror", LEVEL, 0, 14500, 10000, "m");
+      }
+      run(battle, tick);
+
+      Standard1v1Battle.Play mirror = playNamed(battle, "m");
+      Standard1v1Battle.Play archers = playNamed(battle, "a");
+      assertThat(mirror.matchCode()).as("mirror first %s", mirrorFirst).isZero();
+      assertThat(mirror.mirror().repeats().name()).isEqualTo("Knight");
+      assertThat(mirror.mirror().level()).isEqualTo(LEVEL + MIRROR_LEVEL_OFFSET);
+      assertThat(mirror.mirror().cost()).isEqualTo(mirrorCost);
+      assertThat(mirror.units()).allMatch(unit -> unit.getData().name().equals("Knight"));
+      assertThat(archers.matchCode()).isZero();
+      assertThat(archers.units()).isNotEmpty();
+      // The Archers are the last card: the Mirror keeps the last card as it was.
+      assertThat(match.side(0).lastPlayed().name()).isEqualTo("Archer");
+      assertThat(match.side(0).getSpent())
+          .isEqualTo((knightCost + archerCost + mirrorCost) * MatchSide.SCALE);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "a Mirror given in the tick of another play of its side that the match refuses at its run"
+          + " repeats the card before that play, which its client never listed")
+  void aMirrorGivenInTheTickOfARefusedPlayRepeatsTheCardBefore() {
     Standard1v1Battle battle = new Standard1v1Battle(GameData.tables());
-    battle.startLadderMatch(SKELETON_MIRRORS, KNIGHTS, 0, 0);
-    battle.play(OPEN + 20, GameData.card("Skeletons"), LEVEL, 0, 3500, 10000, "s");
-    battle.playMirror(OPEN + 20, "Mirror", LEVEL, 0, 14500, 10000, "m");
+    LadderMatch match = battle.startLadderMatch(GIANT_MIRRORS, KNIGHTS, 0, 0);
+    int giantCost = Shipped.cost("Giant");
+    int mirrorCost = Math.min(Shipped.cost("Knight") + Shipped.cost("Mirror"), MAX_MANA);
+    // The case this test is about: the elixir covers the Mirror's item but not the Giant.
+    assertThat(mirrorCost).isLessThan(giantCost);
+    battle.play(OPEN + 20, GameData.card("Knight"), LEVEL, 0, 3500, 10000, "k");
+    run(battle, OPEN + 20);
+    // A first Mirror spends the elixir, so the pair runs on the tick the elixir covers the Mirror
+    // again, short of the Giant.
+    int first = Math.max(OPEN + 20 + AFTER_A_PLAY, coveredFrom(battle, match, mirrorCost));
+    battle.playMirror(first, "Mirror", LEVEL, 0, 14500, 10000, "m1");
+    run(battle, first);
+    int tick = Math.max(first + AFTER_A_PLAY, coveredFrom(battle, match, mirrorCost));
+    assertThat(match.side(0).wholeElixir()).isLessThan(giantCost);
+    battle.play(tick, GameData.card("Giant"), LEVEL, 0, 3500, 10000, "g");
+    battle.playMirror(tick, "Mirror", LEVEL, 0, 14500, 10000, "m");
+    run(battle, tick);
 
-    assertThatThrownBy(() -> run(battle, OPEN + 20))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessage(
-            "m: a Mirror given in the tick of another play of its side, which the player's client"
-                + " does not list until the next step, is not modelled");
+    assertThat(playNamed(battle, "g").matchCode()).isNotZero();
+    Standard1v1Battle.Play mirror = playNamed(battle, "m");
+    assertThat(mirror.matchCode()).isZero();
+    assertThat(mirror.mirror().repeats().name()).isEqualTo("Knight");
+    assertThat(mirror.mirror().cost()).isEqualTo(mirrorCost);
+    assertThat(mirror.units()).allMatch(unit -> unit.getData().name().equals("Knight"));
+  }
 
+  @Test
+  @DisplayName("a Mirror given the tick after a play of its side or later repeats that play")
+  void aMirrorGivenAfterThePlaysTickRepeatsIt() {
     for (int mirror : new int[] {OPEN + 21, OPEN + 22}) {
       Standard1v1Battle later = new Standard1v1Battle(GameData.tables());
       later.startLadderMatch(SKELETON_MIRRORS, KNIGHTS, 0, 0);
@@ -440,6 +500,14 @@ class BattleMirrorTest {
     states.add(InitialDelay.DEPLOYING);
     states.addAll(Collections.nCopies(units - 1, InitialDelay.WAITING));
     return states;
+  }
+
+  /** The play the battle ran under the given name. */
+  private static Standard1v1Battle.Play playNamed(Standard1v1Battle battle, String name) {
+    return battle.getPlays().stream()
+        .filter(play -> play.name().equals(name))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(name + " has not run"));
   }
 
   /** Steps the battle until it has run the given tick, and one step more. */

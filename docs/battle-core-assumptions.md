@@ -345,7 +345,9 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   The screen cancels a card dropped beyond the player's own back edge of the arena, over the hand: a point before the start of the arena's length for side 0, at or past its end for side 1. `PlayerCommands.playCard` refuses it first, as `NO_TILE`. The band would also take the player's own back rows as deep as the game's edge margin, which no data sets, so it is 0 and no point on the arena is cancelled. This comes from the screen's handling and no recording holds it, nor any other giving: recordings carry only the points the clients sent. The screen's refusal of a card whose play waits is held by the recorded Ladder battles, which never play one, not by the client's try.
 
-  A play whose run the battle would refuse as not modelled for a reason it knows at the giving is refused as not modelled at the giving, by the run's own checks: a Mirror and another play of its side given in one tick, and a play of an evolution slot's card while another play of it is due or after one was refused at its placement. This is no claim about the game's client, which sends such a play: it keeps a player's or agent's battle from halting in a later step.
+  A play whose run the battle would refuse as not modelled for a reason it knows at the giving is refused as not modelled at the giving, by the run's own checks: a play of an evolution slot's card while another play of it is due or after one was refused at its placement. This is no claim about the game's client, which sends such a play: it keeps a player's or agent's battle from halting in a later step.
+
+  A Mirror and another play of its side given in one tick are refused at the giving of whichever comes second, though the battle runs such a pair. `PlayerCommands` counts a play as promised from its own giving tick, where the client lists it only from the next step, so the Mirror's item or the later giving's elixir it works out would not be the client's.
 
 - The Little Prince's ability keeps his target through the cast, so his attack time and his speed-ups wait out the 18 visits.
 
@@ -481,14 +483,15 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   The battle builds the item as the play runs. The player's client builds it as the play is given, from the play of its side given last of those it still lists as promised, else from the king's copy of the last card. A play is listed from the step after it is given until its run places it, or, refused at its run, until 60 ticks after its giving. An ability command's promise names no card.
 
-  So a play given the tick before the Mirror is listed. The client files its promise in a staged list as it is given, and the step that moves the counter on to the Mirror's giving appends it to the list the item reads. The battle's own update runs its steps and then the hand, which builds each card's item again, so the item the Mirror is given with has seen that step. A play given in the Mirror's own tick is still staged.
+  So a play given the tick before the Mirror is listed. The client files its promise in a staged list as it is given, and the step that moves the counter on to the Mirror's giving appends it to the list the item reads. The battle's own update runs its steps and then the hand, which builds each card's item again, so the item the Mirror is given with has seen that step.
+
+  A play given in the Mirror's own tick, before or after the Mirror, is still staged, so the item does not list it: no step runs between two givings of one tick. It runs in the Mirror's run tick, before or after the Mirror, and the item repeats the king's copy of the last card, which the post-hook makes after that tick's plays. So a play run just before the Mirror in that tick is not repeated, whether the match placed or refused it. This is held by reference battles of 17.456.261206 in both orders, one with the other play refused at its run, and by a captured Ladder battle.
 
   A listed play the match placed is the last card by the Mirror's run, so a Mirror given while it is pending repeats it. A listed play the match refused is repeated in place of the last card, its card and evolution field.
 
   Refused:
 
-  - a Mirror given in the tick of another play of its side, which no recording holds
-  - one given within two ticks of the drop of a refused play's promise
+  - a Mirror given within two ticks of the drop of a refused play's promise
   - one whose client would repeat a Mirror's play or a refused variant play
   - a Mirror outside a match
   - one that repeats a champion
