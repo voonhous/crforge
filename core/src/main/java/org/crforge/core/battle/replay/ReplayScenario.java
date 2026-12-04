@@ -636,6 +636,17 @@ public final class ReplayScenario {
     } else if (format.ladderEvents()) {
       minimum = cardLevelMinimum(battle);
     }
+    if (minimum >= 1) {
+      // No recording holds how the game raises a negative tower level index to a minimum.
+      for (int side = 0; side < 2; side++) {
+        int levelIndex = battle.path("deck" + side).path("sc").path(0).path("l").asInt();
+        if (levelIndex < 0) {
+          refuse(
+              "a negative tower level index under a card level minimum",
+              "battle.deck" + side + ".sc[0].l=" + levelIndex);
+        }
+      }
+    }
     // The levels the battle's deck holds: each deck card's raised by the minimum. A play is checked
     // against them and the levels as given.
     List<int[]> raisedLevels = new ArrayList<>();
@@ -1258,10 +1269,13 @@ public final class ReplayScenario {
    * level index counted from 0 on the card's rarity's first level.
    *
    * <p>The rows in the princess slots stand at the level index plus the support rarity's
-   * RelativeLevel plus 1, as a Common row. The king row stands at the side's king level from its
-   * player data where the format gives one, else in a generated case at {@link
-   * #GENERATED_KING_LEVEL}, one below its first level, and in a replay read by 14.593.1's fields at
-   * the avatar's level, {@link #KING_LEVEL}, whatever the selection and its level index are.
+   * RelativeLevel plus 1, as a Common row. A negative index is read the same way down to minus the
+   * RelativeLevel, the first level of all, which stands a tower card of a rarity above Common below
+   * its rarity's first level. Below that, and from the rarity's LevelCount on, the index is
+   * unsupported. The king row stands at the side's king level from its player data where the format
+   * gives one, else in a generated case at {@link #GENERATED_KING_LEVEL}, one below its first
+   * level, and in a replay read by 14.593.1's fields at the avatar's level, {@link #KING_LEVEL},
+   * whatever the selection and its level index are.
    *
    * @return the side's towers
    */
@@ -1300,11 +1314,18 @@ public final class ReplayScenario {
     GameRow rarity = tables.table(SUPPORT_RARITIES).row(card.string("Rarity"));
     int levelIndex = required(selection, "l").asInt();
     int levelCount = rarity.intValue("LevelCount");
-    if (levelIndex < 0 || levelIndex >= levelCount) {
+    int relativeLevel = rarity.intValue("RelativeLevel");
+    // The game adds the level index to the rarity's RelativeLevel as it is, so a negative index
+    // down to minus the RelativeLevel stands the princess slots at a level from the first. Below
+    // it the game stands them at the side's own level instead, and from LevelCount on they pass
+    // the rarity's levels; neither is modelled.
+    if (levelIndex < -relativeLevel || levelIndex >= levelCount) {
       refuse(
-          "a tower level index outside the "
-              + levelCount
-              + " levels of the selection's rarity "
+          "a tower level index outside "
+              + -relativeLevel
+              + " to "
+              + (levelCount - 1)
+              + ", the levels from the first of the selection's rarity "
               + rarity.name(),
           field + "[0].l=" + levelIndex);
     }
@@ -1317,9 +1338,13 @@ public final class ReplayScenario {
             + ", the others unsupported");
     mapping.put(
         "battle.deckN.sc[0].l",
-        "consumed: the towers' level index, 0 to the support rarity's LevelCount less 1; the"
-            + " princess slots' rows at the index plus the support rarity's RelativeLevel plus 1"
-            + (format.ladderEvents() ? ", or at the card level minimum when below it" : "")
+        "consumed: the towers' level index, minus the support rarity's RelativeLevel to its"
+            + " LevelCount less 1; the princess slots' rows at the index plus the support rarity's"
+            + " RelativeLevel plus 1"
+            + (format.ladderEvents()
+                ? ", or at the card level minimum when below it (a negative index under a"
+                    + " minimum is unsupported)"
+                : "")
             + "; the king row does not use it");
     // The king row stands at the side's own king level from its player data where the format gives
     // one; a generated case leaves it out and stands the king one below its first level; a replay

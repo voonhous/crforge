@@ -327,6 +327,12 @@ The fields a version's replays write beyond 14.593.1's are the version's too (`o
 - pin the request lists (`srq`, `srs`) and three header switches (`cardlvlmin`, `rrb`, `seb`)
 - carry the players' profiles, the cards' cosmetics (`pr`, `sc`, `hsc` and the item's cosmetic bits), the tower card's count and flags, the deck header and the replay's events (`evt`, types 1, 3 and 5) with no battle input
 
+A side's tower selection (`battle.deckN.sc[0]`) stands its princess slots at its level index plus the support rarity's `RelativeLevel` plus 1. The index may be negative: the game adds it as it is, so a Legendary tower card (`RelativeLevel` 8) at index -1 stands its princess slots at level 8, one below the rarity's first. The mapping reads an index from minus the `RelativeLevel` (level 1) to the rarity's `LevelCount` less 1, and refuses the rest:
+
+- an index below minus the `RelativeLevel`, where the game stands the princess slots at the side's own level instead
+- an index at or above the `LevelCount`, past the rarity's levels
+- a negative index under a card level minimum other than 0, as no recording holds how the game raises it
+
 Client 16.635.1's replays (data 16.635.3) write 16.402.18's fields and one more: each player data entry lists the evolutions excluded from the battle (`hbd[i].es`), each by its data id. The replays of 16.635.3 list the Giant's and the Mirror's evolved rows, those of 16.635.8 the Mirror's. In a Ladder match client 16.635.1 reads the list in one place only: an evolved Mirror repeats the last card in its evolved form unless that evolved row is listed for the Mirror's side, and then repeats the card itself. A card's own plays, the Mirror's own included, are built evolved as the evolution slot's count gives them whatever the list says. So the list is read like this:
 
 - each side's list is carried into the match (`ScenarioPlan.excludedEvolutions`, `LadderMatch.excludedEvolutions`): an evolved Mirror repeats a card whose evolved row its own side lists as the card itself, at MIRROR_LEVEL_OFFSET, as a Mirror that is not evolved does; the other side's list does not change it. The written replay lists each side's rows after its emotes, and none where a side lists none

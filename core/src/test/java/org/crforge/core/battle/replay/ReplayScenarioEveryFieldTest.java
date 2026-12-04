@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.data.GameRow;
@@ -620,6 +621,41 @@ class ReplayScenarioEveryFieldTest {
       int deckIndex = own.decks().get(play.side()).indexOf(play.card());
       assertThat(play.level()).isEqualTo(own.deckLevels().get(play.side())[deckIndex]);
     }
+  }
+
+  @Test
+  void refusesANegativeTowerLevelIndexUnderACardLevelMinimum() {
+    assumeLadderEventsRead();
+    // The built selection of the highest RelativeLevel, at level index -1: a level from the
+    // first, which the battle reads without a minimum.
+    String selection =
+        ReplayScenario.BUILT_TOWER_SELECTIONS.stream()
+            .max(
+                Comparator.comparingInt(
+                    name ->
+                        ScenarioItems.relativeLevel(
+                            tables,
+                            "support_rarities",
+                            tables
+                                .table("support_cards")
+                                .row(name)
+                                .columns()
+                                .get("Rarity")
+                                .asText())))
+            .orElseThrow();
+    ObjectNode scenario = fit(underAnEvent(Scenarios.knightWithEveryField()));
+    ((ObjectNode) scenario.path("battle").path("deck1").path("sc").get(0))
+        .put("d", 159_000_000 + tables.table("support_cards").row(selection).index())
+        .put("l", -1);
+    assertThat(new ReplayScenario(tables).survey(scenario)).isEmpty();
+
+    // Any minimum, even one below every level: how the game raises a negative index to it is not
+    // established.
+    ((ObjectNode) scenario.path("battle")).put("cardlvlmin", 1);
+
+    assertThat(new ReplayScenario(tables).survey(scenario))
+        .extracting(ReplayScenario.Refusal::input)
+        .containsExactly("battle.deck1.sc[0].l=-1");
   }
 
   @Test
