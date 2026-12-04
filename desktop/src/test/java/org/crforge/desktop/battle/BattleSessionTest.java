@@ -230,16 +230,21 @@ class BattleSessionTest {
       "a step the battle core refuses to finish halts the session with its message, and no"
           + " further step runs")
   void aRefusedStepHalts() {
-    // A Knight's and a Mirror's play of one side queued on the battle in one tick, as a replay
-    // may hold them: the Mirror's run refuses a Mirror given in the tick of another play of its
-    // side inside the step. The screen refuses such a Mirror at its giving instead (below).
+    // A Knight's and two Mirrors' plays of one side queued on the battle, as a replay may hold
+    // them: the second Mirror is given while the first is pending, so its run refuses a Mirror
+    // whose client lists a Mirror's play of its side inside the step.
     Standard1v1Battle battle = new Standard1v1Battle(GameData.tables());
     battle.startLadderMatch(MIRRORS, KNIGHTS, 0, 0);
     int given = battle.getMatch().getStartCooldownTicks();
-    int run = given + Standard1v1Battle.PLAY_DELAY_TICKS;
-    battle.play(given, run, GameData.card("Knight"), BattleSession.LEVEL, 0, 3500, 8500, "k");
-    battle.playMirror(given, run, "Mirror", BattleSession.LEVEL, 0, 14500, 8500, "m");
-    BattleSession session = BattleSession.of(battle, Map.of("k", "Knight", "m", "Mirror"));
+    int delay = Standard1v1Battle.PLAY_DELAY_TICKS;
+    int run = given + 25 + delay;
+    battle.play(
+        given, given + delay, GameData.card("Knight"), BattleSession.LEVEL, 0, 3500, 8500, "k");
+    battle.playMirror(
+        given + 21, given + 21 + delay, "Mirror", BattleSession.LEVEL, 0, 14500, 8500, "m1");
+    battle.playMirror(given + 25, run, "Mirror", BattleSession.LEVEL, 0, 14500, 8500, "m2");
+    BattleSession session =
+        BattleSession.of(battle, Map.of("k", "Knight", "m1", "Mirror", "m2", "Mirror"));
 
     boolean stepped = true;
     for (int i = 0; i <= run && stepped; i++) {

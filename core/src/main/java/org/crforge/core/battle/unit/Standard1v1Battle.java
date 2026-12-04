@@ -74,7 +74,9 @@ import org.crforge.core.pathfinding.grid.TileMap;
             + " golden-gaps-v1/mirror_after_troop and mirror_after_spell, and given while a play"
             + " of its side is pending or after one the match refused, its item repeating that"
             + " play while its client lists the play as promised, held by captured Ladder"
-            + " battles; a variant card's play run as the option its command carries, held by"
+            + " battles, and given in the tick of another play of its side, before or after it,"
+            + " its item not listing that play, held by mirror-same-tick-v1; a variant card's"
+            + " play run as the option its command carries, held by"
             + " card_item_merge_maiden_mounted and card_item_merge_maiden_on_foot and by captured"
             + " Ladder battles, among them plays whose option is not the one the elixir after the"
             + " step 22 before the run picks; with no command item, as the debug screen plays it,"
@@ -86,8 +88,8 @@ import org.crforge.core.pathfinding.grid.TileMap;
             + " battle's random source before the decks are dealt, bounded by the number of its"
             + " choices, held by the recorded Knight battle's opening hands. Not established:"
             + " what the choices of a player's data are. Not modelled, and refused: a Mirror"
-            + " outside a match, one given in the tick of another play of its side, one given"
-            + " within two ticks of the drop of a refused play's promise, and one"
+            + " outside a match, one given within two ticks of the drop of a refused play's"
+            + " promise, and one"
             + " whose client would repeat a Mirror's play or a refused variant play; a variant"
             + " card outside a match; a variant play picked with no command item that is run"
             + " before tick 22, or given while another play of its side is pending, whose cost"
@@ -1161,14 +1163,21 @@ public class Standard1v1Battle {
    * steps and then the hand, which builds each card's item again, so the item the Mirror is given
    * with has seen that step.
    *
+   * <p>A play of its side given in the Mirror's own tick, before or after the Mirror, is not
+   * listed: its promise is still staged when the item is built, as no step runs between two givings
+   * of one tick. It runs in the Mirror's run tick, before or after the Mirror, whether the match
+   * places or refuses it, and the item is built from the king's copy of the last card, which the
+   * king's visit makes after that tick's plays, so a play run before the Mirror in that tick is not
+   * repeated.
+   *
    * <p>A listed play the match placed at its run is the last card by the Mirror's run, one tick or
    * more later, so the item is built from the last card as the Mirror runs. A listed play the match
    * refused at its run is not, and the item repeats it: its card and the evolution field it
-   * carried. Refused: a Mirror given in the tick of another play of its side, whose promise is
-   * still staged, which no recording holds, and which {@link PlayerCommands} refuses at the giving
-   * of whichever of the two comes second ({@link #checkGiving}); one given within two ticks of the
-   * tick a refused play's promise is dropped, which is not traced to the tick; one whose listed
-   * play is a Mirror's, or a variant card's the match refused, which no reference holds.
+   * carried. Refused: a Mirror given within two ticks of the tick a refused play's promise is
+   * dropped, which is not traced to the tick; one whose listed play is a Mirror's, or a variant
+   * card's the match refused, which no reference holds. {@link PlayerCommands} refuses a Mirror and
+   * another play of its side given in one tick at the giving of whichever of the two comes second
+   * ({@link #checkGiving}).
    *
    * @return the listed play the match refused at its run, which the item repeats, or null for an
    *     item built from the last card
@@ -1184,8 +1193,12 @@ public class Standard1v1Battle {
         continue;
       }
       int otherGiven = other.given();
+      // Given in the Mirror's tick, before or after it: its promise is still staged when the item
+      // is built, so the item does not list it. It runs in the Mirror's run tick, before or after
+      // the Mirror, and the item reads the king's copy of the last card, which the king's visit
+      // makes after that tick's plays have run.
       if (givenInMirrorsTick(queued, other)) {
-        throw new UnsupportedOperationException(name + MIRROR_IN_TICK);
+        continue;
       }
       // Given the tick before the Mirror or earlier, so run one tick or more before the Mirror's
       // run.
@@ -1234,16 +1247,11 @@ public class Standard1v1Battle {
     return lastRun;
   }
 
-  /** Why a Mirror's run refuses a play of its side given in its tick ({@link #mirrorSource}). */
-  private static final String MIRROR_IN_TICK =
-      ": a Mirror given in the tick of another play of its side, which the player's client does"
-          + " not list until the next step, is not modelled";
-
   /**
    * Whether another play of a Mirror's side was given in the Mirror's tick, before or after it, and
    * runs no later than it: a play the player's client does not list yet as it builds the Mirror's
-   * item, at a moment not modelled, so the Mirror's run refuses it ({@link #mirrorSource}). The
-   * giving refuses it the same way ({@link #checkGiving}).
+   * item, so the Mirror's run passes over it ({@link #mirrorSource}). A player's giving refuses
+   * such a pair ({@link #checkGiving}).
    *
    * @param mirror the Mirror's play
    * @param other another play
@@ -1265,8 +1273,10 @@ public class Standard1v1Battle {
    *
    * <ul>
    *   <li>a Mirror given in the tick of another play of its side, or another play given in the tick
-   *       of a Mirror of its side ({@link #givenInMirrorsTick}): a play given later runs after the
-   *       Mirror;
+   *       of a Mirror of its side ({@link #givenInMirrorsTick}): the Mirror's run passes over the
+   *       other play, as the player's client lists it only from the next step, but the givings' own
+   *       lists ({@link PlayerCommands}) count a play as promised from its own giving tick, so the
+   *       Mirror's item or the later giving's elixir they work out would not be the client's;
    *   <li>a play of an evolution slot's card, the Mirror's included, while another play of it is
    *       due between the giving and the run ({@link #checkNoneDue}), or after a play of it was
    *       refused at its placement ({@link #checkCountKnown}): only a play of the card due before
@@ -1276,12 +1286,15 @@ public class Standard1v1Battle {
    * <p>The runs keep their own checks. A play queued on the battle with its run tick, as a
    * replay's, is not checked here.
    *
+   * <p>A Mirror given in the tick of another play of its side is refused here though its run is
+   * modelled: it is the one check not of a run.
+   *
    * @param given the tick the play would be stamped with
    * @param side the playing side
    * @param deckIndex the deck index of the hand's card played
    * @param name the play's name, for the message
    * @throws UnsupportedOperationException for a play whose run the battle would refuse as not
-   *     modelled
+   *     modelled, or a Mirror and another play of its side given in one tick
    */
   void checkGiving(int given, int side, int deckIndex, String name) {
     checkState(match != null, () -> name + ": a player's play is given in a match");
@@ -1292,15 +1305,19 @@ public class Standard1v1Battle {
     QueuedPlay giving = new QueuedPlay(given, tick, side, card.name(), kind, name);
     for (QueuedPlay other : queuedPlays) {
       if (kind == PlayKind.MIRROR && givenInMirrorsTick(giving, other)) {
-        throw new UnsupportedOperationException(name + MIRROR_IN_TICK);
+        throw new UnsupportedOperationException(
+            name
+                + ": a Mirror given in the tick of another play of its side, which this giving"
+                + " would list as promised where the player's client lists it only from the next"
+                + " step, is not modelled");
       }
       if (other.kind() == PlayKind.MIRROR && givenInMirrorsTick(other, giving)) {
         throw new UnsupportedOperationException(
             name
                 + ": a play given in the tick of the Mirror's play "
                 + other.name()
-                + " of its side, which that Mirror's run refuses, is not modelled: the player's"
-                + " client does not list a play until the next step");
+                + " of its side, whose promise this giving would count where the player's client"
+                + " counts it only from the next step, is not modelled");
       }
     }
     // The card's deck index as the runs look it up, by its name: an evolution slot's card has one

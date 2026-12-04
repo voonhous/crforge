@@ -361,7 +361,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
 - `BattleMirrorTest` holds the Mirror where the recorded Mirror battles do not reach:
   - A Mirror after a Mirror repeats the same Knight one level up for 4 each, and a Mirror before any card is refused with code 23, nothing taken and nothing cycled.
   - A Mirror given while Archers of its side are pending repeats them, not the Knight the king holds then.
-  - A Mirror given in the tick of another play of its side is refused, and one given the tick after or later repeats it, a Giant refused at its run included.
+  - A Mirror given in the tick of Archers of its side, before or after them, repeats the Knight before them, and so does one given in the tick of a Giant the match refuses at its run. One given the tick after a play or later repeats it, a Giant refused at its run included.
   - A Giant refused at its run is repeated by a Mirror given while it is pending and by one given up to 60 ticks after its giving. A Mirror given within two ticks of that is refused, and one after repeats the Knight.
   - A Mirror of the Archer Queen places a copy one level up while she lives, for the item's cost, and her slot follows the copy. So a command naming the first is refused and one naming the copy passes.
   - A Mirror after a hero Mini Pekka repeats the hero row one level up and its champion's slot follows the copy.
