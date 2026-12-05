@@ -5,5 +5,5 @@
 # set reaches CI when this file moves.
 # - revision: the dataset commit CI downloads the sets from.
 # - versions: the data versions with a coverage set at that revision, separated by spaces.
-revision=accbc87fd2d078354a3f3652713012c716331dda
-versions=17.456.261206
+revision=36fbfb3e2602aa767fc0d81bdec7850fc0d50b4f
+versions=17.456.261206 17.456.261209
