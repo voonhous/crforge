@@ -23,6 +23,7 @@ import org.crforge.desktop.battle.BattleAdapter;
 import org.crforge.desktop.battle.BattleFrame;
 import org.crforge.desktop.battle.BattleSession;
 import org.crforge.desktop.battle.DataVersions;
+import org.crforge.desktop.presentation.PresentationHost;
 import org.crforge.desktop.render.BattleRenderer;
 import org.crforge.desktop.render.BattleWorkspace;
 import org.crforge.desktop.render.ViewOrientation;
@@ -79,6 +80,7 @@ public class ReplayGameScreen implements Screen {
   private int selected = -1;
 
   private final BattleRenderer renderer;
+  private final PresentationHost presentation;
   private final OrthographicCamera camera;
   private final BattleWorkspace workspace;
   private InputAdapter controls;
@@ -134,6 +136,8 @@ public class ReplayGameScreen implements Screen {
     this.versions = versions;
     this.browser = browser;
     this.renderer = new BattleRenderer();
+    this.presentation = PresentationHost.discover(renderer);
+    this.presentation.replay(replay.skins());
 
     this.camera = new OrthographicCamera();
     setupInput();
@@ -146,6 +150,7 @@ public class ReplayGameScreen implements Screen {
             this::handleAction,
             (side, slot) -> {},
             (side, slot) -> {});
+    workspace.setEntityPick(presentation::entityAt);
     showData();
     if (browser != null) {
       ReplayArchive archive = browser.archive();
@@ -308,9 +313,7 @@ public class ReplayGameScreen implements Screen {
           @Override
           public boolean touchDown(int screenX, int screenY, int pointer, int button) {
             if (button != Input.Buttons.LEFT || !workspace.onArena(screenX, screenY)) return false;
-            touchPos.set(screenX, screenY, 0);
-            workspace.unproject(touchPos);
-            workspace.inspectAt(touchPos.x, touchPos.y);
+            workspace.inspectAt(screenX, screenY);
             return true;
           }
         };
@@ -324,9 +327,9 @@ public class ReplayGameScreen implements Screen {
       workspace.clearHover();
       return;
     }
+    workspace.hoverAt(screenX, screenY);
     touchPos.set(screenX, screenY, 0);
     workspace.unproject(touchPos);
-    workspace.hoverAt(touchPos.x, touchPos.y);
     // The battle's tile and cell under the mouse, whichever way up the arena is drawn.
     ViewOrientation orientation = view.getOrientation();
     hoverTileX = orientation.tileColumnAt(touchPos.x);
@@ -349,6 +352,7 @@ public class ReplayGameScreen implements Screen {
         workspace.draw(delta);
         return;
       }
+      presentation.follow(session);
       player.advance(delta);
       newAreaHits.addAll(player.drainAreaHits());
       logStop();
@@ -372,7 +376,7 @@ public class ReplayGameScreen implements Screen {
           player.getReplay().header().endTick());
       workspace.beginArena();
       updateHover(Gdx.input.getX(), Gdx.input.getY());
-      renderer.render(
+      presentation.present(
           frame,
           camera,
           new BattleRenderer.Inputs(
@@ -391,7 +395,8 @@ public class ReplayGameScreen implements Screen {
               status,
               List.of(),
               view),
-          false);
+          workspace.presentContext());
+      workspace.setDrawnArena(presentation.drawnArena());
       newAreaHits.clear();
       workspace.draw(delta);
     } catch (Exception e) {
@@ -467,6 +472,7 @@ public class ReplayGameScreen implements Screen {
 
   @Override
   public void dispose() {
+    presentation.close();
     workspace.dispose();
     renderer.dispose();
   }
