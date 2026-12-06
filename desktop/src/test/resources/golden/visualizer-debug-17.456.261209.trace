@@ -1,0 +1,194 @@
+setup tick=0 calls=222 draws=0 gl=84b556b8362efc5d
+1 tick=0 calls=2054 draws=113 gl=538d9d906ea688d5
+2 tick=0 calls=2057 draws=113 gl=13ab0819bb26b804
+3 tick=1 calls=2057 draws=113 gl=1ffb391b5b5bedb2
+4 tick=1 calls=2057 draws=113 gl=2f974d8cb345d4b5 after=SPACE
+5 tick=1 calls=2057 draws=113 gl=2f974d8cb345d4b5
+6 tick=2 calls=2057 draws=113 gl=2b077bc88a80e8e5 after=.
+7 tick=3 calls=2057 draws=113 gl=3ad601e9cd1e9b20 after=Step_[.]
+8 tick=3 calls=2070 draws=114 gl=41628a01424d2a27 after=Tile_grid
+9 tick=3 calls=2070 draws=114 gl=41628a01424d2a27
+10 tick=3 calls=2057 draws=113 gl=3ad601e9cd1e9b20 after=Tile_grid
+11 tick=3 calls=2183 draws=120 gl=28a8bd546f5f2ca7 after=Data_details
+12 tick=3 calls=2183 draws=120 gl=28a8bd546f5f2ca7
+13 tick=3 calls=2057 draws=113 gl=3ad601e9cd1e9b20 after=Data_details
+14 tick=90 calls=2057 draws=113 gl=e4cd1d7aec64f320 after=. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+15 tick=90 calls=2057 draws=113 gl=e4cd1d7aec64f320
+16 tick=90 calls=2095 draws=116 gl=4e9245e0e606c9fa after=1 hover
+17 tick=90 calls=2095 draws=116 gl=4e9245e0e606c9fa
+18 tick=90 calls=2070 draws=114 gl=65e77be22bc46602 after=M
+19 tick=90 calls=2095 draws=116 gl=4e9245e0e606c9fa after=M
+20 tick=90 calls=2070 draws=114 gl=165bfc2d37cc0d75 after=click
+21 tick=90 calls=2070 draws=114 gl=165bfc2d37cc0d75
+22 tick=90 calls=2107 draws=117 gl=9fa9e7596d92d3d2 after=5 hover
+23 tick=90 calls=2107 draws=117 gl=9fa9e7596d92d3d2
+24 tick=90 calls=2070 draws=114 gl=d241ff72e80f1035 after=click
+25 tick=90 calls=2070 draws=114 gl=d241ff72e80f1035
+26 tick=90 calls=2070 draws=114 gl=a57fffd28d6304a3 after=SPACE +
+27 tick=91 calls=2070 draws=114 gl=241712522251ad58
+28 tick=92 calls=2070 draws=114 gl=b3c52956986319f9
+29 tick=92 calls=2070 draws=114 gl=b3c52956986319f9
+30 tick=93 calls=2070 draws=114 gl=23f85fdb1fdf30f5
+31 tick=94 calls=2070 draws=114 gl=6589f9fbda4fa9cc
+32 tick=94 calls=2070 draws=114 gl=6589f9fbda4fa9cc
+33 tick=95 calls=2070 draws=114 gl=123f97d69b12fe54
+34 tick=96 calls=2070 draws=114 gl=078a9cfb1ea751d0
+35 tick=96 calls=2070 draws=114 gl=078a9cfb1ea751d0
+36 tick=97 calls=2070 draws=114 gl=f89b49d90b6476c2
+37 tick=98 calls=2070 draws=114 gl=fed308d9a0513175
+38 tick=98 calls=2070 draws=114 gl=fed308d9a0513175
+39 tick=99 calls=2070 draws=114 gl=8086049437961f97
+40 tick=100 calls=2070 draws=114 gl=ae4a9e803beb3141
+41 tick=100 calls=2070 draws=114 gl=ae4a9e803beb3141
+42 tick=101 calls=2070 draws=114 gl=159bc11ae3352fde
+43 tick=102 calls=2070 draws=114 gl=ed032e4d4babc5a1
+44 tick=102 calls=2070 draws=114 gl=ed032e4d4babc5a1
+45 tick=103 calls=2070 draws=114 gl=7ff7ea70fa8d3f5b
+46 tick=104 calls=2070 draws=114 gl=edfe150cba7e2923
+47 tick=104 calls=2070 draws=114 gl=edfe150cba7e2923
+48 tick=105 calls=2070 draws=114 gl=4a5cbfd8fced03fd
+49 tick=106 calls=2070 draws=114 gl=14df8d5d7a4356c6
+50 tick=106 calls=2070 draws=114 gl=14df8d5d7a4356c6
+51 tick=107 calls=2070 draws=114 gl=fce941815b4af83f
+52 tick=108 calls=2070 draws=114 gl=29c7b391b8723887
+53 tick=108 calls=2070 draws=114 gl=29c7b391b8723887
+54 tick=109 calls=2070 draws=114 gl=75b28bfd53a994b9
+55 tick=110 calls=2070 draws=114 gl=c61c06d8662f978d
+56 tick=110 calls=2070 draws=114 gl=c61c06d8662f978d
+57 tick=111 calls=2215 draws=124 gl=0a08c8304d57ce86
+58 tick=112 calls=2215 draws=124 gl=9f8b2a0a3b56e523
+59 tick=112 calls=2215 draws=124 gl=9f8b2a0a3b56e523
+60 tick=113 calls=2215 draws=124 gl=8cd915a285c38865
+61 tick=114 calls=2215 draws=124 gl=feba50b5ec66e2f7
+62 tick=114 calls=2215 draws=124 gl=feba50b5ec66e2f7
+63 tick=115 calls=2215 draws=124 gl=8576eb49836bf350
+64 tick=116 calls=2215 draws=124 gl=a042970fc835371b
+65 tick=116 calls=2215 draws=124 gl=a042970fc835371b
+66 tick=117 calls=2230 draws=125 gl=039708b71346b4d0
+67 tick=118 calls=2230 draws=125 gl=8739039c2fb44f6c
+68 tick=118 calls=2230 draws=125 gl=62df19f73a4b24b5
+69 tick=119 calls=2230 draws=125 gl=5b63d4a6605863db
+70 tick=120 calls=2230 draws=125 gl=13313d0e314afec5
+71 tick=120 calls=2230 draws=125 gl=45bca108fc43cb08
+72 tick=121 calls=2230 draws=125 gl=757defde441ad053
+73 tick=122 calls=2230 draws=125 gl=51d89a0fd80b7ac5
+74 tick=122 calls=2230 draws=125 gl=9eb98d483057baca
+75 tick=123 calls=2230 draws=125 gl=00a0383d20522d32
+76 tick=124 calls=2230 draws=125 gl=a60aad07e6ccbc74
+77 tick=124 calls=2230 draws=125 gl=9781da5fc83a78e5
+78 tick=125 calls=2230 draws=125 gl=995a16616757cf21
+79 tick=126 calls=2230 draws=125 gl=9d4e3ab3ea3923b0
+80 tick=126 calls=2230 draws=125 gl=cfd2e9baff202791
+81 tick=127 calls=2230 draws=125 gl=000916260c38ed0c
+82 tick=128 calls=2230 draws=125 gl=0f7d36e146bb8977
+83 tick=128 calls=2230 draws=125 gl=abbdb071c8c557ab
+84 tick=129 calls=2230 draws=125 gl=10948666edc305f8
+85 tick=130 calls=2230 draws=125 gl=4090c8c5390a4f70
+86 tick=130 calls=2230 draws=125 gl=e8202fd0cb142dcf
+87 tick=131 calls=2230 draws=125 gl=aa50b446ca567324
+88 tick=132 calls=2230 draws=125 gl=6ce8a8095198dc33
+89 tick=132 calls=2230 draws=125 gl=cbd6c3458ec444a6
+90 tick=133 calls=2230 draws=125 gl=694f02fd64fcfc13
+91 tick=134 calls=2230 draws=125 gl=881dda9ca32c7586
+92 tick=134 calls=2230 draws=125 gl=14926bbf61f99ba4
+93 tick=135 calls=2230 draws=125 gl=25b11ec04f3a6c6e
+94 tick=136 calls=2230 draws=125 gl=831d28e2d2319473
+95 tick=136 calls=2203 draws=123 gl=319777903e303b46
+96 tick=137 calls=2203 draws=123 gl=448e5f56283f074b
+97 tick=138 calls=2203 draws=123 gl=e9db5c84992dd7e5
+98 tick=138 calls=2203 draws=123 gl=e9db5c84992dd7e5
+99 tick=139 calls=2203 draws=123 gl=b4a8a8d1435c4f43
+100 tick=140 calls=2203 draws=123 gl=bbd1bb6e9777702a
+101 tick=140 calls=2203 draws=123 gl=bbd1bb6e9777702a
+102 tick=141 calls=2203 draws=123 gl=9c7c6452ad1c6ff3
+103 tick=142 calls=2203 draws=123 gl=7bb0934494648dc7
+104 tick=142 calls=2203 draws=123 gl=7bb0934494648dc7
+105 tick=143 calls=2130 draws=119 gl=e657d231a5aff0fd
+106 tick=144 calls=2130 draws=119 gl=3c837aa8468e5012
+107 tick=144 calls=2130 draws=119 gl=3c837aa8468e5012
+108 tick=145 calls=2130 draws=119 gl=00052f7fa448dd53
+109 tick=146 calls=2130 draws=119 gl=3bd2b48aae69af76
+110 tick=146 calls=2130 draws=119 gl=3bd2b48aae69af76
+111 tick=147 calls=2130 draws=119 gl=156491f61ed76d61
+112 tick=148 calls=2130 draws=119 gl=f3fc0a51ae764eaf
+113 tick=148 calls=2130 draws=119 gl=f3fc0a51ae764eaf
+114 tick=149 calls=2130 draws=119 gl=6bb04b909af82262
+115 tick=150 calls=2130 draws=119 gl=9d1e29eec5c3cc4e
+116 tick=150 calls=2130 draws=119 gl=9d1e29eec5c3cc4e
+117 tick=151 calls=2130 draws=119 gl=6451bdae7732fd16
+118 tick=152 calls=2130 draws=119 gl=ccc1e1dd4686e054
+119 tick=152 calls=2130 draws=119 gl=ccc1e1dd4686e054
+120 tick=153 calls=2130 draws=119 gl=763a19d0e887bbc1
+121 tick=154 calls=2130 draws=119 gl=95203eaba609a3f2
+122 tick=154 calls=2130 draws=119 gl=95203eaba609a3f2
+123 tick=155 calls=2130 draws=119 gl=5f8ec2236f607a51
+124 tick=156 calls=2130 draws=119 gl=2291e88e3534b545
+125 tick=156 calls=2130 draws=119 gl=2291e88e3534b545
+126 tick=157 calls=2130 draws=119 gl=0dbd16644a567020
+127 tick=158 calls=2130 draws=119 gl=61a59829d0bdaae5
+128 tick=158 calls=2130 draws=119 gl=61a59829d0bdaae5
+129 tick=159 calls=2130 draws=119 gl=8c77628fff7365ed
+130 tick=160 calls=2130 draws=119 gl=87a21f52c6a52e81
+131 tick=160 calls=2130 draws=119 gl=87a21f52c6a52e81
+132 tick=161 calls=2130 draws=119 gl=8076cb2d424051c2
+133 tick=162 calls=2130 draws=119 gl=b00278107ed5c2d6
+134 tick=162 calls=2130 draws=119 gl=b00278107ed5c2d6
+135 tick=163 calls=2130 draws=119 gl=e8e5519586ca01c3
+136 tick=164 calls=2130 draws=119 gl=ecba73c3326e389b
+137 tick=164 calls=2130 draws=119 gl=ecba73c3326e389b
+138 tick=165 calls=2130 draws=119 gl=449aeb4ad26ae0b4
+139 tick=166 calls=2130 draws=119 gl=fa75a1a63758ca5f
+140 tick=166 calls=2130 draws=119 gl=fa75a1a63758ca5f
+141 tick=167 calls=2130 draws=119 gl=0beb7ea983692e29
+142 tick=168 calls=2130 draws=119 gl=c4466fe156bb8c14
+143 tick=168 calls=2130 draws=119 gl=c4466fe156bb8c14
+144 tick=169 calls=2130 draws=119 gl=a2ef850229791130
+145 tick=170 calls=2130 draws=119 gl=f7272c4c2c5c5edf
+146 tick=170 calls=2130 draws=119 gl=a535ef815bead6b5 after=hover
+147 tick=171 calls=2143 draws=120 gl=9e30c2e7c6f04b51 after=P
+148 tick=172 calls=2143 draws=120 gl=27a520a5b483bf5a
+149 tick=172 calls=2143 draws=120 gl=27a520a5b483bf5a
+150 tick=173 calls=2130 draws=119 gl=cc600ba40bae64fd after=P
+151 tick=174 calls=2143 draws=120 gl=4cf1b7d1a9d57fdc after=O
+152 tick=174 calls=2143 draws=120 gl=4cf1b7d1a9d57fdc
+153 tick=175 calls=2143 draws=120 gl=cf834da4e6f1ca1c
+154 tick=176 calls=2130 draws=119 gl=0b881edf7914aad1 after=O
+155 tick=176 calls=2154 draws=120 gl=cbd78345bf817a94 after=D
+156 tick=177 calls=2154 draws=120 gl=d801368820e16bdc
+157 tick=178 calls=2154 draws=120 gl=de8a552d6faa6da1
+158 tick=178 calls=2130 draws=119 gl=73de72ff829dcd8c after=D
+159 tick=179 calls=2130 draws=119 gl=94880432b7a6599c after=A
+160 tick=180 calls=2130 draws=119 gl=34ab94584d60f8c2
+161 tick=180 calls=2130 draws=119 gl=34ab94584d60f8c2
+162 tick=181 calls=2130 draws=119 gl=110bf7e889278f8c after=A
+163 tick=182 calls=2106 draws=118 gl=4368046adbb7bd54 after=H
+164 tick=182 calls=2106 draws=118 gl=4368046adbb7bd54
+165 tick=183 calls=2106 draws=118 gl=1f0bd92a4ca8de0c
+166 tick=184 calls=2130 draws=119 gl=15a504bffe9031bb after=H
+167 tick=184 calls=2179 draws=123 gl=2b06992389d9cf72 after=G
+168 tick=185 calls=2179 draws=123 gl=edf4b2421a422dc3
+169 tick=186 calls=2179 draws=123 gl=16824c225d2e8735
+170 tick=186 calls=2130 draws=119 gl=e76903311346f24a after=G
+171 tick=187 calls=2167 draws=121 gl=7bb6ffa9816d239c after=N
+172 tick=188 calls=2167 draws=121 gl=13d3903111c14e41
+173 tick=188 calls=2167 draws=121 gl=13d3903111c14e41
+174 tick=189 calls=2130 draws=119 gl=fdbe49c112f72569 after=N
+175 tick=190 calls=2131 draws=119 gl=3a852b1d2fc38b55 after=I click
+176 tick=190 calls=2131 draws=119 gl=3a852b1d2fc38b55
+177 tick=191 calls=2131 draws=119 gl=056efe3c3cfea4c9
+178 tick=192 calls=1386 draws=78 gl=11579745f18194ee after=T
+179 tick=192 calls=1386 draws=78 gl=11579745f18194ee
+180 tick=193 calls=2131 draws=119 gl=87233d10fe6d17fe after=T F
+181 tick=194 calls=2131 draws=119 gl=7fe9d6ad7299a2c4 after=K J
+182 tick=194 calls=2131 draws=119 gl=a29f472e284adbdb after=K J Q W
+183 tick=0 gl=machine-path after=- V
+184 tick=0 gl=machine-path
+185 tick=0 calls=2070 draws=114 gl=14ad7a63c3790d81 after=R
+186 tick=0 calls=2070 draws=114 gl=14ad7a63c3790d81
+187 tick=1 calls=2070 draws=114 gl=73d01c22d96b3a68
+188 tick=1 calls=2070 draws=114 gl=73d01c22d96b3a68
+189 tick=1 calls=2070 draws=114 gl=73d01c22d96b3a68
+190 tick=0 calls=2219 draws=108 gl=e5ba1e8ebbfc7e47 after=dropped_replay
+191 tick=0 calls=1962 draws=108 gl=41dc31f029630b05
+192 tick=1 calls=1962 draws=108 gl=9b5430a0972a1131
+dispose tick=1 calls=39 draws=0 gl=a3dbb6ac41f0af51
