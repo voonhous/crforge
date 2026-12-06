@@ -90,7 +90,7 @@ public final class SpawnCharacters extends RowAction {
           name() + " would make calls after the spawn, which are not modelled: " + unmodelled);
     }
     SpawnHost source = (SpawnHost) arguments.source();
-    List<SpawnHost> children = source.spawnCharacters(arguments);
+    List<SpawnHost> children = source.spawnCharacters(arguments, name());
     // The calls after the spawn run over the children it made, once every one is in the battle.
     for (SpawnPerform.AfterSpawnCall call :
         SpawnPerform.afterSpawn(spawn, source, false, champion, children.size())) {

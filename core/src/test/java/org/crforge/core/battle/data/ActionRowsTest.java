@@ -32,6 +32,7 @@ import org.crforge.core.battle.Shipped;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AirToGround;
+import org.crforge.core.battle.action.AnimationModifier;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.Berserk;
@@ -46,6 +47,7 @@ import org.crforge.core.battle.action.DamageType;
 import org.crforge.core.battle.action.DamagingPushBack;
 import org.crforge.core.battle.action.DoPushbackFromInstigator;
 import org.crforge.core.battle.action.ExecutionerEvoProjectile;
+import org.crforge.core.battle.action.ForcedAnimation;
 import org.crforge.core.battle.action.GhostEvo;
 import org.crforge.core.battle.action.Group;
 import org.crforge.core.battle.action.Hide;
@@ -1331,13 +1333,127 @@ class ActionRowsTest {
 
   @Test
   @DisplayName(
-      "an animation modifier, which reaches only a character's presentation, is built inert, and"
-          + " the hero barbarian's starting actions that lead to it are built")
+      "an animation modifier reads its parameter and value, keeps no run and only tells its owner"
+          + " as it starts")
+  void anAnimationModifierTellsItsOwner() {
+    for (String row :
+        List.of(
+            "ElectroWizardHero_Enable_Prop_Animations",
+            "ElectroWizardHero_Enable_Default_Animations",
+            "AngryBarbarian_EV1_set_prop_state",
+            "AngryBarbarian_EV1_set_normal_state",
+            "BarbLog_hero_set_pro_modifier",
+            "BarbLog_hero_set_origin_modifier")) {
+      AnimationModifier built = (AnimationModifier) GameData.actions().build(row, INERT_BINDING);
+      assertThat(built.getParameter()).as(row).isEqualTo(text(row, "Parameter"));
+      assertThat(built.getValue()).as(row).isEqualTo(number(row, "Value"));
+    }
+    AnimationModifier prop =
+        (AnimationModifier)
+            GameData.actions().build("AngryBarbarian_EV1_set_prop_state", INERT_BINDING);
+    List<AnimationModifier> told = new ArrayList<>();
+    ActionOwner owner =
+        new ActionOwner() {
+          @Override
+          public HitPoints actionHitPoints() {
+            return null;
+          }
+
+          @Override
+          public int variable(int key) {
+            return 0;
+          }
+
+          @Override
+          public void setVariable(int key, int value) {}
+
+          @Override
+          public void killBy(ActionOwner killer) {}
+
+          @Override
+          public void queueTypedHit(ActionOwner source, int amount, DamageType type) {}
+
+          @Override
+          public void animationModifier(AnimationModifier action) {
+            told.add(action);
+          }
+        };
+    ActionHolder holder = new ActionHolder(owner);
+    holder.start(prop);
+    assertThat(told).containsExactly(prop);
+    assertThat(holder.running()).as("no run kept").isEmpty();
+    new ActionHolder().start(prop);
+  }
+
+  @Test
+  @DisplayName(
+      "a forced animation's run reads its custom state and durations, 0 for an empty column, and a"
+          + " stop reads none; each keeps no run and only tells its owner as it starts")
+  void aForcedAnimationTellsItsOwner() {
+    ForcedAnimation deflect =
+        (ForcedAnimation) GameData.actions().build("ronin_play_deflect_animation", INERT_BINDING);
+    for (String row :
+        List.of(
+            "ronin_play_deflect_animation",
+            "Tombstone_hero_play_break_animation",
+            "DarkPrinceHero_Mount_ForceCustomAnimationState")) {
+      ForcedAnimation run = (ForcedAnimation) GameData.actions().build(row, INERT_BINDING);
+      assertThat(run.isStop()).as(row).isFalse();
+      assertThat(run.getCustomState()).as(row).isEqualTo(number(row, "CustomStateNumber"));
+      assertThat(run.getPlaybackDurationMs())
+          .as(row + ", as the row gives it, 0 for an empty column")
+          .isEqualTo(number(row, "PlaybackDuration"));
+      assertThat(run.getForcedDurationMs()).as(row).isEqualTo(number(row, "ForcedDuration"));
+    }
+    ForcedAnimation stop =
+        (ForcedAnimation)
+            GameData.actions().build("ValkyrieHero_Stop_Whirlwind_Animation", INERT_BINDING);
+    assertThat(stop.isStop()).isTrue();
+
+    List<ForcedAnimation> told = new ArrayList<>();
+    ActionOwner owner =
+        new ActionOwner() {
+          @Override
+          public HitPoints actionHitPoints() {
+            return null;
+          }
+
+          @Override
+          public int variable(int key) {
+            return 0;
+          }
+
+          @Override
+          public void setVariable(int key, int value) {}
+
+          @Override
+          public void killBy(ActionOwner killer) {}
+
+          @Override
+          public void queueTypedHit(ActionOwner source, int amount, DamageType type) {}
+
+          @Override
+          public void forcedAnimation(ForcedAnimation action) {
+            told.add(action);
+          }
+        };
+    ActionHolder holder = new ActionHolder(owner);
+    holder.start(deflect);
+    holder.start(stop);
+    assertThat(told).containsExactly(deflect, stop);
+    assertThat(holder.running()).as("no run kept").isEmpty();
+    new ActionHolder().start(deflect);
+  }
+
+  @Test
+  @DisplayName(
+      "an animation modifier, which reaches only a character's presentation, is built as one that"
+          + " only tells, and the hero barbarian's starting actions that lead to it are built")
   void anAnimationModifierIsInert() {
     assertThat(GameData.actions().build("BarbLog_hero_set_origin_modifier", INERT_BINDING))
-        .isInstanceOf(InertAction.class);
+        .isInstanceOf(AnimationModifier.class);
     assertThat(GameData.actions().build("BarbLog_hero_set_pro_modifier", INERT_BINDING))
-        .isInstanceOf(InertAction.class);
+        .isInstanceOf(AnimationModifier.class);
     assertThat(GameData.actions().build("BarbLog_hero_starting_actions", INERT_BINDING))
         .isNotNull();
   }

@@ -52,6 +52,19 @@ public interface SpawnHost extends SpawnObject {
   List<SpawnHost> spawnCharacters(SpawnArguments arguments);
 
   /**
+   * Spawns the children the block describes, as {@link #spawnCharacters(SpawnArguments)}, told the
+   * spawn row that asks for them, which the battle's observers hear with each child's making and
+   * which changes nothing it computes. By default the row is not passed on.
+   *
+   * @param arguments the block a spawn row's perform works out
+   * @param row the spawn row's name
+   * @return the children spawned, in the order they were made
+   */
+  default List<SpawnHost> spawnCharacters(SpawnArguments arguments, String row) {
+    return spawnCharacters(arguments);
+  }
+
+  /**
    * Links a child this object spawned into its group, right after itself, so the group reads newest
    * first. Only a character keeps a group.
    *

@@ -13,9 +13,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.action.ActionOwner;
+import org.crforge.core.battle.action.AnimationModifier;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.Berserk;
 import org.crforge.core.battle.action.BossBanditAbility;
+import org.crforge.core.battle.action.ForcedAnimation;
 import org.crforge.core.battle.action.GoblinHutLifeState;
 import org.crforge.core.battle.action.ShapeSelector;
 import org.crforge.core.battle.action.SpawnGuard;
@@ -384,6 +386,54 @@ public final class WorldEvents {
   void dashLanded(CharacterEntity unit, WorldEntity hit, int damage, boolean area) {
     for (WorldObserver observer : observers) {
       observer.dashLanded(tick(), unit, hit, damage, area);
+    }
+  }
+
+  /**
+   * Tells every observer that a unit's targeting visit loaded its dash wind-up timer from a timer
+   * at or under 0.
+   *
+   * @param unit the unit
+   * @param windupMs the wind-up the timer was loaded with, in milliseconds
+   */
+  void dashWindupStarted(CharacterEntity unit, int windupMs) {
+    for (WorldObserver observer : observers) {
+      observer.dashWindupStarted(tick(), unit, windupMs);
+    }
+  }
+
+  /**
+   * Tells every observer that a forced animation's run or stop started on an entity.
+   *
+   * @param entity the entity the row ran on
+   * @param action the row
+   */
+  public void forcedAnimation(BattleEntity entity, ForcedAnimation action) {
+    for (WorldObserver observer : observers) {
+      if (action.isStop()) {
+        observer.forcedAnimationStopped(tick(), entity, action.name());
+      } else {
+        observer.forcedAnimationRun(
+            tick(),
+            entity,
+            action.name(),
+            action.getCustomState(),
+            action.getPlaybackDurationMs(),
+            action.getForcedDurationMs());
+      }
+    }
+  }
+
+  /**
+   * Tells every observer that an animation modifier's set started on an entity.
+   *
+   * @param entity the entity the row ran on
+   * @param action the row
+   */
+  public void animationModifier(BattleEntity entity, AnimationModifier action) {
+    for (WorldObserver observer : observers) {
+      observer.animationModifierSet(
+          tick(), entity, action.name(), action.getParameter(), action.getValue());
     }
   }
 
@@ -1242,6 +1292,38 @@ public final class WorldEvents {
   }
 
   /**
+   * Tells every observer that a character was made outside a card play.
+   *
+   * @param maker what made it
+   * @param child the character, with its id
+   * @param kind how it was made
+   * @param index its index in its batch
+   * @param count how many characters its batch makes
+   */
+  void characterMade(
+      BattleEntity maker, CharacterEntity child, MakerKind kind, int index, int count) {
+    characterMade(maker, child, kind, "", index, count);
+  }
+
+  /**
+   * Tells every observer that a character was made outside a card play, with the row the making ran
+   * beyond the maker's own.
+   *
+   * @param maker what made it
+   * @param child the character, with its id
+   * @param kind how it was made
+   * @param row the row the making ran (an action's or a buff's), empty for none
+   * @param index its index in its batch
+   * @param count how many characters its batch makes
+   */
+  void characterMade(
+      BattleEntity maker, CharacterEntity child, MakerKind kind, String row, int index, int count) {
+    for (WorldObserver observer : observers) {
+      observer.characterMade(tick(), maker, child, kind, row, index, count);
+    }
+  }
+
+  /**
    * A spawn created a child and registered it, inside the pass that ran the spawn: its registration
    * visit is done and its first-tick immunity set.
    */
@@ -1386,6 +1468,20 @@ public final class WorldEvents {
   void entityRemoved(WorldEntity removed) {
     for (WorldObserver observer : observers) {
       observer.entityRemoved(tick(), removed);
+    }
+  }
+
+  /** A hit took an entity's last hit points, as its death handler starts. */
+  void entityDied(WorldEntity dying, BattleEntity attacker) {
+    for (WorldObserver observer : observers) {
+      observer.entityDied(tick(), dying, attacker);
+    }
+  }
+
+  /** An attack's own hit landed on a victim, at the damage drain. */
+  void attackHitLanded(WorldEntity attacker, WorldEntity victim, boolean special) {
+    for (WorldObserver observer : observers) {
+      observer.attackHitLanded(tick(), attacker, victim, special);
     }
   }
 

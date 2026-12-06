@@ -19,9 +19,11 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AliveTimer;
+import org.crforge.core.battle.action.AnimationModifier;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.CannonProjectileSpawn;
 import org.crforge.core.battle.action.DamageType;
+import org.crforge.core.battle.action.ForcedAnimation;
 import org.crforge.core.battle.action.GhostEvo;
 import org.crforge.core.battle.action.GoblinsteinAbility;
 import org.crforge.core.battle.action.LaserBall;
@@ -1029,6 +1031,18 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
     world.getEvents().aliveTimerFired(this, action);
   }
 
+  /** Tells the battle's observers of a forced animation's run or stop on the area effect. */
+  @Override
+  public void forcedAnimation(ForcedAnimation action) {
+    world.getEvents().forcedAnimation(this, action);
+  }
+
+  /** Tells the battle's observers of an animation modifier's set on the area effect. */
+  @Override
+  public void animationModifier(AnimationModifier action) {
+    world.getEvents().animationModifier(this, action);
+  }
+
   /**
    * An object that left the battle: a parent that leaves is forgotten, and an object it follows
    * that leaves ends its life, so the same cleanup removes it, unless its row stays after its
@@ -1085,7 +1099,7 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
     }
     for (int i = 0; i < due - done; i++) {
       int angle = spawnOrder[done % total] * 360 / total;
-      world.getSpawns().areaSpawn(this, angle, radius);
+      world.getSpawns().areaSpawn(this, angle, radius, done + i, total);
     }
   }
 
@@ -1628,6 +1642,11 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
   @Override
   public List<SpawnHost> spawnCharacters(SpawnArguments arguments) {
     return world.getSpawns().spawnCharacters(this, arguments);
+  }
+
+  @Override
+  public List<SpawnHost> spawnCharacters(SpawnArguments arguments, String row) {
+    return world.getSpawns().spawnCharacters(this, arguments, row);
   }
 
   @Override
