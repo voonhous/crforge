@@ -248,6 +248,12 @@ public final class GridStateSetter implements StateSetter {
   @Setter private Casting casting;
 
   /**
+   * The facing an ability with a cast orientation gives the unit as its cast starts, run after the
+   * casting state's countdowns are seeded and its route emptied; null for an ability without one.
+   */
+  @Setter private Runnable castOrientation;
+
+  /**
    * The charge range the unit's buffs give it, which the charge reset reads for a row without one,
    * or null for a unit whose buffs give none.
    */
@@ -690,6 +696,9 @@ public final class GridStateSetter implements StateSetter {
       case GridEntityState.CASTING -> {
         enterCasting();
         resetRoute();
+        if (castOrientation != null) {
+          castOrientation.run();
+        }
         return castAtOnce(oldState);
       }
       case GridEntityState.MOVING -> {

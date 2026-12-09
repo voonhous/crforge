@@ -1154,6 +1154,10 @@ final class UnitRecords extends RowReader {
                     ? ability.string("ResurrectChargesExpression")
                     : null)
             .spawnCountResetAction(inlineActionName(ability, "SpawnCountResetAction"))
+            .castOrientationExpression(
+                set(ability, "CastOrientationAngleExpression")
+                    ? ability.string("CastOrientationAngleExpression")
+                    : null)
             .unmodelledColumns(unmodelledAbilityColumns(ability))
             .build();
     // Any other column the row sets is refused too, as a unit's, a buff's and a filter's are.

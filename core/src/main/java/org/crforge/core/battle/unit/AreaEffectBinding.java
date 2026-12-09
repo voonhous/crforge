@@ -30,9 +30,10 @@ import org.crforge.core.pathfinding.math.FixedMath;
  * <p>An area effect's action holder has the area effect as its owner, and an expression evaluated
  * for one of its actions starts from that owner: x and y are its point, team_index its side's low
  * bit, collision_radius its radius as it stands, is_contained_by_circle whether it lies whole
- * within a circle, self its id, and team_y_direction, map_width, rand and as_int with its context
- * keys answer as they do for any context. Any other name is refused when the row is built: what it
- * would read of an area effect is not established.
+ * within a circle, self its id, a battle variable its own value of it (the variable's start while
+ * it never wrote one), and team_y_direction, map_width, rand and as_int with its context keys
+ * answer as they do for any context. Any other name is refused when the row is built: what it would
+ * read of an area effect is not established.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -45,8 +46,10 @@ import org.crforge.core.pathfinding.math.FixedMath;
             + " is_contained_by_circle as its radius taken off the circle's and the squared"
             + " distance of the centres, self as its id and as_int as the battle's own environment"
             + " reads it, each read from the build's function and run by the evolved Giant's rage"
-            + " areas, where nothing they decide is seen. Not modelled: every other name, refused"
-            + " as the row is built.")
+            + " areas, where nothing they decide is seen. A battle variable as the area effect's"
+            + " own value, its start while never written, held by the Barbarian King's pull"
+            + " reference battles (its lock and pull durations). Not modelled: every other name,"
+            + " refused as the row is built.")
 final class AreaEffectBinding implements ActionBinding {
 
   private static final int X = BattleFunctions.id("x");
@@ -75,6 +78,9 @@ final class AreaEffectBinding implements ActionBinding {
 
   /** The id the binding calls self by, as the battle's own environment does. */
   private static final int SELF = BattleExpressionEnvironment.SELF;
+
+  /** The id a variable's key is added to, as the battle's own environment adds it. */
+  private static final int VARIABLE_BASE = BattleExpressionEnvironment.VARIABLE_BASE;
 
   /** What as_int answers for a key no board holds when the expression gives no default. */
   private static final int AS_INT_NO_DEFAULT = -1;
@@ -107,7 +113,12 @@ final class AreaEffectBinding implements ActionBinding {
                   : null;
             }
             // The build's symbol map takes self, by its exact name, after the functions.
-            return symbol.equals("self") ? new Function(SELF, 0, 0) : null;
+            if (symbol.equals("self")) {
+              return new Function(SELF, 0, 0);
+            }
+            // Then one of the battle's variables, read from the area effect as for any object.
+            Integer key = world.variableKey(symbol);
+            return key == null ? null : new Function(VARIABLE_BASE + key, 0, 0);
           }
 
           @Override
@@ -157,6 +168,10 @@ final class AreaEffectBinding implements ActionBinding {
     }
     if (id == AS_INT) {
       return asInt(arguments);
+    }
+    if (id >= VARIABLE_BASE) {
+      // A variable the area effect never wrote reads as the variable's start.
+      return area.variable(id - VARIABLE_BASE);
     }
     throw new IllegalStateException("an area effect does not answer " + id);
   }
@@ -209,7 +224,7 @@ final class AreaEffectBinding implements ActionBinding {
           area.name()
               + " is an area effect, whose expressions answer only x, y, team_index,"
               + " team_y_direction, map_width, rand, collision_radius, is_contained_by_circle,"
-              + " self and as_int, not the expression: "
+              + " self, as_int and the battle's variables, not the expression: "
               + text,
           e);
     }

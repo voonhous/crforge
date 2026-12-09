@@ -26,6 +26,7 @@ import org.crforge.core.battle.action.ActionContext;
 import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.AirToGround;
 import org.crforge.core.battle.action.AliveTimer;
+import org.crforge.core.battle.action.ArcPullToPosition;
 import org.crforge.core.battle.action.AttackChain;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
 import org.crforge.core.battle.action.BattleAction;
@@ -44,6 +45,7 @@ import org.crforge.core.battle.action.ChainProjectileAttack;
 import org.crforge.core.battle.action.ChampionAbility;
 import org.crforge.core.battle.action.ChangeGameObjectData;
 import org.crforge.core.battle.action.ChefCooking;
+import org.crforge.core.battle.action.ClaimLocksOnResolvedObjects;
 import org.crforge.core.battle.action.Clone;
 import org.crforge.core.battle.action.CollectFriends;
 import org.crforge.core.battle.action.ConeShape;
@@ -90,6 +92,7 @@ import org.crforge.core.battle.action.ResetTarget;
 import org.crforge.core.battle.action.RollingProjectile;
 import org.crforge.core.battle.action.RunActionAtHealth;
 import org.crforge.core.battle.action.RunActionOnInstigatorDeath;
+import org.crforge.core.battle.action.RunActionOnObjectsInContext;
 import org.crforge.core.battle.action.RunActionOnShooter;
 import org.crforge.core.battle.action.RunActionOnTroopDestroyed;
 import org.crforge.core.battle.action.RunIfGameObjectExists;
@@ -354,6 +357,50 @@ public final class ActionRows {
           // The enemy card play listener: its owner test and the action an accepted play runs.
           // An action for a rejected card is refused by being left out.
           Map.entry("ActionRunOnCardDeploy", Set.of("AcceptedOwners", "ActionToRunOnAcceptedCard")),
+          // The lock claim: its resolver, how many, the list's key and whether it is kept, the
+          // priority and the lock's duration. A priority by distance, custom positions and ignored
+          // ids are refused as the row is built.
+          Map.entry(
+              "ActionClaimLocksOnResolvedGameObjects",
+              Set.of(
+                  "Resolver",
+                  "Amount",
+                  "ResultKey",
+                  "Append",
+                  "LockPriority",
+                  "UseDistanceBasedPriority",
+                  "LockDurationExpression",
+                  "CustomXPositionExpression",
+                  "CustomYPositionExpression",
+                  "IgnoreGlobalIdExpressions")),
+          // The run on the objects a context lists: the list's key and board, and the action.
+          // RequireKey is loaded and never read by the run.
+          Map.entry(
+              "ActionRunActionOnObjectsInContext",
+              Set.of("Key", "UseScratch", "RequireKey", "ActionToExecute")),
+          // The arc pull: its expressions, the ring, the arc, the landing check and its three
+          // actions. The options no shipped row sets are refused as the row is built.
+          Map.entry(
+              "ActionArcPullToPosition",
+              Set.of(
+                  "TimeExpression",
+                  "XPositionExpression",
+                  "YPositionExpression",
+                  "SpreadRadiusExpression",
+                  "TargetListKey",
+                  "OnPullStartAction",
+                  "OnLandingAction",
+                  "OnPullInterruptedAction",
+                  "DestinationMode",
+                  "LandingSpread",
+                  "SpreadAngleShift",
+                  "PeakHeight",
+                  "PeakHeightCap",
+                  "FacePullDirection",
+                  "AvoidWaterOnLanding",
+                  "AvoidBlockedTilesOnLanding",
+                  "RequirePositionLock",
+                  "DisablePhysicalInteractions")),
           // The champion slot's row: whether a slot may follow another champion.
           Map.entry("ActionChampionAbilityData", Set.of("AllowDynamicReassignments")),
           // The group checks: the filter and the actions. A walk limited to a range is refused.
@@ -1483,6 +1530,22 @@ public final class ActionRows {
               }
               yield new RunOnCardDeploy(shared, rowName(f.get("ActionToRunOnAcceptedCard")));
             }
+            case "ActionClaimLocksOnResolvedGameObjects" -> claimLocks(name, shared, f);
+            case "ActionRunActionOnObjectsInContext" -> {
+              refuseUnread(name, f, true);
+              // The scratch board's lists: the game empties that board as any object leaves,
+              // which is not modelled.
+              if (bool(f, "UseScratch")) {
+                throw new UnsupportedOperationException(
+                    name + " reads the scratch board's object list, not modelled");
+              }
+              yield new RunActionOnObjectsInContext(
+                  shared,
+                  ActionContext.key(text(f, "Key", "")),
+                  bool(f, "UseScratch"),
+                  rowName(f.get("ActionToExecute")));
+            }
+            case "ActionArcPullToPosition" -> arcPull(name, shared, f);
             case "ActionChampionAbilityData" -> {
               refuseShared(
                   name,
@@ -3376,6 +3439,129 @@ public final class ActionRows {
               .cone(parts.cone())
               .strategies(parts.strategies())
               .build());
+    }
+
+    /**
+     * A lock claim's columns: Append and LockPriority taking the loader's 1 when left out, the
+     * duration its expression (1000 ms when left out), the list's key the hash of ResultKey.
+     * Refused: a resolver whose shape is not a Circle or a Cone one, a priority by distance, custom
+     * positions and ignored ids, which no shipped row sets, and the shared columns its perform does
+     * not read.
+     */
+    private ClaimLocksOnResolvedObjects claimLocks(String name, ActionRow shared, JsonNode f) {
+      refuseUnread(name, f, true);
+      for (String column :
+          List.of(
+              "CustomXPositionExpression",
+              "CustomYPositionExpression",
+              "IgnoreGlobalIdExpressions")) {
+        if (sets(f, column)) {
+          throw new UnsupportedOperationException(
+              name + ", a lock claim, sets " + column + ", which is not modelled");
+        }
+      }
+      if (bool(f, "UseDistanceBasedPriority", false)) {
+        throw new UnsupportedOperationException(
+            name + ", a lock claim, sets a priority by distance, which is not modelled");
+      }
+      String resolverName = text(f, "Resolver", "");
+      if (resolverName.isEmpty()) {
+        throw new UnsupportedOperationException(
+            name + " claims with no target resolver, which is not modelled");
+      }
+      ResolverParts parts = resolverParts(name, resolverName);
+      if (parts.cone() == null) {
+        throw new UnsupportedOperationException(
+            name + " claims through a Global shape, which is not modelled");
+      }
+      for (String strategy : parts.strategies()) {
+        RunOnResolvedObjects.checkStrategy(strategy, name, resolverName);
+      }
+      return new ClaimLocksOnResolvedObjects(
+          shared,
+          ClaimLocksOnResolvedObjects.Columns.builder()
+              .resolver(resolverName)
+              .filter(parts.filter())
+              .cone(parts.cone())
+              .strategies(parts.strategies())
+              .amount(integer(f, "Amount"))
+              .key(ActionContext.key(text(f, "ResultKey", "")))
+              .append(bool(f, "Append", true))
+              .priority(integer(f, "LockPriority", 1))
+              .lockDuration(expression(f.get("LockDurationExpression")))
+              .build());
+    }
+
+    /**
+     * An arc pull's columns, as its loader reads them: DestinationMode Frozen unless it names
+     * Follow, LandingSpread a ring when it names Ring, and the landing check, the lock and the
+     * physical interactions on unless the row turns them off. The expressions are kept as text, for
+     * the run to read in its cause's context. Refused: a destination that follows its cause, a
+     * spread other than a ring, a pull that faces its direction, needs no lock or keeps physical
+     * interactions, a peak height with no cap, which no shipped row sets, and the shared columns
+     * its run does not read.
+     */
+    private ArcPullToPosition arcPull(String name, ActionRow shared, JsonNode f) {
+      refuseUnread(name, f, true);
+      if (text(f, "DestinationMode", "Frozen").equals("Follow")) {
+        throw new UnsupportedOperationException(
+            name + ", an arc pull, follows its cause, which is not modelled");
+      }
+      if (!text(f, "LandingSpread", "None").equals("Ring")) {
+        throw new UnsupportedOperationException(
+            name + ", an arc pull, spreads its landing other than on a ring, not modelled");
+      }
+      if (bool(f, "FacePullDirection", false)
+          || !bool(f, "RequirePositionLock", true)
+          || !bool(f, "DisablePhysicalInteractions", true)) {
+        throw new UnsupportedOperationException(
+            name
+                + ", an arc pull, faces its direction, needs no lock or keeps physical"
+                + " interactions, which is not modelled");
+      }
+      int peak = integer(f, "PeakHeight", 0);
+      int cap = integer(f, "PeakHeightCap", 0);
+      if (peak != 0 && cap <= 0) {
+        throw new UnsupportedOperationException(
+            name + ", an arc pull, has a peak height with no cap, which is not modelled");
+      }
+      String listKey = text(f, "TargetListKey", "");
+      return new ArcPullToPosition(
+          shared,
+          ArcPullToPosition.Columns.builder()
+              .timeExpression(expressionText(f.get("TimeExpression")))
+              .xExpression(expressionText(f.get("XPositionExpression")))
+              .yExpression(expressionText(f.get("YPositionExpression")))
+              .spreadRadiusExpression(expressionText(f.get("SpreadRadiusExpression")))
+              .targetListKey(listKey.isEmpty() ? 0 : ActionContext.key(listKey))
+              .spreadAngleShift(integer(f, "SpreadAngleShift", 0))
+              .peakHeight(peak)
+              .peakHeightCap(cap)
+              .avoidWater(bool(f, "AvoidWaterOnLanding", true))
+              .avoidBlocked(bool(f, "AvoidBlockedTilesOnLanding", true))
+              .onPullStartAction(rowName(f.get("OnPullStartAction")))
+              .onLandingAction(rowName(f.get("OnLandingAction")))
+              .onPullInterruptedAction(rowName(f.get("OnPullInterruptedAction")))
+              .build());
+    }
+
+    /** An expression column's text, a number written as its digits; null when left out or empty. */
+    private static String expressionText(JsonNode value) {
+      if (value == null || value.isNull()) {
+        return null;
+      }
+      if (value.isNumber()) {
+        if (!GameRow.isWhole(value)) {
+          throw new MistypedField(
+              "writes an expression as " + GameRow.shape(value) + " where a whole number is read");
+        }
+        return Integer.toString(value.asInt());
+      }
+      if (!value.isTextual()) {
+        throw new MistypedField(
+            "writes an expression as " + GameRow.shape(value) + " where a text is read");
+      }
+      return value.asText().isEmpty() ? null : value.asText();
     }
 
     /** A resolver's filter, its shape as a cone (null for a Global one) and its strategies. */

@@ -23,6 +23,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AirToGround;
+import org.crforge.core.battle.action.ArcPullToPosition;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.Berserk;
@@ -2039,6 +2040,23 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   boolean layerHovering() {
     long forced = world.forceIsAir() | world.forceIsGround();
     return (getView().getFlags() & forced) == 0 && data.hovering();
+  }
+
+  /**
+   * Makes an arc pull's run on an entity that is not pulled: one without a movement component, as a
+   * crown tower, which the King's pull may claim. The run ends at once, with nothing done.
+   */
+  @Override
+  public ActionInstance arcPull(
+      ArcPullToPosition action, ActionHolder instigator, ActionContext context) {
+    return new ActionInstance(action) {
+      {
+        finish();
+      }
+
+      @Override
+      protected void update(ActionHolder holder) {}
+    };
   }
 
   /** Whether the entity has a movement component, switched on or not. */

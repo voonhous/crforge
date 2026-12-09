@@ -2074,6 +2074,40 @@ public interface WorldObserver {
       long tags,
       boolean finished) {}
 
+  /**
+   * An arc pull started on a unit.
+   *
+   * @param fromX where the pull starts along the width
+   * @param fromY where the pull starts along the length
+   * @param toX the destination along the width
+   * @param toY the destination along the length
+   * @param duration how long the pull lasts
+   */
+  default void arcPullStarted(
+      int tick,
+      CharacterEntity unit,
+      String action,
+      int fromX,
+      int fromY,
+      int toX,
+      int toY,
+      int duration) {}
+
+  /**
+   * An arc pull's update moved its unit.
+   *
+   * @param elapsed the time of the pull passed, at most its duration
+   */
+  default void arcPullStepped(
+      int tick, CharacterEntity unit, String action, int elapsed, int x, int y) {}
+
+  /**
+   * An arc pull ended.
+   *
+   * @param cutShort true when it was cut short, false when the unit landed
+   */
+  default void arcPullEnded(int tick, CharacterEntity unit, String action, boolean cutShort) {}
+
   /** A resetable action made its area effect at a point. */
   default void resetableStarted(
       int tick,

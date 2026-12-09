@@ -24,6 +24,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AirToGround;
+import org.crforge.core.battle.action.ArcPullToPosition;
 import org.crforge.core.battle.action.AttackChain;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.BlowdartDartSelect;
@@ -728,6 +729,9 @@ public class CharacterEntity extends WorldEntity {
               this::stateTailGate,
               data.ability().abilityStateDurationMs(),
               this::abilityFired));
+      if (data.ability().castOrientationExpression() != null) {
+        setter.setCastOrientation(this::castOrient);
+      }
     }
     // Going underground or across the arena, the unit is dropped by every projectile aimed at it.
     setter.setPathfindEntry(() -> world.pathfindEntered(this));
@@ -2831,6 +2835,39 @@ public class CharacterEntity extends WorldEntity {
   }
 
   /**
+   * Makes an arc pull's run on the character, whose start comes once the holder has listed it. A
+   * carrier is pulled as any unit, its riders put back around it on each movement visit. A pull
+   * with no cause, or whose cause is not in the battle, is refused, which no row reaches; so is a
+   * rider, whose pull no reference holds.
+   */
+  @Override
+  public ActionInstance arcPull(
+      ArcPullToPosition action, ActionHolder instigator, ActionContext context) {
+    ActionOwner owner = instigator == null ? null : instigator.getOwner();
+    ActionBinding causeBinding;
+    BattleEntity cause;
+    if (owner instanceof AreaEffectEntity area) {
+      cause = area;
+      causeBinding = area.binding();
+    } else if (owner instanceof WorldEntity entity) {
+      cause = entity;
+      causeBinding = world.binding(entity);
+    } else {
+      cause = null;
+      causeBinding = null;
+    }
+    if (cause == null || world.liveObject(cause.getId()) != cause) {
+      throw new UnsupportedOperationException(
+          action.name() + " pulls " + name() + " with no cause in the battle, not modelled");
+    }
+    if (parent != null) {
+      throw new UnsupportedOperationException(
+          action.name() + " pulls " + name() + ", a rider, not modelled");
+    }
+    return new ArcPullRun(action, this, cause, causeBinding, instigator);
+  }
+
+  /**
    * Makes an attack chain's run on the character, whose start - its first object picked and the
    * chain begun on it, or the run left waiting - comes once the holder has listed it. A clone, a
    * rider and a carrier are refused, whose chain no reference holds.
@@ -3634,6 +3671,7 @@ public class CharacterEntity extends WorldEntity {
         this::deployEndVisit,
         this::hideVisit,
         this::abilityFired,
+        this::castOrient,
         this::landingEnd);
   }
 
@@ -4124,6 +4162,29 @@ public class CharacterEntity extends WorldEntity {
         .setPendingFlags(
             getView().getPendingFlags() | getView().getFlagBits().abilityCooldownPaused());
     unit.timers().setAbilityReady(true);
+  }
+
+  /**
+   * The facing an ability with a cast orientation gives the unit, as its cast starts and on every
+   * step of the cast before the countdowns step: its CastOrientationAngleExpression read in the
+   * unit's context, an angle in degrees, 90 along the length toward the top and 270 toward the
+   * bottom. The facing is the angle's cosine and sine over 1024, each a quarter of it truncated
+   * toward zero, then scaled to the facing's length. A negative angle leaves the facing as it is.
+   * Nothing else of the cast reads the expression.
+   */
+  private void castOrient() {
+    AbilityData ability = getData().ability();
+    if (ability == null || ability.castOrientationExpression() == null) {
+      return;
+    }
+    int angle = world.binding(this).expression(ability.castOrientationExpression()).getAsInt();
+    if (angle < 0) {
+      return;
+    }
+    int[] facing = {FixedMath.sine1024(angle + 90) / 4, FixedMath.sine1024(angle) / 4};
+    FixedMath.normalize(facing, MovementState.DIRECTION_SCALE);
+    getView().setDirX(facing[0]);
+    getView().setDirY(facing[1]);
   }
 
   /**
