@@ -96,6 +96,7 @@ import org.crforge.core.battle.action.RunIfGameObjectExists;
 import org.crforge.core.battle.action.RunIfInstigatorMatches;
 import org.crforge.core.battle.action.RunIfUnitGroupContains;
 import org.crforge.core.battle.action.RunOnAttached;
+import org.crforge.core.battle.action.RunOnCardDeploy;
 import org.crforge.core.battle.action.RunOnInstigator;
 import org.crforge.core.battle.action.RunOnMatchingUnitsInGroup;
 import org.crforge.core.battle.action.RunOnResolvedObjects;
@@ -350,6 +351,9 @@ public final class ActionRows {
           Map.entry(
               "ActionActivateOnCardDeploy",
               Set.of("CardGroup", "EvaluateDeployedCard", "OnActivateAction", "ElixirCost")),
+          // The enemy card play listener: its owner test and the action an accepted play runs.
+          // An action for a rejected card is refused by being left out.
+          Map.entry("ActionRunOnCardDeploy", Set.of("AcceptedOwners", "ActionToRunOnAcceptedCard")),
           // The champion slot's row: whether a slot may follow another champion.
           Map.entry("ActionChampionAbilityData", Set.of("AllowDynamicReassignments")),
           // The group checks: the filter and the actions. A walk limited to a range is refused.
@@ -1461,6 +1465,23 @@ public final class ActionRows {
                   bool(f, "EvaluateDeployedCard"),
                   integer(f, "ElixirCost"),
                   rowName(f.get("OnActivateAction")));
+            }
+            case "ActionRunOnCardDeploy" -> {
+              refuseShared(
+                  name,
+                  f,
+                  "GameTagsToSet",
+                  "Singleton",
+                  "NextAction",
+                  "ExecuteIfTrue",
+                  "ActionPausedIfTrue");
+              // Only the enemy test is held by a recording; the others are refused.
+              String owners = text(f, "AcceptedOwners", "AllPlayers");
+              if (!owners.equals("EnemyOnly")) {
+                throw new UnsupportedOperationException(
+                    name + " accepts the card plays of " + owners + ", not modelled");
+              }
+              yield new RunOnCardDeploy(shared, rowName(f.get("ActionToRunOnAcceptedCard")));
             }
             case "ActionChampionAbilityData" -> {
               refuseShared(
