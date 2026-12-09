@@ -1,0 +1,16 @@
+{
+  "content_version": "17.456.261210",
+  "battles": 47180,
+  "to_the_end": 97.5,
+  "ticks_agreed": 97.4,
+  "outcomes": {
+    "diagnostic_match": 46022,
+    "unsupported": 1158
+  },
+  "first_failures": {
+    "unsupported: cmd# casts ArcherQueen_EV1_Ability, which sets columns the battle does not model: [RefundUntilGroupDelivered]": 1157,
+    "unsupported: cmd#_clone# is a clone running a target indicator attack, which is not modelled": 1
+  },
+  "set": "1cc70da62bbd2469",
+  "commit": "03acbd9fa8c302ca9c9e376573177b9202d633e5"
+}
