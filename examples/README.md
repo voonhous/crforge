@@ -1,6 +1,6 @@
 # Examples
 
-`examples/<version>/` holds a few battles of one data version, each with the game's own trace of it: what the game shows on every tick of the battle. Hold the battle core to them, or open them in the replay viewer. The folder follows the data version the repository is locked to (`version=` in `crforge-data.lock`), today 17.456.261209.
+`examples/<version>/` holds a few battles of one data version, each with the game's own trace of it: what the game shows on every tick of the battle. Hold the battle core to them, or open them in the replay viewer. The folder follows the data version the repository is locked to (`version=` in `crforge-data.lock`), today 17.456.261210.
 
 ## The folder
 
@@ -8,15 +8,15 @@ The folder is laid out as a references folder, the layout the reference battles 
 
 | Path | Kind | What it is |
 | --- | --- | --- |
-| `17.456.261209/` | Folder | Every example battle of data version 17.456.261209: give this folder to `coverageScore` |
-| `17.456.261209/corpora/` | Folder | The listings |
-| `17.456.261209/corpora/replays.json` | File | Listing: the replays (`scripted_ladder`, `real_ladder`), recorded with schema v2 (the battle runs until the game stops it) |
-| `17.456.261209/corpora/generated.json` | File | Listing: the generated scenarios (`knight`), recorded with schema v1 (the battle runs a fixed number of ticks) |
-| `17.456.261209/battles/` | Folder | One subfolder per battle |
-| `17.456.261209/battles/<battle>/` | Folder | One battle |
-| `17.456.261209/battles/<battle>/scenario.json` | File | The battle's input: a replay file the viewer opens |
-| `17.456.261209/battles/<battle>/observations.jsonl.zst` | File | The game's trace of the battle: one observation a line, one line a tick, zstd-compressed |
-| `17.456.261209/battles/<battle>/reference.json` | File | The trace's length, where the game stopped the battle, and the SHA-256 of the trace and the scenario |
+| `17.456.261210/` | Folder | Every example battle of data version 17.456.261210: give this folder to `coverageScore` |
+| `17.456.261210/corpora/` | Folder | The listings |
+| `17.456.261210/corpora/replays.json` | File | Listing: the replays (`scripted_ladder`, `real_ladder`), recorded with schema v2 (the battle runs until the game stops it) |
+| `17.456.261210/corpora/generated.json` | File | Listing: the generated scenarios (`knight`), recorded with schema v1 (the battle runs a fixed number of ticks) |
+| `17.456.261210/battles/` | Folder | One subfolder per battle |
+| `17.456.261210/battles/<battle>/` | Folder | One battle |
+| `17.456.261210/battles/<battle>/scenario.json` | File | The battle's input: a replay file the viewer opens |
+| `17.456.261210/battles/<battle>/observations.jsonl.zst` | File | The game's trace of the battle: one observation a line, one line a tick, zstd-compressed |
+| `17.456.261210/battles/<battle>/reference.json` | File | The trace's length, where the game stopped the battle, and the SHA-256 of the trace and the scenario |
 
 A listing holds the battles of one schema, so a new battle goes in as its own `battles/<battle>/` folder and one entry in the listing of its schema.
 
@@ -39,15 +39,15 @@ Each battle's `scenario.json` drives both traces: the game client played it once
 From the repository root, on the tables of the folder's data version:
 
 ```bash
-./gradlew :conformance:coverageScore -Pcrforge.assetSource=<source> -Pcrforge.dataVersion=17.456.261209 -Pcrforge.coverage=$PWD/examples/17.456.261209
+./gradlew :conformance:coverageScore -Pcrforge.assetSource=<source> -Pcrforge.dataVersion=17.456.261210 -Pcrforge.coverage=$PWD/examples/17.456.261210
 ```
 
-The battle core plays every listed battle and compares it with the game's trace on every observation, with no tolerance. The score goes to `conformance/build/coverage/score-17.456.261209.json`: `to_the_end` is the share of battles that match on every observation, `ticks_agreed` the share of ticks that match before each battle's first difference. On 17.456.261209 all three match to the end.
+The battle core plays every listed battle and compares it with the game's trace on every observation, with no tolerance. The score goes to `conformance/build/coverage/score-17.456.261210.json`: `to_the_end` is the share of battles that match on every observation, `ticks_agreed` the share of ticks that match before each battle's first difference. On 17.456.261210 all three match to the end.
 
 ## Watch one
 
 ```bash
-./gradlew :desktop:run -Pcrforge.assetSource=<source> --args="--replay $PWD/examples/17.456.261209/battles/scripted_ladder/scenario.json"
+./gradlew :desktop:run -Pcrforge.assetSource=<source> --args="--replay $PWD/examples/17.456.261210/battles/scripted_ladder/scenario.json"
 ```
 
 You can also drop a `scenario.json` on the window of the debug screen. See [Watching a replay](../README.md#watching-a-replay) for the keys and [Replays](../docs/architecture.md#replays) for the format.

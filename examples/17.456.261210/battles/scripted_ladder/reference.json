@@ -3,8 +3,8 @@
  "ticks": 7000,
  "executed_ticks": 3051,
  "observations": 3052,
- "trace_sha256": "4a3452c5dfb98bd9ac1c72ebeb6c99d0d531c3bf0be17645e218023a3bea34be",
- "scenario_sha256": "18eed5e4b90e28e8ea7f7eb22effdd3fa146d4857f3b86e12fc4cfaf5f873fa4",
+ "trace_sha256": "74a6c924d32960aaeba77ad0e370af89485c17f33f8d73e64a55ce747675e233",
+ "scenario_sha256": "c3172a10ed34c80ad2f239ac91e442ff9de7dabeba5bc952bdeb55498de0d2a7",
  "termination": {
   "reason": "battle_stopped",
   "tick": 3051
