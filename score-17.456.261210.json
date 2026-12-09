@@ -1,15 +1,12 @@
 {
   "content_version": "17.456.261210",
   "battles": 47180,
-  "to_the_end": 97.5,
-  "ticks_agreed": 97.4,
+  "to_the_end": 100.0,
+  "ticks_agreed": 100.0,
   "outcomes": {
-    "diagnostic_match": 46023,
-    "unsupported": 1157
+    "diagnostic_match": 47180
   },
-  "first_failures": {
-    "unsupported: cmd# casts ArcherQueen_EV1_Ability, which sets columns the battle does not model: [RefundUntilGroupDelivered]": 1157
-  },
+  "first_failures": {},
   "set": "1cc70da62bbd2469",
-  "commit": "5423381471e4aa5b4dfba7c8354d407462bec0ca"
+  "commit": "9c71fdf54a435cb0e432e6e476eb0ef32928e9fb"
 }
