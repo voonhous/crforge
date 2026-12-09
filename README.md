@@ -5,6 +5,7 @@
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://adoptium.net/)
 [![Docs](https://img.shields.io/badge/docs-voonhous.github.io%2Fcrforge-blue.svg)](https://voonhous.github.io/crforge/)
 [![17.456.261209 coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvoonhous%2Fcrforge%2Fbadges%2Fbadge-17.456.261209.json)](https://github.com/voonhous/crforge/blob/badges/score-17.456.261209.json)
+[![17.456.261210 coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvoonhous%2Fcrforge%2Fbadges%2Fbadge-17.456.261210.json)](https://github.com/voonhous/crforge/blob/badges/score-17.456.261210.json)
 
 **[Documentation](https://voonhous.github.io/crforge/)** | [The battle core](https://voonhous.github.io/crforge/battle-core/) | [The RL environment](https://voonhous.github.io/crforge/environment/) | [Python package](python/README.md)
 
