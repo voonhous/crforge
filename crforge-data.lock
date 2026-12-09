@@ -10,4 +10,4 @@
 #   has references, each case held to conformance/reference-expectations/<version>.json.
 commit=e20c7e05ed343586d50a0b2a9496430cf78650c5
 version=17.456.261210
-compatible=17.456.261206 17.456.261209 17.456.261210
+compatible=17.456.261206 17.456.261210
