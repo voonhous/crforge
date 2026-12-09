@@ -453,6 +453,7 @@
   "fisherman-hooked-deflect-v1/fisherman_drag_deflect_t305": {"outcome": "diagnostic_match"},
   "fisherman-hooked-deflect-v1/fisherman_hooked_pull_deflect_near_t306": {"outcome": "diagnostic_match"},
   "fisherman-hooked-deflect-v1/fisherman_hooked_pull_deflect_t306": {"outcome": "diagnostic_match"},
+  "fisherman-still-v1/fisherman_still_hook_freeze": {"outcome": "diagnostic_match"},
   "gcage-capture-v1/gcage_giant": {"outcome": "diagnostic_match"},
   "gcage-capture-v1/gcage_giant_attacking": {"outcome": "diagnostic_match"},
   "gcage-capture-v1/gcage_giant_musk": {"outcome": "diagnostic_match"},
