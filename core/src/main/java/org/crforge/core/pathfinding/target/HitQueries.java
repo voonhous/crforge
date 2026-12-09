@@ -194,6 +194,16 @@ public interface HitQueries {
   default void runAttackSelfAction() {}
 
   /**
+   * Schedules the additional attack action of the attack sequence entry the hit read on the owner,
+   * with the hit's target as its cause: after a landed hit, the last of its attack, once the row's
+   * attack actions are scheduled and the end of the attack is told. An owner whose entry names
+   * none, and a hit with no target, schedule nothing.
+   *
+   * @param target what the hit was aimed at, or null when the owner had given it up
+   */
+  default void runAdditionalAttackAction(TargetView target) {}
+
+  /**
    * Deals the damage of a landed hit to everything in a circle rather than to its target alone,
    * with the owner as the area's owner: its own side is spared and its own columns decide what it
    * may hit. A battle without an area to damage does nothing.

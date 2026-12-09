@@ -45,6 +45,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  *       owner, with the target as its cause; a hit with no target schedules nothing. It then
  *       schedules the action the row runs on the owner itself, with the owner as its cause, target
  *       or not;
+ *   <li>the end of a single-target attack is told to the owner's listening actions, and then the
+ *       last hit of an attack, landed, schedules the additional attack action of the attack
+ *       sequence entry it read on the owner, with the target as its cause;
  *   <li>the hit's end, where a Kamikaze owner destroys itself, landed or not; a hit discarded for
  *       distance skips it when the battle's global asks for it (game client 16.635.1, under
  *       LOGIC_SKIP_KAMIKAZE_ON_DISCARDED_HIT), which client 16.402.17 never does.
@@ -84,7 +87,11 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " the long-distance cancel is carried and held by no run. The attack counter,"
             + " raised by a hit not cancelled for distance, is held by"
             + " golden-gaps-v1/electro_giant_struck_by_knights and card_ElectroGiant, whose"
-            + " reflect keys on it. Traced on game client 16.635.1, no reference holds it yet: the"
+            + " reflect keys on it. The additional attack action of an attack sequence entry after"
+            + " a landed hit, and the charged damage of the entry it then selects, are held by"
+            + " darkprince-charge-ladder-v1/darkprince_hero_charge_ladder, whose evolved Battle"
+            + " Ram's first charged hit deals its row's special damage and its next two the"
+            + " entry's. Traced on game client 16.635.1, no reference holds it yet: the"
             + " skip of the end of a hit discarded for distance under"
             + " LOGIC_SKIP_KAMIKAZE_ON_DISCARDED_HIT, which keeps a Kamikaze owner alive; the 16.402"
             + " data versions do not publish the global, and their hit always ends.")
@@ -211,6 +218,11 @@ public final class HitApplication {
     // is counted by the owner's listening actions.
     if (!missed && !entryAction && !specialLoad && last && queries.hitListeners()) {
       queries.attackEnded();
+    }
+    // Then, after the last hit of an attack that landed, the additional attack action of the attack
+    // sequence entry the hit read, with the target as its cause.
+    if (!missed && last) {
+      queries.runAdditionalAttackAction(target);
     }
     // Last, the hit's end, where a Kamikaze owner destroys itself: skipped for a hit discarded for
     // distance when the battle's global asks for it, so that owner lives on.
