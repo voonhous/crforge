@@ -54,11 +54,13 @@ import org.crforge.core.pathfinding.target.TargetingState;
  * make another with a death spawn give way is refused.
  *
  * <p><b>Riders.</b> An apply on a parent that carries riders, the Goblin Giant or the Ram, that was
- * not refused ends by handing the buff to each rider in the order they were made: every row but a
- * Clone one, the row it names for riders in its place, with the parent's time, level, source, side
- * and parent. Each rider's apply is its own, under its own refusals, refreshing or listing its own
- * instance, which its own visit steps, so with the same time the instances run out on the same
- * tick; removing the parent's touches none of them. A rider takes a buff in no other way.
+ * not refused ends by handing the buff to each rider the battle lists, in the order they were made:
+ * every row but a Clone one, the row it names for riders in its place, with the parent's time,
+ * level, source, side and parent. A rider made in the tick of the apply, as a unit that waited its
+ * turn makes its riders in its state visit, is listed only at the next cleanup and takes nothing.
+ * Each rider's apply is its own, under its own refusals, refreshing or listing its own instance,
+ * which its own visit steps, so with the same time the instances run out on the same tick; removing
+ * the parent's touches none of them. A rider takes a buff in no other way.
  *
  * <p><b>Visit.</b> In the holder tick's pass 3 each instance, from the last to the first, loses 50
  * ms and is removed once its time is 0; a buff with a life condition asks it of the carrier after
@@ -141,7 +143,9 @@ import org.crforge.core.pathfinding.target.TargetingState;
             + " buff on a parent handed to each rider, made and refreshed, as an instance of the"
             + " rider's own that its own visit steps; by RiderTest: a row named for riders handed"
             + " in its place, a Clone row kept from them, a rider's own refusal and the parent's"
-            + " removal leaving the riders' instances. A clone's copy of an instance that spawns"
+            + " removal leaving the riders' instances; by icewizhero-cube-v1 and"
+            + " BattleRiderMadeThisTickTest: a rider made in the tick of the apply, not yet listed,"
+            + " taking nothing. A clone's copy of an instance that spawns"
             + " carrying the spawner as its original left it, its child a clone, and a copy of a"
             + " row that is not cloned taken off before any visit, by BattleSkeletonsEvoTest and"
             + " no run. A buff applied to a rider other than"
@@ -486,7 +490,8 @@ public final class BuffComponent implements BattleComponent {
 
   /**
    * The end of an apply on a parent that carries riders: every buff but a Clone one is handed to
-   * each rider in the order they were made, the row it names for riders in its place, with the
+   * each rider in the battle's live list, in the order they were made (a rider made in this tick
+   * waits for the next cleanup to be listed), the row it names for riders in its place, with the
    * apply's own time, level, source, side and parent. Each rider's apply is its own: its refusals,
    * its refresh or its own instance, which its own visit steps; removing the parent's instance
    * touches none of them.
@@ -501,6 +506,12 @@ public final class BuffComponent implements BattleComponent {
     BuffData handed =
         buff.attachedInheritAs() == null ? buff : world.buffData(buff.attachedInheritAs());
     for (CharacterEntity rider : List.copyOf(carrier.riders())) {
+      // The riders are found in the battle's live list: a rider made this tick, as a parent that
+      // waited its turn makes its riders as it starts deploying, waits for the next cleanup to be
+      // listed and is passed over.
+      if (world.liveObject(rider.getId()) != rider) {
+        continue;
+      }
       BuffComponent buffs = rider.getBuffs();
       Set<String> held = new HashSet<>();
       for (BuffInstance instance : buffs.items) {
