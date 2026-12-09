@@ -686,6 +686,20 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     candidatesPass = pass;
   }
 
+  /**
+   * The entity has gone over to the other side, as the barbarian of a turned reroll does: its
+   * default targets are those of the side it faces now. The game reads them from the side the
+   * entity is on each time it selects, the king facing that side as the seed and that king's side's
+   * princess towers as the candidates, so the ones registered for its first side are dropped and
+   * the opposing side's towers still in the battle registered at once, as the first registration
+   * does.
+   */
+  void defaultTargetsTurnedOver() {
+    selection.clearDefaultTargets();
+    towersRegistered = false;
+    registerCandidates(world.presentListed());
+  }
+
   /** Drops an entity that has left the battle from the entity's default targets. */
   void forget(GridEntity departed) {
     selection.unregister(departed);

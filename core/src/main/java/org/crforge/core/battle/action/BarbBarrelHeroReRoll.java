@@ -42,9 +42,10 @@ import org.crforge.core.fidelity.FidelityStatus;
  * of the summoner facing its own (that side's king), that summoner's cast and its play, none, so no
  * slot that follows a play follows it from then on, while a slot of that side holding its champion
  * but following no play yet does; the run keeps the new count, so a count that went up by two in
- * one step turns it over once. A turn back to the character's first side is the same take over.
- * Nothing else changes: it rolls on with the projectile, and its row, runs and lock stay. As a
- * projectile turned an odd number of times leaves, the deflected action is scheduled on the
+ * one step turns it over once. Its default targets, the towers it walks to with no enemy in sight,
+ * become those of the side it faces now. A turn back to the character's first side is the same take
+ * over. Nothing else changes: it rolls on with the projectile, and its row, runs and lock stay. As
+ * a projectile turned an odd number of times leaves, the deflected action is scheduled on the
  * character after the end action, its cause the summoner facing the character's side as it is then;
  * the deploy and the facing follow, for that side. The count read there is the projectile's own: a
  * turn past the most a projectile takes ends its flight on that step, before the run sees it, so
@@ -66,8 +67,9 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " action as it ends, held by reroll_deflected_t316 and reroll_deflected_t327; the"
             + " turn back by a deflector of each side and a slot of the new side that follows no"
             + " play yet, held by reroll_twice_t316, reroll_twice_t327 and"
-            + " reroll_turned_to_idle_slot_t316. Refused: a clone, and tags while the spawn delay"
-            + " runs.")
+            + " reroll_turned_to_idle_slot_t316. The turned character's default targets, those"
+            + " of the side it faces now, held by barbhero_naked_walk_left and"
+            + " barbhero_naked_walk_right. Refused: a clone, and tags while the spawn delay runs.")
 public final class BarbBarrelHeroReRoll extends RowAction {
 
   /**

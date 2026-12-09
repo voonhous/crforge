@@ -152,6 +152,15 @@ public class SelectionChain implements MultiTargetLookup.Queries, TargetingQueri
     registeredTowers.add(tower);
   }
 
+  /**
+   * Forgets the opposing side's towers and its king as the default targets, for an owner that went
+   * over to the other side; the views of every entity stay registered.
+   */
+  public void clearDefaultTargets() {
+    registeredTowers.clear();
+    seed = null;
+  }
+
   /** The view of an entity, or null when the entity was never registered. */
   public TargetView view(GridEntity entity) {
     return views.get(entity);
