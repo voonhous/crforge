@@ -27,6 +27,7 @@ import org.crforge.core.pathfinding.GridEntityState;
 import org.crforge.core.pathfinding.grid.CellGrid;
 import org.crforge.core.pathfinding.grid.CellTests;
 import org.crforge.core.pathfinding.move.MovementState;
+import org.crforge.core.util.GameUnits;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -267,6 +268,35 @@ class BattleFishermanTest {
             Shipped.number(Shipped.unitRow("Cannon"), "CollisionRadius")
                 + Shipped.number(FISHERMAN, "CollisionRadius"));
     assertThat(scene.fisherman.isActive(CharacterEntity.MOVEMENT_SLOT)).isTrue();
+  }
+
+  @Test
+  @DisplayName(
+      "landing from a hook on a building empties the Fisherman's route, so a route he held through"
+          + " the drag is not walked on")
+  void aBuildingLandingEmptiesTheRoute() {
+    Scene scene = new Scene();
+    scene.still(0, 1, "Cannon", X, Y + IN_RING, "C");
+    scene.stepToTheHook();
+    scene.step(1);
+    GridEntity f = scene.fisherman.getView();
+    assertThat(f.getState()).isEqualTo(GridEntityState.FOLLOWING_REMOVED_BUILDING);
+    // A route held through the drag, as one prepared when he took his reference again in the
+    // windup is: a cell in front of him, toward the Cannon.
+    MovementState movement = scene.fisherman.getUnit().movement();
+    CellGrid grid = scene.match.getWorld().getGrid();
+    int cell =
+        grid.index(X / GameUnits.UNITS_PER_TILE, (Y + IN_RING / 2) / GameUnits.UNITS_PER_TILE);
+    movement.getRoute().add(cell);
+    assertThat(movement.getRoute().isEmpty()).isFalse();
+    while (f.getState() == GridEntityState.FOLLOWING_REMOVED_BUILDING && scene.tick < 200) {
+      scene.step(1);
+    }
+    assertThat(scene.states.get(1)).endsWith(" F 13 1");
+    // Leaving the pulled state empties the route before the entry to moving, which keeps the
+    // route it finds when the Fisherman holds no reference.
+    assertThat(movement.getRoute().isEmpty()).as("the route emptied as he lands").isTrue();
+    assertThat(movement.getRouteLeadsAway()).isZero();
   }
 
   @Test

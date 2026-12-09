@@ -496,11 +496,16 @@ public final class GridStateSetter implements StateSetter {
   }
 
   /**
-   * Leaving a pulled state: both components switched on and, with a movement component, the point
-   * the unit aimed at, the move time and its copy, the charge and the pushback's bytes reset and a
-   * reference out of range dropped; then the standing test on the unit's cell, which moves it off a
-   * cell it may not stand on. The route the standard game empties here too is emptied, or prepared
-   * afresh, by the entry of the state asked for: standing, moving or the clone's setup.
+   * Leaving a pulled state: both components switched on and, with a movement component, the route
+   * emptied, the point the unit aimed at, the move time and its copy, the charge and the pushback's
+   * bytes reset and a reference out of range dropped; then the standing test on the unit's cell,
+   * which moves it off a cell it may not stand on.
+   *
+   * <p>The route is emptied here, before the entry of the state asked for. The entry to moving
+   * prepares a route over the reference the unit holds then, and a preparation with no reference
+   * keeps whatever route the unit has: so a Fisherman his hook dragged to a building, who dropped
+   * his reference on the way and is stunned or frozen as he lands, holds no route, stands still
+   * until he selects a target, and does not walk on along the route he had before the throw.
    *
    * <p>A unit a Clone reaches while pulled (a troop the hook pulls, or a Fisherman his hook drags
    * to a building) leaves for the clone's setup the same way but skips the standing test: it stays
@@ -523,6 +528,7 @@ public final class GridStateSetter implements StateSetter {
     boolean targetingWasOn = following.targetingOn();
     following.components(true);
     if (movement != null) {
+      resetRoute();
       movement.setExplicitX(-1);
       movement.setExplicitY(-1);
       movement.setMoveTimeMs(0);

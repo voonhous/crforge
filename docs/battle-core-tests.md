@@ -164,6 +164,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - the ring from the reference's radius plus the special's minimum range out to its radius plus the special range, both bounds armed and one unit beyond either not
   - the row's load taking 50 a visit and firing on the visit that empties it, and the slow's share of 50 a visit under IceWizardSlowDown
   - a hook on a Cannon dragging him at the hook's self-drag speed until within both radii and letting him walk on
+  - landing from that drag emptying his route, a route he held through the drag included; held by the recorded reference battle `fisherman-still-v1/fisherman_still_hook_freeze`, where he lands frozen by the Ice Wizard hero with no reference and stands still as the freeze ends
   - a Knight written slower than 60 pulled at 60 of the drag-back speed, and a Golem at the speed its row is loaded at, its mass and pushback not read
   - the pulled troop's reference out of range dropped as it is hooked, and both its components off until it is let go
   - the reference it keeps then kept to the end of the pull, the Fisherman's targeting on and his movement off while he waits
