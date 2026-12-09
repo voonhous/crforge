@@ -59,6 +59,7 @@ import org.crforge.core.battle.action.SpawnResetableAreaEffect;
 import org.crforge.core.battle.action.TargetIndicatorAttack;
 import org.crforge.core.battle.action.TargetIndicatorHost;
 import org.crforge.core.battle.action.Taunt;
+import org.crforge.core.battle.action.UseAbility;
 import org.crforge.core.battle.action.WarpCharacter;
 import org.crforge.core.battle.data.ActionBinding;
 import org.crforge.core.battle.filter.GameObjectFilter;
@@ -1061,6 +1062,13 @@ public class CharacterEntity extends WorldEntity {
    * back to its side as it leaves the battle.
    */
   @Getter private int undeliveredCost;
+
+  /**
+   * Whether the carried cost is its group chain's, from an ability row with
+   * RefundUntilGroupDelivered: an ActionAbilityDelivered on any unit of the chain takes it off, and
+   * the unit leaving with it hands it on within the chain.
+   */
+  @Getter private boolean undeliveredGroupCost;
 
   /**
    * The play that made the unit, by its king's count of card plays before it; -1 for a unit no card
@@ -4049,13 +4057,15 @@ public class CharacterEntity extends WorldEntity {
   }
 
   /**
-   * Puts the cost of a use of an ability row with RefundUntilDelivered on the unit paid for, as its
-   * champion slot hears of the paid ability; a later use's cost replaces it. A building paid for is
-   * refused: where the cost would ride on it and whether it gives it back was not traced.
+   * Puts the cost of a use of an ability row with RefundUntilDelivered or RefundUntilGroupDelivered
+   * on the unit paid for, as its champion slot hears of the paid ability; a later use's cost and
+   * mark replace it. A building paid for is refused: where the cost would ride on it and whether it
+   * gives it back was not traced.
    *
    * @param mana the cost, in whole elixir
+   * @param group true for RefundUntilGroupDelivered: the cost is marked as the group chain's
    */
-  void carryUndeliveredCost(int mana) {
+  void carryUndeliveredCost(int mana, boolean group) {
     if (getData().building()) {
       throw new UnsupportedOperationException(
           name()
@@ -4063,30 +4073,85 @@ public class CharacterEntity extends WorldEntity {
               + " modelled");
     }
     undeliveredCost = mana;
+    undeliveredGroupCost = group;
   }
 
   /**
    * An ActionAbilityDelivered ran on the unit: the cost of its ability's use no longer rides on it,
-   * so its leaving gives nothing back.
+   * so its leaving gives nothing back. A unit in a group chain then walks the chain from its first
+   * unit and takes the cost off every unit whose cost is marked as the group's: the evolved Archer
+   * Queen's rangers deliver her ability as theirs fires.
    */
   @Override
   public void abilityDelivered() {
     undeliveredCost = 0;
+    undeliveredGroupCost = false;
+    if (!chained) {
+      return;
+    }
+    for (CharacterEntity member = chainHead(); member != null; member = member.chainNext) {
+      if (member.undeliveredGroupCost) {
+        member.undeliveredCost = 0;
+        member.undeliveredGroupCost = false;
+      }
+    }
   }
 
   /**
-   * The unit leaves the live list: a cost of an undelivered use still on it is taken off and given
-   * back to the king of the side it stands on now, whole elixir up to the cap, the rest counted as
-   * wasted, before its running actions hear that it leaves.
+   * The unit leaves the live list: a cost of an undelivered use still on it is taken off. A cost
+   * marked as the group's, on a unit still in its group chain, is handed on, still marked: to the
+   * chain's first unit, or, when the unit is that first unit, to the unit after it; it is given
+   * back only when no other unit is left in the chain. Any other cost is given back to the king of
+   * the side the unit stands on now, whole elixir up to the cap, the rest counted as wasted. All of
+   * it before its running actions hear that it leaves, while it is still linked in its chain.
    */
   @Override
   protected void leaving() {
     if (undeliveredCost >= 1) {
       int cost = undeliveredCost;
+      CharacterEntity heir = undeliveredGroupCost && chained ? groupCostHeir() : null;
       undeliveredCost = 0;
-      world.undeliveredCostReturned(this, cost);
+      undeliveredGroupCost = false;
+      if (heir != null) {
+        heir.undeliveredCost = cost;
+        heir.undeliveredGroupCost = true;
+        world.getEvents().undeliveredCostHandedOn(this, heir, cost);
+      } else {
+        world.undeliveredCostReturned(this, cost);
+      }
     }
     super.leaving();
+  }
+
+  /**
+   * The unit of the character's group chain a group cost passes to as the character leaves: the
+   * chain's first unit, or the unit after the character when it is that first unit; null when it is
+   * alone in the chain.
+   */
+  private CharacterEntity groupCostHeir() {
+    CharacterEntity head = chainHead();
+    return head != this ? head : chainNext;
+  }
+
+  /**
+   * An ActionUseAbility ran on the character: with an ability it requests it, as a paid use's
+   * champion slot does ({@link #requestAbility}); without one nothing happens. A character a
+   * champion slot of its king follows would be paid for and used as by a player's ability command
+   * instead, which no row asks for: refused.
+   */
+  @Override
+  public void useAbility(UseAbility action) {
+    if (getData().ability() == null) {
+      return;
+    }
+    if (followingSlot() != null) {
+      throw new UnsupportedOperationException(
+          action.name()
+              + " uses the ability of "
+              + name()
+              + ", which a champion slot follows and would pay for, not modelled");
+    }
+    requestAbility();
   }
 
   /** Whether a requested ability waits on the unit for its gate to open. */

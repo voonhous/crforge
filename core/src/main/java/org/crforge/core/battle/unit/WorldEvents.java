@@ -1686,6 +1686,16 @@ public final class WorldEvents {
     }
   }
 
+  /**
+   * A unit that carried its group chain's cost of an ability use not yet delivered left the battle
+   * and handed the cost on to another unit of the chain.
+   */
+  void undeliveredCostHandedOn(CharacterEntity unit, CharacterEntity heir, int mana) {
+    for (WorldObserver observer : observers) {
+      observer.undeliveredCostHandedOn(tick(), unit, heir, mana);
+    }
+  }
+
   /** A warp moved a unit; its new position is on the unit. */
   void warped(
       CharacterEntity unit,

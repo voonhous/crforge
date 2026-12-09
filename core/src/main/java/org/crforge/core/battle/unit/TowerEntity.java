@@ -525,14 +525,30 @@ public class TowerEntity extends WorldEntity {
   }
 
   /**
-   * A card play of a match after its cast, told to the king's slots, the first and then the second.
+   * A card play of a match after its cast, told to the king's slots. A play of the king's side
+   * whose champion neither slot holds goes first to a slot that holds a champion of the card's
+   * family - the first slot before the second - as an evolved Archer Queen's play goes to the slot
+   * that holds her basic form: the slot takes the played champion and follows the play. Otherwise
+   * each slot hears it, the first and then the second.
    *
    * @param side the playing side
    * @param champion the champion the card summons, or null
+   * @param family the champions of the card's family: its base card's and its other forms'
    * @param index the play's deploy count
    * @param play the play's name
    */
-  void championCardPlayed(int side, UnitData champion, int index, String play) {
+  void championCardPlayed(
+      int side, UnitData champion, List<UnitData> family, int index, String play) {
+    if (side == side() && champion != null && championSlotOf(champion) == 0) {
+      for (int slot = 1; slot <= 2; slot++) {
+        ChampionController controller = championSlot(slot);
+        if (controller != null && controller.holdsOneOf(family)) {
+          controller.takePlayed(champion, index);
+          world.getEvents().championFollowed(controller, play);
+          return;
+        }
+      }
+    }
     for (int slot = 1; slot <= 2; slot++) {
       ChampionController controller = championSlot(slot);
       if (controller != null && controller.cardPlayed(side, champion, index)) {

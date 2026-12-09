@@ -43,9 +43,10 @@ import org.crforge.core.pathfinding.GridEntityState;
  * follows the unit's row requests the ability of every live copy, opens the refund window for the
  * ability's RefundWindow (its trigger delay for a row without a positive one), starts the full
  * cooldown and spends a charge if it counts them. With no live copy it does nothing more. An
- * ability row with RefundUntilDelivered opens no window: the slot's window is shut and the cost is
- * put on the unit paid for, which gives it back to its side as it leaves the battle unless an
- * ActionAbilityDelivered has taken it off ({@link CharacterEntity#carryUndeliveredCost}).
+ * ability row with RefundUntilDelivered or RefundUntilGroupDelivered opens no window: the slot's
+ * window is shut and the cost is put on the unit paid for, which gives it back to its side as it
+ * leaves the battle unless an ActionAbilityDelivered has taken it off ({@link
+ * CharacterEntity#carryUndeliveredCost}); the group form marks the cost as its group chain's.
  *
  * <p>An action may write a button state for the step, which wins the next working out outright, and
  * refill the charges; the slot clears that state at the end of each of its own steps. The state is
@@ -77,7 +78,14 @@ import org.crforge.core.pathfinding.GridEntityState;
             + " refund_slap_t895. Not carried: the limited availability and the reservation,"
             + " which nothing in a battle here sets. Traced on client 16.635.1 and held by no"
             + " reference yet: a row with RefundUntilDelivered shuts the window at a use and puts"
-            + " the cost on the unit paid for; the step itself is unchanged.")
+            + " the cost on the unit paid for; the step itself is unchanged. Traced on client"
+            + " 17.456.261206: RefundUntilGroupDelivered does the same and marks the cost as the"
+            + " group's, held by the archer_queen_evo_ability_ladder battles and the"
+            + " aq_group cases; a play whose champion no slot holds goes first to"
+            + " the slot holding a champion of the card's family, held by"
+            + " archer_queen_evo_ability_ladder_6. Not carried: in the reassignment that follows,"
+            + " the newer client lets a slot take the played champion on equal deploy indexes as"
+            + " well, which no battle here reaches.")
 public final class ChampionController extends ActionInstance {
 
   /** The button state before any champion. */
@@ -437,11 +445,12 @@ public final class ChampionController extends ActionInstance {
     }
     AbilityData ability = champion.ability();
     paidMana = ability.manaCost();
-    if (ability.refundUntilDelivered()) {
-      // A row with RefundUntilDelivered opens no window: the cost rides on the unit paid for, which
-      // gives it back as it leaves unless an ActionAbilityDelivered took it off first.
+    if (ability.refundUntilDelivered() || ability.refundUntilGroupDelivered()) {
+      // A row with RefundUntilDelivered or RefundUntilGroupDelivered opens no window: the cost
+      // rides on the unit paid for, which gives it back as it leaves unless an
+      // ActionAbilityDelivered took it off first. The group form marks it as its group chain's.
       triggerMs = 0;
-      unit.carryUndeliveredCost(paidMana);
+      unit.carryUndeliveredCost(paidMana, ability.refundUntilGroupDelivered());
     } else {
       triggerMs = ability.refundWindowMs();
     }
@@ -450,6 +459,35 @@ public final class ChampionController extends ActionInstance {
       charges--;
     }
     world.getEvents().championActivated(this, requested);
+  }
+
+  /**
+   * Whether the slot holds one of a card family's champions, by row.
+   *
+   * @param family the champions of the family
+   */
+  boolean holdsOneOf(List<UnitData> family) {
+    if (champion == null) {
+      return false;
+    }
+    for (UnitData row : family) {
+      if (row.name().equals(champion.name())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Takes a played champion of the family of the one the slot holds and follows its play: the slot
+   * is given the row, as {@link #assign} gives it, then follows the play.
+   *
+   * @param row the played champion
+   * @param index the play's deploy count
+   */
+  void takePlayed(UnitData row, int index) {
+    assign(row);
+    follow(index);
   }
 
   /**

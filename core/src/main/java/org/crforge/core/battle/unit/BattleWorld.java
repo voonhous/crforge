@@ -1851,14 +1851,16 @@ public class BattleWorld implements HolderPasses {
    *
    * @param side the playing side
    * @param champion the champion the card summons, or null
+   * @param family the champions of the card's family ({@link BattleRecords#familyChampions})
    * @param index the play's deploy count
    * @param play the play's name
    */
-  void championCardPlayed(int side, UnitData champion, int index, String play) {
+  void championCardPlayed(
+      int side, UnitData champion, List<UnitData> family, int index, String play) {
     for (int kingSide = 0; kingSide < 2; kingSide++) {
       TowerEntity king = kingTower(kingSide);
       if (king != null) {
-        king.championCardPlayed(side, champion, index, play);
+        king.championCardPlayed(side, champion, family, index, play);
       }
     }
   }

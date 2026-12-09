@@ -119,6 +119,7 @@ import org.crforge.core.battle.action.TakeDamage;
 import org.crforge.core.battle.action.TargetIndicatorAttack;
 import org.crforge.core.battle.action.Taunt;
 import org.crforge.core.battle.action.TimerQuest;
+import org.crforge.core.battle.action.UseAbility;
 import org.crforge.core.battle.action.WaitToActivate;
 import org.crforge.core.battle.action.WarpCharacter;
 import org.crforge.core.battle.action.WithDuration;
@@ -162,7 +163,9 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " PostGameObjectTick as the pending pass after the post-hooks, held by the Giant"
             + " hero's slap push queued on an evolved Mega Knight behind its hit's actions"
             + " (megaknight-slap-push-uppercut-v1); the other phase names are refused."
-            + " ActionAbilityDelivered, traced on client 16.635.1, held by no reference yet."
+            + " ActionAbilityDelivered, traced on client 16.635.1, its group's costs on client"
+            + " 17.456.261206. ActionUseAbility, traced on client 17.456.261206, held by the"
+            + " archer_queen_evo_ability_ladder battles."
             + " Refused: every other class, and every column not modelled.")
 @RequiredArgsConstructor
 public final class ActionRows {
@@ -263,6 +266,8 @@ public final class ActionRows {
           Map.entry("ActionResetTarget", Set.of()),
           // The mark that an ability was delivered reads no column of its own.
           Map.entry("ActionAbilityDelivered", Set.of()),
+          // The use of the owner's own ability reads no column of its own.
+          Map.entry("ActionUseAbility", Set.of()),
           // A projectile's own deflection, run in place of its turn-around, reads no column of its
           // own.
           Map.entry("ActionProjectileDeflected", Set.of()),
@@ -1714,6 +1719,7 @@ public final class ActionRows {
             case "ActionResetPath" -> new ResetPath(shared);
             case "ActionResetTarget" -> new ResetTarget(shared);
             case "ActionAbilityDelivered" -> new AbilityDelivered(shared);
+            case "ActionUseAbility" -> new UseAbility(shared);
             case "ActionProjectileDeflected" -> new ProjectileDeflected(shared);
             case "ActionBarbBarrelHeroReRoll" -> barbBarrelReRoll(name, shared, f);
             case "ActionMegaKnightUppercut" -> uppercut(name, shared, f);

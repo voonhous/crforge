@@ -1950,8 +1950,13 @@ public class Standard1v1Battle {
     }
     // In a match the champion slots hear the play after its cast.
     if (match != null && result.placed()) {
+      UnitData champion = world.getRecords().cardChampion(card.name());
       world.championCardPlayed(
-          side, world.getRecords().cardChampion(card.name()), deployIndex, name);
+          side,
+          champion,
+          champion == null ? List.of() : world.getRecords().familyChampions(card.name()),
+          deployIndex,
+          name);
     }
     plays.add(
         new Play(

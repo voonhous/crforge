@@ -1127,6 +1127,9 @@ final class UnitRecords extends RowReader {
             // A newer row's RefundUntilDelivered (false when the row leaves it out, as every row of
             // the older tables does): the cost rides on the unit until the ability is delivered.
             .refundUntilDelivered(ability.bool("RefundUntilDelivered"))
+            // The group form (the evolved Archer Queen's): any unit of the paid unit's group chain
+            // may deliver it, and a unit leaving with it hands it on within the chain.
+            .refundUntilGroupDelivered(ability.bool("RefundUntilGroupDelivered"))
             .cooldownMs(ability.intValue("Cooldown"))
             .maxCharges(ability.intValue("MaxCharges"))
             .dashRange(ability.intValue("DashRange"))
