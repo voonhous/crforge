@@ -26,6 +26,7 @@ import org.crforge.core.battle.action.ActionContext;
 import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.AirToGround;
 import org.crforge.core.battle.action.AliveTimer;
+import org.crforge.core.battle.action.AnimationModifier;
 import org.crforge.core.battle.action.AttackChain;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
 import org.crforge.core.battle.action.BattleAction;
@@ -59,6 +60,7 @@ import org.crforge.core.battle.action.ExecutionerEvoProjectile;
 import org.crforge.core.battle.action.Filter;
 import org.crforge.core.battle.action.FilterByEnemy;
 import org.crforge.core.battle.action.FlipFlop;
+import org.crforge.core.battle.action.ForcedAnimation;
 import org.crforge.core.battle.action.GhostEvo;
 import org.crforge.core.battle.action.GiantBufferBuff;
 import org.crforge.core.battle.action.GoblinDrillEvoRelocate;
@@ -1792,8 +1794,13 @@ public final class ActionRows {
             case "ActionChefTower" -> chefCooking(shared, f);
             case "ActionGiantBufferBuff" -> giantBufferBuff(shared, f);
             case "ActionPlayEffect" -> new InertAction(shared, lasting(name, f.get("EffectFlags")));
-            case "ActionRunForcedAnimationOnce", "ActionStopForcedAnimation" ->
-                new InertAction(shared);
+            case "ActionRunForcedAnimationOnce" ->
+                new ForcedAnimation(
+                    shared,
+                    integer(f, "CustomStateNumber"),
+                    integer(f, "PlaybackDuration"),
+                    integer(f, "ForcedDuration"));
+            case "ActionStopForcedAnimation" -> ForcedAnimation.stop(shared);
             case "ActionAttackChain" -> attackChain(name, shared, f);
             case "ActionDashingAttackChain" -> dashingAttackChain(name, shared, f);
             case "ActionRunActionOnCallbackWithThreshold" -> {
@@ -1803,7 +1810,11 @@ public final class ActionRows {
               }
               BattleAction run = action(f.get("ActionToRun"));
               // Only an action with no run of its own, which shows something and is done.
-              if (run != null && (!(run instanceof InertAction inert) || inert.isLasting())) {
+              boolean shows =
+                  run instanceof ForcedAnimation
+                      || run instanceof AnimationModifier
+                      || run instanceof InertAction inert && !inert.isLasting();
+              if (run != null && !shows) {
                 throw new UnsupportedOperationException(
                     name
                         + " sets ActionToRun to "
@@ -1813,8 +1824,10 @@ public final class ActionRows {
               yield new InertAction(shared, true);
             }
             // Its perform reaches only a character's presentation object and the animator behind
-            // it, handing it the parameter's value; no logic state of the battle.
-            case "ActionSetAnimationModifier" -> new InertAction(shared);
+            // it, handing it the parameter's value; no logic state of the battle. It only tells its
+            // owner, which tells the observers.
+            case "ActionSetAnimationModifier" ->
+                new AnimationModifier(shared, text(f, "Parameter", ""), integer(f, "Value"));
             case "ActionPlayAnimationIfHasTarget" -> {
               // Its run is listed for as long as its owner lives and changes nothing; the columns
               // that would give such a run something to do are held by no reference.

@@ -20,6 +20,7 @@ import org.crforge.core.battle.action.ChefCooking;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.Hand;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchCard;
@@ -35,9 +36,13 @@ import org.crforge.core.battle.unit.UnitData;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.pathfinding.GridEntity;
 import org.crforge.core.pathfinding.GridEntityState;
+import org.crforge.core.pathfinding.GridUnitState;
 import org.crforge.core.pathfinding.combat.HitPoints;
 import org.crforge.core.pathfinding.combat.PackedLevel;
+import org.crforge.core.pathfinding.move.MovementState;
 import org.crforge.core.pathfinding.target.TargetView;
+import org.crforge.core.pathfinding.target.TargetingConfig;
+import org.crforge.core.pathfinding.target.TargetingState;
 
 /**
  * Reads a battle core session into what the renderers draw: one {@link EntityView} per entity of
@@ -108,6 +113,11 @@ public final class BattleAdapter {
     int rate = 0;
     boolean ended = false;
     int winner = -1;
+    int section = 0;
+    int sectionLeft = 0;
+    int endTimer = 0;
+    int tiebreak = 0;
+    int nextCardCooldown = 0;
     if (match != null) {
       for (int side = 0; side < match.playerCount(); side++) {
         sides.add(side(session, match, side));
@@ -119,6 +129,11 @@ public final class BattleAdapter {
       rate = Math.max(1, Math.round((float) openingBar / timeline.getFullBarMs()));
       ended = match.isEnded();
       winner = match.getWinner();
+      section = timeline.getSection();
+      sectionLeft = timeline.sectionLeftMs();
+      endTimer = match.getEndTimerMs();
+      tiebreak = match.getTiebreakMs();
+      nextCardCooldown = timeline.getNextCardCooldownMs();
     }
     return new BattleFrame(
         session.tick(),
@@ -131,7 +146,12 @@ public final class BattleAdapter {
         winner,
         session.isOver(),
         session.getHalted(),
-        session.messages(sideNames));
+        session.messages(sideNames),
+        section,
+        sectionLeft,
+        endTimer,
+        tiebreak,
+        nextCardCooldown);
   }
 
   /**
@@ -210,12 +230,65 @@ public final class BattleAdapter {
         0,
         0,
         0,
+        0,
         character == null ? 0 : character.getSpeedBudget(),
         character == null ? null : character.getUnit(),
         meter(entity),
         statuses(entity),
         kind == EntityView.Kind.TOWER ? UnitRole.NONE : UnitRole.of(data),
-        bar);
+        bar,
+        attack(entity),
+        charge(entity),
+        character == null || character.getParent() == null
+            ? EntityView.NO_CARRIER
+            : character.getParent().getId(),
+        character != null && (view.getFlags() & view.getFlagBits().warp()) != 0,
+        character == null ? EntityView.Leap.NONE : leap(character));
+  }
+
+  /**
+   * A character's height and dash timers: its live height (its own and its offset together), its
+   * targeting component's wind-up timer, its movement component's dash time and its landing hold,
+   * each as the battle holds it.
+   */
+  private static EntityView.Leap leap(CharacterEntity character) {
+    GridEntity view = character.getView();
+    GridUnitState unit = character.getUnit();
+    return new EntityView.Leap(
+        view.getZTotal(),
+        character.getTargeting().getDashWindupMs(),
+        unit == null || unit.movement() == null ? 0 : unit.movement().getDashTimeMs(),
+        view.getBlockCountdownMs());
+  }
+
+  /** A character's attack timing, read from its targeting component and columns. */
+  /**
+   * A character's charge: its movement component's charge progress while that component is on, and
+   * its CHARGING tag bit.
+   */
+  private static EntityView.Charge charge(WorldEntity entity) {
+    GridEntity view = entity.getView();
+    boolean charging = (view.getFlags() & view.getFlagBits().charging()) != 0;
+    int progress =
+        entity instanceof CharacterEntity character
+                && character.isActive(CharacterEntity.MOVEMENT_SLOT)
+            ? character.getUnit().movement().getChargeProgress()
+            : MovementState.CHARGE_INACTIVE;
+    return progress == MovementState.CHARGE_INACTIVE && !charging
+        ? EntityView.Charge.NONE
+        : new EntityView.Charge(progress, charging);
+  }
+
+  private static EntityView.Attack attack(WorldEntity entity) {
+    TargetingState targeting = entity.getTargeting();
+    TargetingConfig config = targeting.getConfig();
+    return new EntityView.Attack(
+        targeting.getAttackTimerMs(),
+        targeting.getLoadTimerMs(),
+        targeting.getAttackStartDelayMs(),
+        config.hitSpeed(),
+        config.loadTime(),
+        targeting.getAttackSequenceIndex());
   }
 
   /**
@@ -303,7 +376,7 @@ public final class BattleAdapter {
   private static List<UnitStatus> statuses(WorldEntity entity) {
     List<UnitStatus> statuses = new ArrayList<>();
     if (entity instanceof CharacterEntity character && character.isClone()) {
-      statuses.add(new UnitStatus(UnitStatus.Kind.CLONE, "Clone", -1, -1, null, -1));
+      statuses.add(new UnitStatus(UnitStatus.Kind.CLONE, "Clone", -1, -1, null, -1, null));
     }
     for (var instance : entity.getBuffs().items()) {
       if (instance.getRemaining() == 0) continue;
@@ -319,7 +392,8 @@ public final class BattleAdapter {
               instance.getRemaining(),
               instance.getTotal(),
               sourceName(instance.getSource()),
-              instance.getSide()));
+              instance.getSide(),
+              buff.name()));
     }
     return List.copyOf(statuses);
   }
@@ -369,12 +443,15 @@ public final class BattleAdapter {
         projectile.getData().radiusY(),
         projectile.getData().projectileRadiusY() >= 1 ? projectile.getData().projectileRadius() : 0,
         projectile.getData().projectileRadiusY(),
+        projectile.getZ(),
         0,
         null,
         null,
         List.of(),
         UnitRole.NONE,
-        EntityView.Bar.HEALTH);
+        EntityView.Bar.HEALTH,
+        EntityView.Attack.NONE,
+        EntityView.Charge.NONE);
   }
 
   private static EntityView areaEffect(AreaEffectEntity area) {
@@ -416,11 +493,14 @@ public final class BattleAdapter {
         0,
         0,
         0,
+        0,
         null,
         null,
         List.of(),
         UnitRole.NONE,
-        EntityView.Bar.HEALTH);
+        EntityView.Bar.HEALTH,
+        EntityView.Attack.NONE,
+        EntityView.Charge.NONE);
   }
 
   private static BattleFrame.SideView side(BattleSession session, LadderMatch match, int side) {
@@ -431,9 +511,10 @@ public final class BattleAdapter {
       if (card != null) {
         hand.set(
             slot,
-            new BattleFrame.CardView(
-                card.name(),
-                card.cost(),
+            card(
+                matchSide,
+                matchSide.getHand().slots()[slot],
+                card,
                 session.handCardLevel(side, slot),
                 session.isPending(side, slot),
                 session.cardUnavailableReason(side, slot)));
@@ -452,8 +533,37 @@ public final class BattleAdapter {
         Collections.unmodifiableList(hand),
         next == null
             ? null
-            : new BattleFrame.CardView(
-                next.name(), next.cost(), session.nextCardLevel(side), false, "not in hand"),
-        Collections.unmodifiableList(abilities));
+            : card(
+                matchSide,
+                matchSide.getHand().queue().get(0),
+                next,
+                session.nextCardLevel(side),
+                false,
+                "not in hand"),
+        Collections.unmodifiableList(abilities),
+        matchSide.getHand().getCooldownMs());
+  }
+
+  private static BattleFrame.CardView card(
+      MatchSide side,
+      int deckIndex,
+      MatchCard card,
+      int level,
+      boolean pending,
+      String unavailableReason) {
+    MatchCard evolved = card.formRow(MatchCard.EVO_FORM);
+    EvolutionItem item = side.item(deckIndex);
+    return new BattleFrame.CardView(
+        card.name(),
+        card.cost(),
+        level,
+        pending,
+        unavailableReason,
+        side.evolutionCount(deckIndex),
+        (side.slotFlags(deckIndex) & MatchSide.EVOLUTION_SLOT) != 0 && evolved != card
+            ? evolved.darkElixirCost()
+            : 0,
+        item.field() == EvolutionItem.EVOLVED,
+        item.field() == EvolutionItem.HERO);
   }
 }

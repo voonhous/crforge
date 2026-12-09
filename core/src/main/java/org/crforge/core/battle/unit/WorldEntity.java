@@ -22,6 +22,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AirToGround;
+import org.crforge.core.battle.action.AnimationModifier;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.Berserk;
@@ -30,6 +31,7 @@ import org.crforge.core.battle.action.BlowdartDamage;
 import org.crforge.core.battle.action.BurstAttack;
 import org.crforge.core.battle.action.DamageHeard;
 import org.crforge.core.battle.action.DamageType;
+import org.crforge.core.battle.action.ForcedAnimation;
 import org.crforge.core.battle.action.GhostEvo;
 import org.crforge.core.battle.action.GiantBufferBuff;
 import org.crforge.core.battle.action.GroundToAir;
@@ -823,9 +825,16 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
 
       @Override
       public void dealDamage(
-          TargetView target, int damage, int hitId, int directionX, int directionY) {
+          TargetView target,
+          int damage,
+          int hitId,
+          int directionX,
+          int directionY,
+          boolean special) {
         // Queued for the damage drain.
-        world.getHits().dealDirectHit(WorldEntity.this, target, damage, directionX, directionY);
+        world
+            .getHits()
+            .dealDirectHit(WorldEntity.this, target, damage, directionX, directionY, special);
       }
 
       @Override
@@ -870,8 +879,9 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       }
 
       @Override
-      public void areaDamage(int x, int y, int radius, int damage, int towerDamage, int hitId) {
-        damageArea(x, y, radius, damage, towerDamage, hitId);
+      public void areaDamage(
+          int x, int y, int radius, int damage, int towerDamage, int hitId, boolean special) {
+        damageArea(x, y, radius, damage, towerDamage, hitId, special);
       }
 
       @Override
@@ -1103,7 +1113,8 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * it collects: a dasher whose immunity after its dash still counts takes no share, even when its
    * own visit of the tick counts the immunity to 0 before the damage drain.
    */
-  private void damageArea(int x, int y, int radius, int damage, int towerDamage, int hitId) {
+  private void damageArea(
+      int x, int y, int radius, int damage, int towerDamage, int hitId, boolean special) {
     List<TargetView> entities = new ArrayList<>();
     for (WorldEntity entity : world.present()) {
       entities.add(entity.getTargetView());
@@ -1127,8 +1138,8 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
               public DamageResult damage(TargetView victim, int dealt, int id) {
                 return world
                     .getHits()
-                    .dealAreaDamage(
-                        WorldEntity.this, world.entityOf(victim.getEntity()), dealt, id);
+                    .dealAttackAreaDamage(
+                        WorldEntity.this, world.entityOf(victim.getEntity()), dealt, id, special);
               }
             });
     world.getEvents().areaDamaged(this, area, outcome);
@@ -2087,6 +2098,18 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     unit.resetRoute();
   }
 
+  /** Tells the battle's observers of a forced animation's run or stop on the entity. */
+  @Override
+  public void forcedAnimation(ForcedAnimation action) {
+    world.getEvents().forcedAnimation(this, action);
+  }
+
+  /** Tells the battle's observers of an animation modifier's set on the entity. */
+  @Override
+  public void animationModifier(AnimationModifier action) {
+    world.getEvents().animationModifier(this, action);
+  }
+
   /**
    * Starts an air-to-ground run on the entity, listed by the holder. A unit carrying riders is held
    * like any other: the run reads and moves only the unit it is on, and its riders, which nothing
@@ -2315,6 +2338,11 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   @Override
   public List<SpawnHost> spawnCharacters(SpawnArguments arguments) {
     return world.getSpawns().spawnCharacters(this, arguments);
+  }
+
+  @Override
+  public List<SpawnHost> spawnCharacters(SpawnArguments arguments, String row) {
+    return world.getSpawns().spawnCharacters(this, arguments, row);
   }
 
   @Override

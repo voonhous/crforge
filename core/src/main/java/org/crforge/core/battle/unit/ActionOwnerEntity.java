@@ -138,6 +138,11 @@ public final class ActionOwnerEntity extends BattleEntity implements ActionOwner
   }
 
   @Override
+  public List<SpawnHost> spawnCharacters(SpawnArguments arguments, String row) {
+    return world.getSpawns().spawnCharacters(this, arguments, row);
+  }
+
+  @Override
   public void handOverChampion(SpawnHost child) {
     world.handOverChampion(this, child);
   }

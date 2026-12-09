@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.deploy.CardPlacement;
 import org.crforge.core.battle.deploy.DeployCard;
+import org.crforge.core.battle.match.Hand;
 import org.crforge.core.battle.match.MatchCard;
 import org.crforge.core.pathfinding.grid.TileMap;
 import org.crforge.core.util.GameUnits;
@@ -31,11 +32,17 @@ import org.crforge.desktop.battle.DataVersions;
 import org.crforge.desktop.battle.LandingTiles;
 import org.crforge.desktop.model.ModelOpponent;
 import org.crforge.desktop.model.ModelView;
+import org.crforge.desktop.presentation.DeployAreas;
+import org.crforge.desktop.presentation.PresentationHost;
 import org.crforge.desktop.render.BattleRenderer;
 import org.crforge.desktop.render.BattleWorkspace;
 import org.crforge.desktop.render.ViewOrientation;
 import org.crforge.desktop.render.ViewState;
 import org.crforge.desktop.render.WorkspaceAction;
+import org.crforge.presentation.CardCommand;
+import org.crforge.presentation.DeployArea;
+import org.crforge.presentation.PlacementPreview;
+import org.crforge.presentation.PresentationPlugin;
 
 /**
  * Debug screen for visualizing a battle on the battle core: a Ladder battle between the decks of
@@ -88,6 +95,7 @@ public class DebugGameScreen implements Screen {
   private final DataVersions versions;
 
   private final BattleRenderer renderer;
+  private final PresentationHost presentation;
   private final OrthographicCamera camera;
   private final BattleWorkspace workspace;
   private InputAdapter controls;
@@ -119,6 +127,9 @@ public class DebugGameScreen implements Screen {
   private int selectedSlot = -1;
   private int selectedSide = -1;
 
+  /** Whether the left button is held from a press on the arena, for a plugin's drag. */
+  private boolean pressHeld;
+
   /**
    * A screen on the current tables of the given versions, starting with the given Ladder battle.
    *
@@ -128,6 +139,7 @@ public class DebugGameScreen implements Screen {
   public DebugGameScreen(DataVersions versions, BattleSession first) {
     this.versions = versions;
     this.renderer = new BattleRenderer();
+    this.presentation = PresentationHost.discover(renderer);
 
     this.camera = new OrthographicCamera();
 
@@ -136,6 +148,7 @@ public class DebugGameScreen implements Screen {
     workspace =
         new BattleWorkspace(
             camera, renderer, view, false, this::handleAction, this::selectCard, this::useAbility);
+    workspace.setEntityPick(presentation::entityAt);
     workspace.configureVersions(
         versions.versions(),
         versions.current().version(),
@@ -251,19 +264,47 @@ public class DebugGameScreen implements Screen {
           @Override
           public boolean mouseMoved(int screenX, int screenY) {
             updateHover(screenX, screenY);
+            pointerMoved(screenX, screenY);
             return false;
           }
 
           @Override
           public boolean touchDown(int screenX, int screenY, int pointer, int button) {
             if (button == Input.Buttons.LEFT) {
+              pressHeld = workspace.onArena(screenX, screenY);
               handleLeftClick(screenX, screenY);
             } else if (button == Input.Buttons.RIGHT) {
               deselect();
             }
             return true;
           }
+
+          @Override
+          public boolean touchDragged(int screenX, int screenY, int pointer) {
+            pointerMoved(screenX, screenY);
+            return false;
+          }
+
+          @Override
+          public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+            if (button != Input.Buttons.LEFT) {
+              return false;
+            }
+            boolean taken = askedOfHand(screenX, screenY, true);
+            pressHeld = false;
+            pointerMoved(screenX, screenY);
+            return taken;
+          }
         };
+  }
+
+  /**
+   * Tells a plugin that draws the hand where the pointer is ({@link
+   * PresentationPlugin#pointerMoved}), and whether the left button is held from a press on the
+   * arena.
+   */
+  private void pointerMoved(int screenX, int screenY) {
+    presentation.pointerMoved(screenX, Gdx.graphics.getHeight() - screenY, pressHeld);
   }
 
   private void updateHover(int screenX, int screenY) {
@@ -272,9 +313,9 @@ public class DebugGameScreen implements Screen {
       workspace.clearHover();
       return;
     }
+    workspace.hoverAt(screenX, screenY);
     touchPos.set(screenX, screenY, 0);
     workspace.unproject(touchPos);
-    workspace.hoverAt(touchPos.x, touchPos.y);
 
     // touchPos.y is world Y (0 is bottom of UI); the arena starts at BOTTOM_UI_HEIGHT. The view
     // maps the pixel back to the battle's tile: in the game's view of side 0 this screen draws,
@@ -290,19 +331,23 @@ public class DebugGameScreen implements Screen {
 
   /** Whether the hovered tile lies on the arena. */
   private boolean hoverOnArena() {
+    return onArena(hoverTileX, hoverTileY);
+  }
+
+  /** Whether a tile lies on the arena. */
+  private boolean onArena(int tileX, int tileY) {
     TileMap tileMap = session.getBattle().getWorld().getTileMap();
-    return hoverTileX >= 0
-        && hoverTileY >= 0
-        && hoverTileX < tileMap.widthUnits() / GameUnits.UNITS_PER_TILE
-        && hoverTileY < tileMap.heightUnits() / GameUnits.UNITS_PER_TILE;
+    return tileX >= 0
+        && tileY >= 0
+        && tileX < tileMap.widthUnits() / GameUnits.UNITS_PER_TILE
+        && tileY < tileMap.heightUnits() / GameUnits.UNITS_PER_TILE;
   }
 
   private void handleLeftClick(int screenX, int screenY) {
     if (!workspace.onArena(screenX, screenY)) return;
-    touchPos.set(screenX, screenY, 0);
-    workspace.unproject(touchPos);
+    if (askedOfHand(screenX, screenY, false)) return;
     if (workspace.isInspecting()) {
-      workspace.inspectAt(touchPos.x, touchPos.y);
+      workspace.inspectAt(screenX, screenY);
       return;
     }
 
@@ -311,17 +356,70 @@ public class DebugGameScreen implements Screen {
     if (selectedSlot < 0 || !hoverOnArena()) {
       return;
     }
+    playSelected(hoverTileX, hoverTileY);
+  }
+
+  /** Plays the selected card at a tile's centre, in game units; deselects it when it was given. */
+  private void playSelected(int tileX, int tileY) {
     boolean played =
         session.play(
-            selectedSide,
-            selectedSlot,
-            GameUnits.tileCenter(hoverTileX),
-            GameUnits.tileCenter(hoverTileY));
+            selectedSide, selectedSlot, GameUnits.tileCenter(tileX), GameUnits.tileCenter(tileY));
     logLatestMessage();
     if (played) {
       // Deselect after a play that was given (matches real CR)
       deselect();
     }
+  }
+
+  /**
+   * Carries out what a plugin that draws the hand asks of it for a press or a release on the arena
+   * ({@link PresentationPlugin#cardCommandAt}), as the hand buttons and arena clicks are carried
+   * out: a selection through {@link #selectCard}, a play through {@link #playSelected} at the tile
+   * holding the position. A play asked while inspecting is left to the inspect click.
+   *
+   * @return whether the plugin took the press or release: false leaves it to the screen
+   */
+  private boolean askedOfHand(int screenX, int screenY, boolean released) {
+    if (!workspace.onArena(screenX, screenY)) return false;
+    CardCommand command =
+        presentation.cardCommandAt(screenX, Gdx.graphics.getHeight() - screenY, released);
+    if (command == null || (command instanceof CardCommand.Play && workspace.isInspecting())) {
+      return false;
+    }
+    switch (command) {
+      case CardCommand.Select select -> {
+        if (select.side() < 0
+            || select.side() > 1
+            || select.slot() < 0
+            || select.slot() >= Hand.SLOTS) {
+          log.info(
+              "[tick {}] No hand slot {} of side {} to select",
+              session.tick(),
+              select.slot(),
+              select.side());
+        } else {
+          selectCard(select.side(), select.slot());
+        }
+      }
+      case CardCommand.Play play -> playAsked(play.x(), play.y());
+      case CardCommand.Deselect deselect -> deselect();
+    }
+    return true;
+  }
+
+  /** Plays the selected card at a battle position a plugin asked for, as a click on its tile. */
+  private void playAsked(float x, float y) {
+    if (selectedSlot < 0) {
+      log.info("[tick {}] No card selected to play", session.tick());
+      return;
+    }
+    int tileX = Float.isFinite(x) ? (int) Math.floor(x / GameUnits.UNITS_PER_TILE) : -1;
+    int tileY = Float.isFinite(y) ? (int) Math.floor(y / GameUnits.UNITS_PER_TILE) : -1;
+    if (!onArena(tileX, tileY)) {
+      log.info("[tick {}] No tile of the arena at {}, {} to play on", session.tick(), x, y);
+      return;
+    }
+    playSelected(tileX, tileY);
   }
 
   private void selectCard(int side, int slot) {
@@ -431,6 +529,7 @@ public class DebugGameScreen implements Screen {
     Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
     try {
+      presentation.follow(session);
       // Fixed timestep simulation: a frame covers several steps at high speeds and none at low
       // ones.
       if (!paused && session.getHalted() == null && !session.isOver()) {
@@ -513,7 +612,20 @@ public class DebugGameScreen implements Screen {
                   GameUnits.tileCenter(hoverTileX),
                   GameUnits.tileCenter(hoverTileY))
               : null;
-      renderer.render(
+      // Only a plugin is told the selected card's tiles and placement; the built-in visualizer
+      // draws its own deploy overlay and preview from the inputs.
+      DeployArea selectedArea = DeployArea.NONE;
+      PlacementPreview placement = PlacementPreview.NONE;
+      if (presentation.pluginDraws() && !workspace.isInspecting() && selectedSlot >= 0) {
+        selectedArea =
+            DeployAreas.of(
+                selectedSide,
+                landingTiles != null
+                    ? landingTiles
+                    : session.landingTiles(selectedSide, selectedSlot));
+        placement = previewing ? DeployAreas.of(hoverTileX, hoverTileY, preview) : placement;
+      }
+      presentation.present(
           frame,
           camera,
           new BattleRenderer.Inputs(
@@ -532,7 +644,8 @@ public class DebugGameScreen implements Screen {
               List.of(),
               List.of(versions.statusLine(), F_NOTE),
               view),
-          false);
+          workspace.presentContext(selectedArea, placement));
+      workspace.setDrawnArena(presentation.drawnArena());
       newAreaHits.clear();
       workspace.draw(delta);
     } catch (Exception e) {
@@ -630,6 +743,7 @@ public class DebugGameScreen implements Screen {
 
   @Override
   public void dispose() {
+    presentation.close();
     workspace.dispose();
     renderer.dispose();
   }

@@ -119,6 +119,7 @@ public final class CharacterSpawns {
     made.startDeployingAfterMorph();
     old.morphedAway();
     world.getEvents().morphed(old, made);
+    world.getEvents().characterMade(old, made, MakerKind.MORPH, 0, 1);
   }
 
   /**
@@ -232,6 +233,7 @@ public final class CharacterSpawns {
       cloneSpawn(spawner, spawned);
       world.getHolder().addRegistered(spawned);
       world.getEvents().characterSpawned(spawner, spawned, x, y);
+      world.getEvents().characterMade(spawner, spawned, MakerKind.SPAWN, i, count);
       // The spawner's last act on each child: its running actions hear of it.
       spawner.actions().childSpawned(spawned.getId());
     }
@@ -325,6 +327,7 @@ public final class CharacterSpawns {
     // With SpawnerAliveRequired the spawner's id is filed beside the child, which the fold reads.
     world.getHolder().addRegistered(spawned, buff.spawnerAliveRequired() ? spawner.getId() : 0);
     world.getEvents().characterSpawned(spawner, spawned, x, y);
+    world.getEvents().characterMade(spawner, spawned, MakerKind.BUFF_SPAWN, buff.name(), 0, 1);
   }
 
   /**
@@ -400,6 +403,7 @@ public final class CharacterSpawns {
       }
       world.getHolder().addRegistered(rider);
       world.getEvents().characterSpawned(parent, rider, x, y);
+      world.getEvents().characterMade(parent, rider, MakerKind.RIDER, i, count);
       rider.attachTo(parent, angle);
       world.getEvents().riderAttached(parent, rider, i, angle);
     }
@@ -506,6 +510,7 @@ public final class CharacterSpawns {
       spawned.startOnAdmission();
       world.getHolder().addRegistered(spawned);
       world.getEvents().characterSpawned(projectile, spawned, cx, cy);
+      world.getEvents().characterMade(projectile, spawned, MakerKind.IMPACT, i, count);
       // The relocation reads where the child stands after its registration visit, so the step
       // that visit took is kept, and runs only for a child on the ground (its height and height
       // offset).
@@ -608,6 +613,10 @@ public final class CharacterSpawns {
         spawned.startOnAdmission();
         world.getHolder().addRegistered(spawned);
         world.getEvents().characterSpawned(dying, spawned, x, y);
+        world
+            .getEvents()
+            .characterMade(
+                dying, spawned, MakerKind.BUFF_DEATH_SPAWN, buff.name(), i, buff.deathSpawnCount());
         made.add(spawned);
       }
       world.getEvents().buffDeathSpawn(dying, instance, made);
@@ -806,6 +815,7 @@ public final class CharacterSpawns {
         spawned.startSpawnImmunity();
       }
       world.getEvents().characterSpawned(dying, spawned, madeX, madeY);
+      world.getEvents().characterMade(dying, spawned, MakerKind.DEATH_SPAWN, i, count);
     }
   }
 
@@ -899,6 +909,7 @@ public final class CharacterSpawns {
     guard.faceToward(x, y);
     guard.deployAfterRegistration();
     world.getEvents().guardStarted(areaEffect, action.name(), phase, guard, x, behind, gx, gy);
+    world.getEvents().characterMade(areaEffect, guard, MakerKind.ACTION, action.name(), 0, 1);
   }
 
   /** The blocked cell value a warp's landing avoids: not placeable, and no lane. */
@@ -1117,6 +1128,19 @@ public final class CharacterSpawns {
    * @return the children, in the order they were made
    */
   public List<SpawnHost> spawnCharacters(SpawnHost source, SpawnArguments arguments) {
+    return spawnCharacters(source, arguments, "");
+  }
+
+  /**
+   * The spawner, as {@link #spawnCharacters(SpawnHost, SpawnArguments)}, told the spawn row it
+   * runs, which the observers hear with each child's making and which changes nothing it computes.
+   *
+   * @param source the object the children are spawned from
+   * @param arguments the block the row's perform works out
+   * @param row the spawn row's name, empty for none told
+   * @return the children, in the order they were made
+   */
+  public List<SpawnHost> spawnCharacters(SpawnHost source, SpawnArguments arguments, String row) {
     UnitData data = arguments.configuration();
     refuseUnestablished(source, arguments, data);
     // A character source's own row: its angle shift turns a ring, with the angle it faces, and its
@@ -1196,6 +1220,9 @@ public final class CharacterSpawns {
         child.startSpawnImmunity();
       }
       world.getEvents().characterSpawned(source, child, x, y);
+      world
+          .getEvents()
+          .characterMade((BattleEntity) source, child, MakerKind.ACTION, row, i, arguments.count());
       if (arguments.action() != null) {
         child
             .actionHolder()
@@ -1276,6 +1303,7 @@ public final class CharacterSpawns {
       child.startSpawnImmunity();
     }
     world.getEvents().characterSpawned(source, child, cx, cy);
+    world.getEvents().characterMade(source, child, MakerKind.ACTION, 0, 1);
   }
 
   /**
@@ -1333,6 +1361,7 @@ public final class CharacterSpawns {
       child.startSpawnImmunity();
     }
     world.getEvents().characterSpawned(unit, child, x, y);
+    world.getEvents().characterMade(unit, child, MakerKind.ABILITY, 0, 1);
   }
 
   /**
@@ -1382,8 +1411,10 @@ public final class CharacterSpawns {
    * @param areaEffect the area effect
    * @param angle the direction, in degrees
    * @param radius the radius of the area effect's hits now
+   * @param number its number among the spawns the area effect's life holds, from 0
+   * @param total how many spawns its life holds
    */
-  void areaSpawn(AreaEffectEntity areaEffect, int angle, int radius) {
+  void areaSpawn(AreaEffectEntity areaEffect, int angle, int radius, int number, int total) {
     AreaEffectData row = areaEffect.getData();
     UnitData data = spawnedRow(row.spawnCharacter());
     if (data.building()
@@ -1428,6 +1459,7 @@ public final class CharacterSpawns {
     child.markClone(null);
     world.getEvents().characterSpawned(areaEffect, child, x, y);
     world.getEvents().areaSpawned(areaEffect, child, retries, world.getRandom().getState());
+    world.getEvents().characterMade(areaEffect, child, MakerKind.SPAWN, number, total);
   }
 
   /**
@@ -1628,6 +1660,7 @@ public final class CharacterSpawns {
     child.faceToward(x, y);
     child.summonReveal();
     world.getEvents().ghostSummonSpawned(area, child);
+    world.getEvents().characterMade(area, child, MakerKind.ACTION, 0, 1);
   }
 
   /**
@@ -1693,6 +1726,7 @@ public final class CharacterSpawns {
     clone.startOnAdmission();
     world.getHolder().addRegistered(clone);
     world.getEvents().cloned(original, clone, instigator, visits);
+    world.getEvents().characterMade(instigator, clone, MakerKind.CLONE, 0, 1);
     clone.getBuffs().copyFrom(original.getBuffs());
     // The creator tells each run the unit lists of the clone, in their order; only an air-to-ground
     // run acts on it: it schedules its row on the clone with the unit as the cause, whose start

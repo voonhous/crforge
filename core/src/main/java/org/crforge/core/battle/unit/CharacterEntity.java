@@ -592,6 +592,11 @@ public class CharacterEntity extends WorldEntity {
               setter);
           world.getEvents().dashStarted(CharacterEntity.this, reference, fromX, fromY, x, y);
         }
+
+        @Override
+        public void windupStarted(int windupMs) {
+          world.getEvents().dashWindupStarted(CharacterEntity.this, windupMs);
+        }
       };
 
   /**
@@ -3349,7 +3354,9 @@ public class CharacterEntity extends WorldEntity {
                   + " no run holds");
         }
         hit = world.entityOf(reference.getEntity());
-        world.getHits().dealDirectHit(this, reference, damage, view.getDirX(), view.getDirY());
+        world
+            .getHits()
+            .dealDirectHit(this, reference, damage, view.getDirX(), view.getDirY(), true);
         t.clearAttack();
         t.setLoadTimerMs(data.loadTimeMs());
       }

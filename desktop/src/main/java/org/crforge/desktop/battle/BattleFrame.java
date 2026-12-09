@@ -21,11 +21,19 @@ import org.crforge.core.battle.unit.ChampionController;
  * @param entities every entity of the holder's live list in its own order, mapped to its kind;
  *     objects that stand nowhere on the arena are left out
  * @param sides side 0 then side 1 in a match; empty outside one
- * @param ended whether the match has ended
+ * @param ended whether the match has ended. The end freezes the match's timeline: the section and
+ *     {@code sectionLeftMs} stop, while {@code timeMs} keeps following the ticks
  * @param winner the winning side, or -1 for a draw, once the match has ended
  * @param over whether the battle has stopped stepping by its own rule
  * @param halted why the session stopped stepping on a refusal, or null
  * @param messages the session's latest messages, oldest first
+ * @param section the match timeline's current section, counted from 0; 0 outside a match
+ * @param sectionLeftMs the time left in that section in milliseconds, 0 for a section without a
+ *     length and outside a match
+ * @param endTimerMs the match's end timer: 0 until it ends, then rising
+ * @param tiebreakMs the tiebreaker's time: 0 until it begins, then rising
+ * @param nextCardCooldownMs the length a hand's refill countdown restarts at after filling a slot,
+ *     in milliseconds
  */
 public record BattleFrame(
     int tick,
@@ -38,7 +46,12 @@ public record BattleFrame(
     int winner,
     boolean over,
     String halted,
-    List<String> messages) {
+    List<String> messages,
+    int section,
+    int sectionLeftMs,
+    int endTimerMs,
+    int tiebreakMs,
+    int nextCardCooldownMs) {
 
   /**
    * One side of a match.
@@ -50,6 +63,9 @@ public record BattleFrame(
    * @param hand the four hand slots, null for an empty slot
    * @param next the card that refills the hand next, or null
    * @param abilities the king's two champion slots, null for a slot that follows no champion
+   * @param nextCardCooldownLeftMs what is left of the hand's refill countdown, in milliseconds: an
+   *     empty slot refills when it runs out. It also runs with a full hand, and a slot emptied with
+   *     it at 0 refills on its play's own step
    */
   public record SideView(
       int side,
@@ -58,19 +74,61 @@ public record BattleFrame(
       int crowns,
       List<CardView> hand,
       CardView next,
-      List<AbilityView> abilities) {}
+      List<AbilityView> abilities,
+      int nextCardCooldownLeftMs) {}
 
   /**
    * One card of a hand.
    *
    * @param name the card row name
-   * @param cost its cost in whole elixir
+   * @param cost its own row's cost in whole elixir, which need not be what a play of it spends: a
+   *     Mirror's play adds the card it repeats, and an evolved, hero or variant play costs its own
+   *     row or option
    * @param level the level its side plays it at, counted from 1 across all rarities
    * @param unavailableReason why selection is disabled, or null if available
-   * @param pending whether it has been played and waits for its play to run
+   * @param pending whether it was played through the session's commands, from the screen or by a
+   *     model playing its side, and waits for its play to run; a replay's queued plays never show
+   *     it
+   * @param evolutionCount the king's count for an evolution slot's card, 0 for any other: its plays
+   *     since its last evolved or hero play, up to its need
+   * @param evolutionNeed the count its evolved row asks for, 0 for a card outside an evolution slot
+   *     or without an evolved row; told for an evolution slot's card also in the hero slot
+   * @param evolved whether its next play is evolved
+   * @param hero whether its next play is its hero form: its card item carries the hero field
    */
   public record CardView(
-      String name, int cost, int level, boolean pending, String unavailableReason) {}
+      String name,
+      int cost,
+      int level,
+      boolean pending,
+      String unavailableReason,
+      int evolutionCount,
+      int evolutionNeed,
+      boolean evolved,
+      boolean hero) {
+
+    /** A card whose next play is not its hero form. */
+    public CardView(
+        String name,
+        int cost,
+        int level,
+        boolean pending,
+        String unavailableReason,
+        int evolutionCount,
+        int evolutionNeed,
+        boolean evolved) {
+      this(
+          name,
+          cost,
+          level,
+          pending,
+          unavailableReason,
+          evolutionCount,
+          evolutionNeed,
+          evolved,
+          false);
+    }
+  }
 
   /**
    * One champion slot of a king: the champion or hero it follows and its ability's button.

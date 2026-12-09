@@ -65,7 +65,7 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `TowerEntity` | a crown tower: targeting in slot 0, the state visit and the combat gate as the post-hook |
 | `UnitData` | the published columns of a unit, unconverted, its projectile row among them |
 | `AbilityData` | a unit's ability row: its cast, its trigger, the target it keeps, its action |
-| `WorldObserver` | what watches the arena from outside the tick: hits, areas, launches, impacts, removals, a king tower's activation |
+| `WorldObserver` | what watches the arena from outside the tick: hits, areas, launches, impacts, removals, a king tower's activation, deaths, an attack's hits as they land, the characters made outside a card play, a dash's wind-up, the forced animations run and stopped and the animation modifiers set; it is told and never read back |
 | `WorldEvents` | what the world tells its observers: every event, at the tick in progress, to each observer in the order it attached |
 | `ProjectileDeflection` | the deflection of projectiles by the area effects that deflect them: the tick's deflectors as the index lists them, the pass over a flying projectile's position and its aim, and the turn-around itself |
 | `HitQueue` | the battle's damage: every hit queued for the drain, the drain that deals them after the post-hooks in the order queued, each with its reflect, buff on damage and kill, and whether the damage queued for an entity will kill it |
@@ -135,7 +135,9 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `Kill` | schedules its kill action on its owner, then kills it with the cause as killer; refuses an area effect owner, which the game ends instead |
 | `DamageType` | the switches a typed hit's pipeline runs, and the actions it runs after a hit |
 | `DealDamage` | queues a typed hit on its owner, with the cause as its source |
-| `InertAction` | a row that changes nothing the simulation reads: an inert class, an effect or a forced animation; an effect that loops keeps a run |
+| `InertAction` | a row that changes nothing the simulation reads: an inert class or an effect; an effect that loops keeps a run |
+| `ForcedAnimation` | a forced animation's run or stop: changes nothing the simulation reads, keeps no run and only tells its owner, which tells the observers, as it starts |
+| `AnimationModifier` | an animation modifier's set: changes nothing the simulation reads, keeps no run and only tells its owner, which tells the observers, its Parameter and Value as it starts |
 | `PopBalloons` | the Skeleton Barrel's pop: a run stepped doing nothing, never finishing; a singleton's second start drops a container as an area effect |
 | `PlayAnimationIfHasTarget` | the Goblin Cage's shake: a run stepped doing nothing, never finishing |
 | `Berserk` | the Berserker's starting action: a run that sets the attack sequence index to 0 and flips it on every attack that lands |
@@ -238,7 +240,7 @@ The builder is strict. A column it neither reads nor knows to be presentation on
 - The presentation columns - art, texts, effects, shadows, animation, health bars - are classified by what they name.
 - A column whose role is not yet established would be carried unread as pending until a trace settles it, and none is now.
 
-Of the 946 rows of the data, 425 are built today. The rows that only show something - the four classes the runtime never reaches beyond scheduling, the effects, the forced animations and the animation modifiers - are built as inert actions. An effect whose flags loop it or tie its life to its run's keeps a run that never finishes by itself, and a row without a run never sets its tags.
+Of the 946 rows of the data, 425 are built today. The rows that only show something - the four classes the runtime never reaches beyond scheduling, the effects, the forced animations and the animation modifiers - change nothing the simulation reads. The four classes and the effects are built as inert actions; the forced animations and the animation modifiers are built as their own actions (`ForcedAnimation`, `AnimationModifier`), which also tell their owner as they start, so the battle's observers hear them. An effect whose flags loop it or tie its life to its run's keeps a run that never finishes by itself, and a row without a run never sets its tags.
 
 A battle is made on the tables. `Standard1v1Battle` takes them, and its world declares their variables and game tags and keeps the records and action rows its entities build from. A unit carries the names of its row's three hook actions - on starting, on death, on being killed - which nothing fires yet.
 

@@ -54,6 +54,7 @@ import org.crforge.core.pathfinding.GridUnitState;
  *     makes the body a box (its ProjectileRadius); 0 otherwise
  * @param bodyRadiusY the half height along the arena's length of that box (its ProjectileRadiusY);
  *     0 for a body that is a circle, a projectile without a body and anything but a projectile
+ * @param height a projectile's height above the ground, 0 otherwise
  * @param speed the distance a character's movement visit asked for in the last tick
  * @param grid a character's grid state, for the route overlay; null otherwise
  * @param meter the bar an action running on a character shows over it, such as the Royal Chef's
@@ -62,6 +63,16 @@ import org.crforge.core.pathfinding.GridUnitState;
  * @param role what a troop or building does in a fight, read from its row, for its role icon;
  *     {@link UnitRole#NONE} for towers and non-characters
  * @param bar what a character's bar shows: its health, a timer, or nothing (see {@link Bar})
+ * @param attack a character's attack timing as its targeting holds it, copied after the step;
+ *     {@link Attack#NONE} otherwise
+ * @param charge a character's charge as its movement component and tags hold it, copied after the
+ *     step; {@link Charge#NONE} otherwise
+ * @param carrierId the id of the character a rider is attached to (its spawner's row attaches its
+ *     children), until that character leaves; {@link #NO_CARRIER} otherwise
+ * @param warping whether a character's WARP tag bit is set after the step: each step of a warp's
+ *     flight that moves it raises it for the next step; false otherwise
+ * @param leap a character's height and dash timers as the battle holds them after the step; {@link
+ *     Leap#NONE} otherwise
  */
 public record EntityView(
     int id,
@@ -96,15 +107,348 @@ public record EntityView(
     int radiusY,
     int bodyRadius,
     int bodyRadiusY,
+    int height,
     int speed,
     GridUnitState grid,
     ActionMeter meter,
     List<UnitStatus> statuses,
     UnitRole role,
-    Bar bar) {
+    Bar bar,
+    Attack attack,
+    Charge charge,
+    int carrierId,
+    boolean warping,
+    Leap leap) {
+
+  /** The carrier id of an entity attached to nothing. */
+  public static final int NO_CARRIER = -1;
 
   public EntityView {
     statuses = List.copyOf(statuses);
+    leap = leap == null ? Leap.NONE : leap;
+  }
+
+  /** A view of an entity on the ground with no dash timers ({@link Leap#NONE}). */
+  public EntityView(
+      int id,
+      Kind kind,
+      int side,
+      String name,
+      int level,
+      int x,
+      int y,
+      int radius,
+      int hitPoints,
+      int maxHitPoints,
+      int shield,
+      int maxShield,
+      boolean air,
+      boolean king,
+      int state,
+      boolean deploying,
+      boolean hidden,
+      int range,
+      int minimumRange,
+      int sightRange,
+      boolean hasTarget,
+      int targetX,
+      int targetY,
+      int headingX,
+      int headingY,
+      int lifeMs,
+      int lifetimeMs,
+      int aimX,
+      int aimY,
+      int radiusY,
+      int bodyRadius,
+      int bodyRadiusY,
+      int height,
+      int speed,
+      GridUnitState grid,
+      ActionMeter meter,
+      List<UnitStatus> statuses,
+      UnitRole role,
+      Bar bar,
+      Attack attack,
+      Charge charge,
+      int carrierId,
+      boolean warping) {
+    this(
+        id,
+        kind,
+        side,
+        name,
+        level,
+        x,
+        y,
+        radius,
+        hitPoints,
+        maxHitPoints,
+        shield,
+        maxShield,
+        air,
+        king,
+        state,
+        deploying,
+        hidden,
+        range,
+        minimumRange,
+        sightRange,
+        hasTarget,
+        targetX,
+        targetY,
+        headingX,
+        headingY,
+        lifeMs,
+        lifetimeMs,
+        aimX,
+        aimY,
+        radiusY,
+        bodyRadius,
+        bodyRadiusY,
+        height,
+        speed,
+        grid,
+        meter,
+        statuses,
+        role,
+        bar,
+        attack,
+        charge,
+        carrierId,
+        warping,
+        Leap.NONE);
+  }
+
+  /** A view of an entity whose WARP tag bit is not set. */
+  public EntityView(
+      int id,
+      Kind kind,
+      int side,
+      String name,
+      int level,
+      int x,
+      int y,
+      int radius,
+      int hitPoints,
+      int maxHitPoints,
+      int shield,
+      int maxShield,
+      boolean air,
+      boolean king,
+      int state,
+      boolean deploying,
+      boolean hidden,
+      int range,
+      int minimumRange,
+      int sightRange,
+      boolean hasTarget,
+      int targetX,
+      int targetY,
+      int headingX,
+      int headingY,
+      int lifeMs,
+      int lifetimeMs,
+      int aimX,
+      int aimY,
+      int radiusY,
+      int bodyRadius,
+      int bodyRadiusY,
+      int height,
+      int speed,
+      GridUnitState grid,
+      ActionMeter meter,
+      List<UnitStatus> statuses,
+      UnitRole role,
+      Bar bar,
+      Attack attack,
+      Charge charge,
+      int carrierId) {
+    this(
+        id,
+        kind,
+        side,
+        name,
+        level,
+        x,
+        y,
+        radius,
+        hitPoints,
+        maxHitPoints,
+        shield,
+        maxShield,
+        air,
+        king,
+        state,
+        deploying,
+        hidden,
+        range,
+        minimumRange,
+        sightRange,
+        hasTarget,
+        targetX,
+        targetY,
+        headingX,
+        headingY,
+        lifeMs,
+        lifetimeMs,
+        aimX,
+        aimY,
+        radiusY,
+        bodyRadius,
+        bodyRadiusY,
+        height,
+        speed,
+        grid,
+        meter,
+        statuses,
+        role,
+        bar,
+        attack,
+        charge,
+        carrierId,
+        false);
+  }
+
+  /** A view of an entity attached to nothing ({@link #NO_CARRIER}). */
+  public EntityView(
+      int id,
+      Kind kind,
+      int side,
+      String name,
+      int level,
+      int x,
+      int y,
+      int radius,
+      int hitPoints,
+      int maxHitPoints,
+      int shield,
+      int maxShield,
+      boolean air,
+      boolean king,
+      int state,
+      boolean deploying,
+      boolean hidden,
+      int range,
+      int minimumRange,
+      int sightRange,
+      boolean hasTarget,
+      int targetX,
+      int targetY,
+      int headingX,
+      int headingY,
+      int lifeMs,
+      int lifetimeMs,
+      int aimX,
+      int aimY,
+      int radiusY,
+      int bodyRadius,
+      int bodyRadiusY,
+      int height,
+      int speed,
+      GridUnitState grid,
+      ActionMeter meter,
+      List<UnitStatus> statuses,
+      UnitRole role,
+      Bar bar,
+      Attack attack,
+      Charge charge) {
+    this(
+        id,
+        kind,
+        side,
+        name,
+        level,
+        x,
+        y,
+        radius,
+        hitPoints,
+        maxHitPoints,
+        shield,
+        maxShield,
+        air,
+        king,
+        state,
+        deploying,
+        hidden,
+        range,
+        minimumRange,
+        sightRange,
+        hasTarget,
+        targetX,
+        targetY,
+        headingX,
+        headingY,
+        lifeMs,
+        lifetimeMs,
+        aimX,
+        aimY,
+        radiusY,
+        bodyRadius,
+        bodyRadiusY,
+        height,
+        speed,
+        grid,
+        meter,
+        statuses,
+        role,
+        bar,
+        attack,
+        charge,
+        NO_CARRIER,
+        false);
+  }
+
+  /**
+   * A character's attack timing, copied from its targeting component and columns. All times are
+   * milliseconds.
+   *
+   * @param timerMs the attack timer: the attack time elapsed, 0 while no attack runs
+   * @param loadTimerMs the load countdown: how much of the wind-up is still to run
+   * @param startDelayMs how long the attack timer is still held at 0 by a sequence step's start
+   *     delay
+   * @param hitSpeedMs the hit speed the timer is counted against
+   * @param loadTimeMs the wind-up the battle holds before a hit
+   * @param sequenceIndex the index of the active attack sequence step, or -1 for none
+   */
+  public record Attack(
+      int timerMs,
+      int loadTimerMs,
+      int startDelayMs,
+      int hitSpeedMs,
+      int loadTimeMs,
+      int sequenceIndex) {
+
+    /** No attack timing: a projectile's or area effect's. */
+    public static final Attack NONE = new Attack(0, 0, 0, 0, 0, -1);
+  }
+
+  /**
+   * A character's height and dash timers, copied after the step.
+   *
+   * @param height its own height and its height offset together, the height the contact passes
+   *     compare: a flyer's flying height, a constant-time dash's arc, a river jump's samples
+   * @param windupMs its targeting component's dash wind-up timer
+   * @param flightTimeLeftMs its movement component's dash time, for a constant-time dash
+   * @param landingHoldMs its landing hold after a dash, for a row with a dash landing time
+   */
+  public record Leap(int height, int windupMs, int flightTimeLeftMs, int landingHoldMs) {
+
+    /** Anything but a character: on the ground, no dash timer. */
+    public static final Leap NONE = new Leap(0, 0, 0, 0);
+  }
+
+  /**
+   * A character's charge.
+   *
+   * @param progress the movement component's charge progress: -1 while no charge is in progress or
+   *     its movement component is off, else 0 rising toward 10000, complete at 10000 or more
+   * @param charging whether its CHARGING tag bit is set
+   */
+  public record Charge(int progress, boolean charging) {
+
+    /** No charge: anything but a character, or a character with none in progress. */
+    public static final Charge NONE = new Charge(-1, false);
   }
 
   public boolean hasStatus(UnitStatus.Kind kind) {

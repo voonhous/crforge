@@ -112,6 +112,32 @@ public interface WorldObserver {
   default void entityRemoved(int tick, WorldEntity removed) {}
 
   /**
+   * A hit took an entity's last hit points, as its death handler starts: told before the death does
+   * anything, at the position it dies at. The deaths without a death handler have hooks of their
+   * own: {@link #decayDied}, {@link #diedAtRemoval} and {@link #parentLeft}.
+   *
+   * @param tick the tick it died in
+   * @param dying the entity
+   * @param attacker what killed it, the entity itself for one that killed itself, or null for
+   *     nothing
+   */
+  default void entityDied(int tick, WorldEntity dying, BattleEntity attacker) {}
+
+  /**
+   * An attack's own hit landed on a victim, at the damage drain: a targeting visit's direct hit, a
+   * dash landing's, or one victim's share of the area of either. A projectile's hit, an action's, a
+   * death's area and a hit a guard turned away are not told here.
+   *
+   * @param tick the tick it landed in
+   * @param attacker the entity whose hit it is
+   * @param victim the entity it landed on
+   * @param special true for a special hit: a loaded or charged special, a complete charge's hit or
+   *     a dash landing's
+   */
+  default void attackHitLanded(
+      int tick, WorldEntity attacker, WorldEntity victim, boolean special) {}
+
+  /**
    * A spawned child was linked into its source's group, right after the source, so the group reads
    * newest first.
    *
@@ -500,6 +526,57 @@ public interface WorldObserver {
    */
   default void characterSpawned(
       int tick, SpawnHost source, CharacterEntity child, int createdX, int createdY) {}
+
+  /**
+   * A character was made outside a card play: by a spawner, a death, an action, an ability, a
+   * projectile's impact, a Clone or a morph. Told once for each character, as its making is done
+   * and after the making's own tell ({@link #characterSpawned}, {@link #morphed}, {@link #cloned},
+   * {@link #ghostSummonSpawned}). It changes nothing the battle computes.
+   *
+   * <p>A batch is what one making makes at once: one firing of a spawner, one death spawn row, one
+   * spawn row's run, one impact. An area effect's spawner makes one character at a time over its
+   * life; each is told by its number among the spawns that life holds. A making of a single
+   * character is a batch of one.
+   *
+   * @param tick the battle tick
+   * @param maker what made it: the spawner, the dying object, the action's owner, the unit whose
+   *     ability fired, the projectile, the Clone's area effect or the unit morphed. A carrier makes
+   *     its riders in a card play before the holder gives it its id, so its id is read later
+   * @param child the character, with its id
+   * @param kind how it was made
+   * @param index its index in its batch, from 0, in the order the batch was made
+   * @param count how many characters its batch makes
+   */
+  default void characterMade(
+      int tick, BattleEntity maker, CharacterEntity child, MakerKind kind, int index, int count) {}
+
+  /**
+   * A character was made outside a card play, with the row the making ran beyond the maker's own:
+   * as {@link #characterMade(int, BattleEntity, CharacterEntity, MakerKind, int, int)}, which this
+   * calls by default, so an observer that overrides only that one still hears every making.
+   *
+   * @param tick the battle tick
+   * @param maker what made it
+   * @param child the character, with its id
+   * @param kind how it was made
+   * @param row the row the making ran: for {@link MakerKind#ACTION}, the spawn row (an {@code
+   *     ActionSpawn}) or guard spawn row the object ran; for {@link MakerKind#BUFF_SPAWN} and
+   *     {@link MakerKind#BUFF_DEATH_SPAWN}, the buff's row. Empty for any other making, and for an
+   *     {@link MakerKind#ACTION} making whose run does not hand its row to the spawn (a Goblin
+   *     Hut's life state, a summon on an area effect)
+   * @param index its index in its batch, from 0, in the order the batch was made
+   * @param count how many characters its batch makes
+   */
+  default void characterMade(
+      int tick,
+      BattleEntity maker,
+      CharacterEntity child,
+      MakerKind kind,
+      String row,
+      int index,
+      int count) {
+    characterMade(tick, maker, child, kind, index, count);
+  }
 
   /**
    * A run started or stopped listening for destroyed objects.
@@ -1461,6 +1538,60 @@ public interface WorldObserver {
    */
   default void dashLanded(
       int tick, CharacterEntity unit, WorldEntity hit, int damage, boolean area) {}
+
+  /**
+   * A unit's targeting visit, with its reference in dash range, loaded its dash wind-up timer from
+   * a timer at or under 0: a wind-up starts. A wind-up that runs from a timer the dash's start
+   * reloaded (a row with no dash landing time) tells none.
+   *
+   * @param tick the battle tick
+   * @param unit the unit
+   * @param windupMs the wind-up the timer was loaded with, in milliseconds (the row's dash
+   *     cooldown)
+   */
+  default void dashWindupStarted(int tick, CharacterEntity unit, int windupMs) {}
+
+  /**
+   * A forced animation's run (ActionRunForcedAnimationOnce) started on an entity. It changes
+   * nothing the simulation reads.
+   *
+   * @param tick the battle tick
+   * @param entity the entity the row ran on
+   * @param action the row's name
+   * @param customState the row's CustomStateNumber, 0 when the row gives none
+   * @param playbackDurationMs the row's PlaybackDuration in milliseconds, 0 when it gives none
+   * @param forcedDurationMs the row's ForcedDuration in milliseconds, 0 when it gives none
+   */
+  default void forcedAnimationRun(
+      int tick,
+      BattleEntity entity,
+      String action,
+      int customState,
+      int playbackDurationMs,
+      int forcedDurationMs) {}
+
+  /**
+   * A forced animation's stop (ActionStopForcedAnimation) started on an entity. It changes nothing
+   * the simulation reads.
+   *
+   * @param tick the battle tick
+   * @param entity the entity the row ran on
+   * @param action the row's name
+   */
+  default void forcedAnimationStopped(int tick, BattleEntity entity, String action) {}
+
+  /**
+   * An animation modifier's set (ActionSetAnimationModifier) started on an entity: the value an int
+   * animation parameter of the entity is to hold. It changes nothing the simulation reads.
+   *
+   * @param tick the battle tick
+   * @param entity the entity the row ran on
+   * @param action the row's name
+   * @param parameter the row's Parameter, the parameter's name
+   * @param value the row's Value, 0 when it gives none
+   */
+  default void animationModifierSet(
+      int tick, BattleEntity entity, String action, String parameter, int value) {}
 
   /**
    * A projectile's impact made the area effect its row names, at the impact point.
