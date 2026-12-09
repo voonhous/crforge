@@ -2043,9 +2043,13 @@ public final class ActionRows {
     }
 
     /**
-     * The columns every row shares. An effect row that sets no tags and is no singleton changes
-     * nothing while its run is listed, so its stop condition only decides when a run that changes
-     * nothing ends: it is not compiled, and may ask what the object it runs on does not answer.
+     * The columns every row shares. The stop condition is compiled for every row, a lasting effect
+     * row's too: the game's loader of every action class reads it into the shared columns, and its
+     * run pass asks it of every listed run. An effect run changes nothing the battle reads while it
+     * is listed, but the run it stops leaves the holder with the last run moved into its place, so
+     * its stop changes the order the holder steps its other runs in. Only an effect row built for a
+     * binding that does not ask effect stops (the Goblinstein tether's activation effects, see
+     * {@link ActionBinding#withoutEffectStops}) leaves its stop condition out.
      */
     private ActionRow shared(GameAction row) {
       JsonNode f = row.fields();
@@ -2056,8 +2060,9 @@ public final class ActionRows {
             row.name()
                 + " chains NextAction back to itself, which the loader clears, not modelled");
       }
-      boolean bareEffect =
-          row.classType().equals("ActionPlayEffect")
+      boolean stopLeftOut =
+          !binding.asksEffectStops()
+              && row.classType().equals("ActionPlayEffect")
               && !bool(f, "Singleton", false)
               && text(f, "GameTagsToSet", "").isEmpty();
       return ActionRow.builder()
@@ -2069,7 +2074,7 @@ public final class ActionRows {
           .nextActionWait(bool(f, "NextActionWait", false))
           .tags(f.has("GameTagsToSet") ? tagMask(f.get("GameTagsToSet").asText()) : 0)
           .executeIf(expression(f.get("ExecuteIfTrue")))
-          .forceStopIf(bareEffect ? null : expression(f.get("ForceStopIfTrue")))
+          .forceStopIf(stopLeftOut ? null : expression(f.get("ForceStopIfTrue")))
           .pausedIf(expression(f.get("ActionPausedIfTrue")))
           .abortIfInstigatorDies(bool(f, "AbortIfInstigatorDies", true))
           .build();

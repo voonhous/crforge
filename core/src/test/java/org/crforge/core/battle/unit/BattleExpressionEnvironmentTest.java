@@ -257,9 +257,53 @@ class BattleExpressionEnvironmentTest {
     BattleExpressionEnvironment environment =
         new BattleExpressionEnvironment(king, match.getWorld());
 
-    assertThatThrownBy(() -> environment.call(BattleFunctions.id("should_hide"), new int[0]))
+    assertThatThrownBy(() -> environment.call(BattleFunctions.id("group_count"), new int[0]))
         .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("should_hide");
+        .hasMessageContaining("group_count");
+  }
+
+  @Test
+  @DisplayName(
+      "should_hide answers 1 for a character whose row hides when it does not attack, but while"
+          + " it attacks or deploys; 0 for a row that does not hide and for a tower")
+  void shouldHideReadsTheRowAndTheState(@TempDir Path folder) throws IOException {
+    GameTables hiding =
+        GameData.altered(
+            folder,
+            "characters",
+            rows -> GameData.columns(rows, "Knight").put("HidesWhenNotAttacking", true));
+    int shouldHide = BattleFunctions.id("should_hide");
+    for (boolean hides : new boolean[] {true, false}) {
+      Standard1v1Battle match = new Standard1v1Battle(hides ? hiding : GameData.tables());
+      CharacterEntity knight =
+          match.deploy(
+              0,
+              match.getWorld().getRecords().unit("Knight"),
+              Standard1v1Battle.DEFAULT_LEVEL,
+              0,
+              3500,
+              10000);
+      assertThat(knight.getData().hidesWhenNotAttacking()).isEqualTo(hides);
+      BattleExpressionEnvironment environment =
+          new BattleExpressionEnvironment(knight, match.getWorld());
+      int expected = hides ? 1 : 0;
+      knight.getView().setState(GridEntityState.DEPLOYING);
+      assertThat(environment.call(shouldHide, new int[0])).as("deploying").isZero();
+      knight.getView().setState(GridEntityState.ATTACKING);
+      assertThat(environment.call(shouldHide, new int[0])).as("attacking").isZero();
+      for (int state :
+          new int[] {GridEntityState.STANDING, GridEntityState.MOVING, GridEntityState.DASHING}) {
+        knight.getView().setState(state);
+        assertThat(environment.call(shouldHide, new int[0]))
+            .as("state %d, hides %s", state, hides)
+            .isEqualTo(expected);
+      }
+      TowerEntity king = BattleTowers.towerNamed(match.getBattle(), "KingTower_1_0");
+      assertThat(
+              new BattleExpressionEnvironment(king, match.getWorld()).call(shouldHide, new int[0]))
+          .as("a tower")
+          .isZero();
+    }
   }
 
   @Test

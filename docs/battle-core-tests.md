@@ -29,6 +29,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - `map_width` and `map_height`
   - a character or building row's name as its global id, with `has_data` holding on that row alone and a negative id answering 0 by name
   - `is_moving` answering 1 for a walking character only - not while it deploys, under NO_MOVE, with its movement component off or for a tower
+  - `should_hide` answering 1 for a character whose row hides when it does not attack, in any state but attacking and deploying, and 0 for a row that does not hide and for a tower
 - `BattleCardPlayTest` holds the stamp of a player's play and the twenty ticks it waits, and refuses a card whose unit has a starting action.
 - `BattleRecordsTest` holds the mass a row is loaded at, which a tower's push on a unit in contact with it reads: a crown tower's worked out from its collision radius, as its row writes none, and every mass held between 1 and 20.
 - `PushbackRequestTest` holds the pushback request and its setter to 2000 recorded cases: the gates and what lifts them, the distance capped or less the separation, a longer pushback kept, the budget, the target and the zero vector.
@@ -416,6 +417,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - A captured Goblin answers hidden from the tick after its hiding run first sets the tag to the tick after the snowball leaves.
   - A captured Goblin held in a jump, or dashing under a row with a jump height, when its drag completes is put down on the ground and asked to stand. Dashing under a row with no jump height it is left as it is.
 - `ActionRowsTest` reads the roll's, the capture's, the hide's and the wait's columns, and a hide stopping with its hider when its row leaves it empty. Its refusals: the evolved Goblin Cage's capture, a drag delay, a capture without its buff and a roll without its buff. Every row of the actions table is built or refused by name.
+- `ActionRowsTest` and `BattleEffectStopGateTest` hold a looping effect's stop condition: compiled, but not for a binding that leaves effect stops out (the Goblinstein tether's activation effects), and a run it stops leaving the holder with the last run moved into its place, which changes the order the other runs step in. The reference battle `enchant-visual-stop-v1/enchant_visual_stop_valkyrie_hero_captured` holds it in a battle.
 - `SnowballRollDeflectTest` holds the evolved Snowball's rolling snowball rolling into an enemy Monk's Deflect: it takes the Monk's side with one deflection counted, and rolls back from where it turned by the rest of its distance. Turned back and forth between two Monks of either side, the third deflection releases it where it stands.
 - `BattleGoblinCageEvoTest` holds the evolved Goblin Cage's capture where the references do not take it:
   - A Giant captured with the capture buff, the cage its parent and source at its level, put on the cage's point hidden, hit once per hit frequency at the cage's level, and walking on once the cage's life ends and the buff leaves with it.
