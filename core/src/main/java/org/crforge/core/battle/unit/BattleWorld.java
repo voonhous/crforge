@@ -1749,8 +1749,14 @@ public class BattleWorld implements HolderPasses {
       binding = binding(unit);
       holder = unit.actionHolder();
     }
+    // The activation effects stop on the tags the tether sets on its two ends while it lasts,
+    // which the battle does not set yet: their stop conditions are not asked, and the effects'
+    // runs stay listed.
     holder.schedule(
-        actions.build(row, binding), ActionHolder.OWN_DELAY, false, owner.actionHolder());
+        actions.build(row, ActionBinding.withoutEffectStops(binding)),
+        ActionHolder.OWN_DELAY,
+        false,
+        owner.actionHolder());
     events.tetherActivated(owner, target, row);
   }
 

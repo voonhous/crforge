@@ -1765,6 +1765,52 @@ class ActionRowsTest {
   }
 
   @Test
+  @DisplayName(
+      "a lasting effect row's stop condition is compiled, but for a binding that leaves effect"
+          + " stops out")
+  void aLastingEffectsStopConditionIsCompiled(@TempDir Path folder) throws IOException {
+    String name = "Test_lasting_effect_stop";
+    GameTables tables =
+        GameData.altered(
+            folder,
+            "actions",
+            rows -> {
+              ObjectNode row = rows.putObject(name);
+              row.put("class", "LogicActionPlayEffectData");
+              row.put("ClassType", "ActionPlayEffect");
+              ObjectNode fields = row.putObject("fields");
+              fields.put("ClassType", "ActionPlayEffect");
+              fields.put("Effect", "test_effect");
+              fields.put("EffectFlags", "Looping");
+              fields.put("ForceStopIfTrue", "1");
+            });
+    ActionRows rows = new ActionRows(tables, new BattleRecords(tables));
+    ActionBinding stopping =
+        new ActionBinding() {
+          @Override
+          public IntSupplier expression(String text) {
+            return () -> Integer.parseInt(text);
+          }
+
+          @Override
+          public int variableKey(String variable) {
+            return variable.hashCode();
+          }
+
+          @Override
+          public LongSupplier tags() {
+            return () -> 0;
+          }
+        };
+    IntSupplier gate = rows.build(name, stopping).forceStopIf();
+    assertThat(gate).as("the stop condition is compiled").isNotNull();
+    assertThat(gate.getAsInt()).isEqualTo(1);
+    assertThat(rows.build(name, ActionBinding.withoutEffectStops(stopping)).forceStopIf())
+        .as("left out for a binding that does not ask effect stops")
+        .isNull();
+  }
+
+  @Test
   @DisplayName("an effect row without a lasting flag has no run, so a tag it names never applies")
   void aPlainEffectHasNoRun() {
     ActionHolder plain = new ActionHolder();

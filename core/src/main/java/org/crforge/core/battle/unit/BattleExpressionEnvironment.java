@@ -145,6 +145,7 @@ final class BattleExpressionEnvironment implements ExpressionEnvironment {
       BattleFunctions.id("is_active_or_secondary_champion");
   private static final int IS_CHAMPION = BattleFunctions.id("is_champion");
   private static final int IS_DEPLOYING = BattleFunctions.id("is_deploying");
+  private static final int SHOULD_HIDE = BattleFunctions.id("should_hide");
   private static final int IS_COMBAT_ENABLED = BattleFunctions.id("is_combat_enabled");
   private static final int ABILITY_CHARGES_LEFT = BattleFunctions.id("ability_charges_left");
   private static final int IS_VALID_POSITION = BattleFunctions.id("is_valid_position");
@@ -422,6 +423,16 @@ final class BattleExpressionEnvironment implements ExpressionEnvironment {
       return context instanceof CharacterEntity character && world.followedChampion(character)
           ? 1
           : 0;
+    }
+    if (id == SHOULD_HIDE) {
+      // A character whose row hides when it does not attack, in any state but attacking and
+      // deploying; any other object answers 0. The evolved Tesla's charging effect stops on it.
+      if (!(context instanceof CharacterEntity character)
+          || !character.getData().hidesWhenNotAttacking()) {
+        return 0;
+      }
+      int state = character.getView().getState();
+      return state != GridEntityState.ATTACKING && state != GridEntityState.DEPLOYING ? 1 : 0;
     }
     if (id == IS_DEPLOYING) {
       // A character in the deploying state; any other object answers 0.

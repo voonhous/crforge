@@ -265,7 +265,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   On client 17.456 the pass scales TetherDamage and TetherCrownTowerDamage at the level and rarity of the unit the area effect follows, the doctor, as it stands at each pass. So a doctor that a level-changing action lowered after its area effect was made (an evolved Electro Giant's pulse) hits for the lower level. On client 16.635.13 (data version 16.635.8) the pass scales them at the area effect's own level and rarity, set when it was made.
 
-  The tags the tether sets on both ends are read by no battle code and are not set.
+  The tags the tether sets on both ends are not set. The tether's two activation effects stop on them (`UNIT_CUSTOM_TAG_1() == false`), so their stop conditions are not asked and their runs stay listed; every other looping effect's stop condition is asked.
 
   When the connected unit leaves, the run makes dead_goblinstein at its point, once, for the area effect's side and at its level, the area effect its parent, and holds it, so a later tether runs to it. It never hits, and its looping effect only shows something.
 
