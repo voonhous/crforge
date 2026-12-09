@@ -1859,7 +1859,8 @@ public class CharacterEntity extends WorldEntity {
    * actions move, and in a sequence of one beside the row's own projectile; one with a projectile,
    * in a continuous-damage attacker's or on a charging row is refused, and in a sequence of one
    * also on a multi-target attacker or beside a buff on damage, which the hit would apply only
-   * without a projectile.
+   * without a projectile. An entry's DamageSpecialOverride is established for a charged hit only,
+   * so one on a unit that loads a special attack is refused.
    */
   private static void refuseAttack(UnitData data) {
     AttackSequence sequence = data.attackSequence();
@@ -1901,6 +1902,17 @@ public class CharacterEntity extends WorldEntity {
     }
     if (refused == null && data.chargeRange() != 0 && data.hasProjectile()) {
       refused = "a charge on a unit that fires, whose charged shot is not established";
+    }
+    // An entry's DamageSpecialOverride replaces the damage of a loaded special hit too, whose
+    // special damage the battle does not model; only a charged hit's is.
+    if (refused == null && data.specialRange() != 0) {
+      for (AttackSequence.Entry entry : sequence.entries()) {
+        if (entry.damageSpecialOverride() >= 0) {
+          refused =
+              "an attack sequence entry's DamageSpecialOverride on a unit that loads a special"
+                  + " attack, whose special hit's damage is not established";
+        }
+      }
     }
     if (refused != null) {
       throw new UnsupportedOperationException(data.name() + " has " + refused + ", not modelled");
@@ -3842,12 +3854,25 @@ public class CharacterEntity extends WorldEntity {
     return isActive(MOVEMENT_SLOT) ? unit.movement().getChargeProgress() : HitQueries.NO_CHARGE;
   }
 
-  /** The damage of the character's charged hit: its row's special damage at its level. */
+  /**
+   * The damage of the character's charged hit at its level: the DamageSpecialOverride of the attack
+   * sequence entry the index selects, at any length of the order, when it is 0 or more; otherwise
+   * its row's special damage. Both scale alike, as a card's damage by the row's rarity.
+   */
   @Override
   protected int chargedDamage() {
+    int base = getData().damageSpecial();
+    AttackSequence sequence = getData().attackSequence();
+    int index = getTargeting().getAttackSequenceIndex();
+    if (index >= 0 && index < sequence.order().size() && !sequence.entries().isEmpty()) {
+      int override = sequence.entryAt(index).damageSpecialOverride();
+      if (override >= 0) {
+        base = override;
+      }
+    }
     return LevelScaling.scale(
         ScalingGlobals.standard(),
-        getData().damageSpecial(),
+        base,
         getPackedLevel(),
         ScalingMode.CARD_DAMAGE,
         getData().rarity());

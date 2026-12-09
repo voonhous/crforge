@@ -228,6 +228,11 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - An index-setting action storing only below the order's length.
   - `target_in_range` against the target's edge, the argument and the unit's own radius.
   - A timer-driven sequence refused.
+- `BattleAttackSequenceFollowUpTest` holds an attack sequence entry's additional attack action and DamageSpecialOverride on a Prince that keeps its charge after each hit:
+  - The first entry's action moving the index after the hit, so its first charged hit deals the row's DamageSpecial and the next ones the second entry's override.
+  - An entry the index never selects, whose override is not read.
+  - A list of one entry, whose override is read from the first charged hit.
+  - Refused: an entry whose normal and special additional actions differ, or name an action of a class whose run after a hit is not established.
 - `BattleDeathHookTest` holds a death's hooks on the Tombstone:
   - A unit killed by another schedules its death action and then its killed action, with the killer as their cause, and both run in the next pending pass.
   - A unit that kills itself schedules its death action alone.
