@@ -291,6 +291,10 @@ These are supplied answers, recorded on the classes that carry them and listed h
   - a variant card's play heard by a listener whose count is below its cost, whose elixir added to the count is not established
   - an inline starting action other than a bare Berserker's or a bare spawn of an area effect
 
+- The Barbarian King (data 17.456.261206 on) counts the enemy's card plays for its rage quest. Its starting group lists a listener of the class ActionRunOnCardDeploy, AcceptedOwners EnemyOnly. It hears the same plays, in the same place, as Goblinstein's listener, whatever the card. A play of the other team schedules ActionToRunOnAcceptedCard on the King, to run in its next pending pass, with the listener's own cause as its cause; a play of the King's own team schedules nothing. The action adds 1 to BarbarianKing_Rage_Quest_Progress while it is below BarbarianKing_Rage_Quest_Requirement (4), and the play that brings it there applies BarbarianKing_Rage_Buff for 999999 ms. The listener's stop condition is the shared one, asked in each run pass. Held by the barbarian-king-rage-v1 reference battles (17.456.261210): every one plays to its end; with no rage, with the King's own plays counted too, or with a requirement of 3 or of 5, at least three of the five diverge.
+
+  Refused: any other AcceptedOwners (AllPlayers, SelfOnly, FriendlyOnly) and an action for a rejected card (ActionToRunOnRejectedCard), which no shipped row sets.
+
 - A champion's ability is used by its player's command, which names one unit and runs, as a card play does, in the command pass 20 ticks after it is given, in order with the plays.
 
   Each king has two champion slots, runs of the row SUMMONER_CHAMPION_ABILITY_ACTION names, made as a match is set up. The deck pass then walks the deck from its last card and gives the first champion it finds to the first slot, with its full cooldown.

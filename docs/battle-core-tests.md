@@ -324,6 +324,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - The tether hitting an enemy on its segment for its tether damage at each of its passes and sparing one farther off.
   - A Mirror of Goblinstein while the first pair lives. Its monster and doctor, one level up, are chained to each other apart from the first pair, and its doctor's run connects to its own monster. The first monster's listener hears its play as Goblinstein, and the champion's slot follows its doctor. A command naming the first doctor is refused.
   - Refused: a variant card's play heard by a listener whose count is below its cost, and the ability's run on an owner other than an area effect that follows.
+- `BattleRunOnCardDeployTest` holds the enemy card play listener the Barbarian King's rage quest uses, on a Knight given one: each play of the other team schedules its action on the owner, a play of its own team schedules nothing, and once its stop condition holds the run leaves and hears no more plays.
 - `BattleQueuedHitDeathActionTest` holds the tether's hit and the evolved Battle Ram's carried push's hit at the damage drain: an evolved Skeleton Army general either kills dies at the drain, so the spectral skeletons of its chain live through its death step and its death action's kill lands at the next step's drain.
 - `SegmentTestsTest` holds the segment geometry of the tether's query, a building by its square and anything else by its circle, and the nearest point.
 - `SpatialIndexTest` holds the segment walk, which tests each object once.

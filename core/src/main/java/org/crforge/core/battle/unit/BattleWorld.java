@@ -35,6 +35,7 @@ import org.crforge.core.battle.action.CardDeployListener;
 import org.crforge.core.battle.action.ConeShape;
 import org.crforge.core.battle.action.CreateParallelProjectiles;
 import org.crforge.core.battle.action.OverrideAbilityButtonState;
+import org.crforge.core.battle.action.RunOnCardDeploy;
 import org.crforge.core.battle.data.ActionBinding;
 import org.crforge.core.battle.data.ActionRows;
 import org.crforge.core.battle.data.BattleRecords;
@@ -1634,7 +1635,9 @@ public class BattleWorld implements HolderPasses {
   /**
    * Sends a card play to every card-play listener on the live and the queued objects, in that
    * order: each hears it as its row says, and an activating play schedules the row's action on the
-   * listener's owner, the owner its cause, to run in its next pending pass.
+   * listener's owner, the owner its cause, to run in its next pending pass. An enemy play listener
+   * (the Barbarian King's rage quest) schedules its action for every play of the other team, its
+   * run's cause the action's cause.
    *
    * @param side the side that played
    * @param deployed the card the play put down: a Mirror's repeated card, a variant's option
@@ -1651,6 +1654,22 @@ public class BattleWorld implements HolderPasses {
         continue;
       }
       for (ActionInstance instance : List.copyOf(listening.running())) {
+        if (instance instanceof RunOnCardDeploy.Run enemyRun) {
+          // The enemy play listener hears the play in the same place, whatever the card.
+          String accepted = enemyRun.hear(owner.side(), side);
+          if (accepted != null) {
+            owner
+                .actionHolder()
+                .schedule(
+                    actions.build(accepted, binding(owner)),
+                    ActionHolder.OWN_DELAY,
+                    false,
+                    enemyRun.getInstigator());
+          }
+          events.cardPlayHeard(
+              owner, instance.getAction().name(), side, played, deployed, 0, accepted);
+          continue;
+        }
         if (!(instance instanceof CardDeployListener.Run run)) {
           continue;
         }
