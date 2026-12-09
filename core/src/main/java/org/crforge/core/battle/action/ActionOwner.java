@@ -340,6 +340,46 @@ public interface ActionOwner {
   }
 
   /**
+   * What a lock claim on what its target resolver finds asks of the battle about the owner. Only an
+   * area effect claims here.
+   *
+   * @param action the row
+   * @return the owner's answers
+   */
+  default ClaimLocksOnResolvedObjects.Host claimLocksHost(ClaimLocksOnResolvedObjects action) {
+    throw new UnsupportedOperationException(
+        action.name() + " on an owner other than an area effect, not modelled");
+  }
+
+  /**
+   * What an action run on the objects its context lists asks of the battle about the owner. Only an
+   * area effect runs one here.
+   *
+   * @param action the row
+   * @return the owner's answers
+   */
+  default RunActionOnObjectsInContext.Host objectsInContextHost(
+      RunActionOnObjectsInContext action) {
+    throw new UnsupportedOperationException(
+        action.name() + " on an owner other than an area effect, not modelled");
+  }
+
+  /**
+   * Makes an arc pull's run on the owner, started once its holder has listed it. Only a character
+   * is pulled.
+   *
+   * @param action the pull
+   * @param instigator the holder of what pulls, or null for none
+   * @param context the context the pull carries, or null
+   * @return the run
+   */
+  default ActionInstance arcPull(
+      ArcPullToPosition action, ActionHolder instigator, ActionContext context) {
+    throw new UnsupportedOperationException(
+        action.name() + " on " + actionRowName() + ", not a character, not modelled");
+  }
+
+  /**
    * Schedules a row on each character attached to the owner, in the order the owner made them, each
    * built for its rider, with a cause, its own delay, not at once and with no context. Only a
    * character carries riders here.

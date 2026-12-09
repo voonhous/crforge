@@ -593,11 +593,26 @@ public class ActionHolder implements EntityActions {
     }
   }
 
-  /** Tells every running instance, in its listed order, of an object that left the battle. */
+  /**
+   * Tells every running instance, in its listed order, of an object that left the battle; then the
+   * contexts the holder carries - its queue entries' and its runs' - take the object's id out of
+   * their lists of object ids, as the game's leave notice walks the entity's contexts after its
+   * actions.
+   */
   @Override
   public void objectLeft(int leftId) {
     for (ActionInstance instance : new ArrayList<>(running)) {
       instance.objectLeft(leftId);
+    }
+    for (Entry entry : pending) {
+      if (entry.context != null) {
+        entry.context.objectLeft(leftId);
+      }
+    }
+    for (ActionInstance instance : running) {
+      if (instance.context() != null) {
+        instance.context().objectLeft(leftId);
+      }
     }
   }
 

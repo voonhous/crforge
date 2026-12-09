@@ -527,6 +527,28 @@ public final class WorldEvents {
     }
   }
 
+  /** Tells the observers an arc pull started on a unit. */
+  void arcPullStarted(
+      CharacterEntity unit, String action, int fromX, int fromY, int toX, int toY, int duration) {
+    for (WorldObserver observer : observers) {
+      observer.arcPullStarted(tick(), unit, action, fromX, fromY, toX, toY, duration);
+    }
+  }
+
+  /** Tells the observers an arc pull's update moved its unit. */
+  void arcPullStepped(CharacterEntity unit, String action, int elapsed, int x, int y) {
+    for (WorldObserver observer : observers) {
+      observer.arcPullStepped(tick(), unit, action, elapsed, x, y);
+    }
+  }
+
+  /** Tells the observers an arc pull ended, landed or cut short. */
+  void arcPullEnded(CharacterEntity unit, String action, boolean cutShort) {
+    for (WorldObserver observer : observers) {
+      observer.arcPullEnded(tick(), unit, action, cutShort);
+    }
+  }
+
   /** Tells the observers a resetable action made its area effect. */
   void resetableStarted(
       CharacterEntity unit,

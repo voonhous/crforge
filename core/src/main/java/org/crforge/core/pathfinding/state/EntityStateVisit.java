@@ -227,6 +227,8 @@ public final class EntityStateVisit {
       if (queries.abilityCastActive() && config.abilityPresent() && config.abilityHoldsState()) {
         ResumeHelper.resume(entity, config, queries, chain, setter);
       } else {
+        // An ability with a cast orientation faces the unit along it again on every step.
+        queries.castOrientation().run();
         timers.setAbilityWarningCountdown(timers.getAbilityWarningCountdown() - 1);
         timers.setAbilityCountdown(timers.getAbilityCountdown() - 1);
         if (timers.getAbilityWarningCountdown() == 0) {

@@ -148,8 +148,10 @@ final class BuffRecords extends RowReader {
    * only the subtraction, holding the carrier's hit points at 1 against a hit that does not pierce
    * immunity, and the target validator, sparing the carrier the pending damage rule, read from the
    * tag word; and NO_ATTACK and NO_MOVE_ALLOW_ATTRACT, as the Electro Wizard hero form's recovery
-   * buffs set them, which every reader tests in the same tag word as a row's. A buff that sets any
-   * other is refused.
+   * buffs set them, which every reader tests in the same tag word as a row's; and NO_MOVE and
+   * NO_SUMMON, as the Barbarian King's stun on a Sparky or an evolved Inferno Dragon sets them with
+   * NO_ATTACK, the tags a capture's hold raises, which their readers test in the same tag word. A
+   * buff that sets any other is refused.
    */
   private static final Set<String> MODELLED_BUFF_TAGS =
       Set.of(
@@ -161,7 +163,9 @@ final class BuffRecords extends RowReader {
           "ABILITY_PENDING",
           "UNKILLABLE",
           "NO_ATTACK",
-          "NO_MOVE_ALLOW_ATTRACT");
+          "NO_MOVE_ALLOW_ATTRACT",
+          "NO_MOVE",
+          "NO_SUMMON");
 
   /**
    * The actions a buff schedules on its carrier as an instance is listed, removed and refreshed:

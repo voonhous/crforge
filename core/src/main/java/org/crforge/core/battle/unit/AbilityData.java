@@ -67,6 +67,9 @@ import lombok.Builder;
  *     the area effect's lifetime; null for none, whose area effect keeps its row's lifetime
  * @param spawnCountResetAction the action the ability schedules on the unit once that expression
  *     sized its area effect, the unit its cause; null for none
+ * @param castOrientationExpression the expression, read in the unit's context, whose value in
+ *     degrees the unit faces as its cast starts and on every step of the cast before the countdowns
+ *     run down; a negative value leaves the facing as it is; null for none
  * @param unmodelledColumns the columns that make the ability do more than run its activation action
  *     and buff the unit itself, or keep a buff on a unit waiting to cast, which the battle does not
  *     model; a request for such an ability is refused
@@ -100,6 +103,7 @@ public record AbilityData(
     boolean soulsFromDeaths,
     String resurrectChargesExpression,
     String spawnCountResetAction,
+    String castOrientationExpression,
     List<String> unmodelledColumns) {
 
   public AbilityData {

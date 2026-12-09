@@ -21,11 +21,13 @@ import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.AliveTimer;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.CannonProjectileSpawn;
+import org.crforge.core.battle.action.ClaimLocksOnResolvedObjects;
 import org.crforge.core.battle.action.DamageType;
 import org.crforge.core.battle.action.GhostEvo;
 import org.crforge.core.battle.action.GoblinsteinAbility;
 import org.crforge.core.battle.action.LaserBall;
 import org.crforge.core.battle.action.LaserBallHost;
+import org.crforge.core.battle.action.RunActionOnObjectsInContext;
 import org.crforge.core.battle.action.RunOnResolvedObjects;
 import org.crforge.core.battle.action.ShapeSelector;
 import org.crforge.core.battle.action.ShapeSelectorHost;
@@ -1684,6 +1686,44 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
       ActionHolder ownerHolder() {
         return actionHolder;
       }
+    };
+  }
+
+  /**
+   * What a lock claim on the area effect asks of it: the resolver's answers about it, and a lock
+   * requested by it on channel 0 with no flags.
+   */
+  @Override
+  public ClaimLocksOnResolvedObjects.Host claimLocksHost(ClaimLocksOnResolvedObjects action) {
+    RunOnResolvedObjects.Host resolver = resolvedObjectsHost(action);
+    return new ClaimLocksOnResolvedObjects.Host() {
+      @Override
+      public RunOnResolvedObjects.Host resolver() {
+        return resolver;
+      }
+
+      @Override
+      public boolean requestLock(int target, int priority, int timeoutMs) {
+        return world
+            .locks()
+            .request(getId(), target, ClaimLocksOnResolvedObjects.CHANNEL, priority, 0, timeoutMs);
+      }
+    };
+  }
+
+  /**
+   * What an action run on the objects the context lists asks of the area effect: the row built for
+   * and scheduled on each listed object still in the battle's live list.
+   */
+  @Override
+  public RunActionOnObjectsInContext.Host objectsInContextHost(RunActionOnObjectsInContext action) {
+    return (id, row, cause, context) -> {
+      WorldEntity entity = world.liveEntity(id);
+      if (entity == null) {
+        return;
+      }
+      BattleAction built = world.getActions().build(row, world.binding(entity));
+      entity.actionHolder().schedule(built, ActionHolder.OWN_DELAY, false, cause, context);
     };
   }
 
