@@ -298,11 +298,12 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
 
   /**
    * Whether it is a clone's: an action's spawn and the death slot set it from their source's clone
-   * answer, so an area effect a clone's action makes, or a dying clone leaves, is a clone's, and so
-   * is one such an area effect's own action, or Goblinstein's ability run on it, makes. Its own
-   * update reads it for none of its hits, damage and buff alike. A character an action's spawn
-   * makes from it is a clone (see {@link BattleWorld}'s spawner); what else it spawns is refused
-   * (see {@link #refuseClonesSpawn(String)}).
+   * answer, so an area effect a clone's action makes, or a dying clone leaves, is a clone's, as is
+   * the signal a clone's target indicator attack makes, and so is one such an area effect's own
+   * action, or Goblinstein's ability run on it, makes. Its own update reads it for none of its
+   * hits, damage and buff alike. A character an action's spawn makes from it is a clone (see {@link
+   * BattleWorld}'s spawner); what else it spawns is refused (see {@link
+   * #refuseClonesSpawn(String)}).
    */
   @Getter private boolean clone;
 

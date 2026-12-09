@@ -285,8 +285,10 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
             + " damage on it, and a reflect inside a reflect, are refused. A target indicator attack's run, the Goblin Machine's rocket: its"
             + " targeting component off while it deploys, its ring query, signals and shots, and"
             + " its turn toward its reference at each attack start, which only such a unit takes,"
-            + " held by card_GoblinMachine and random_battle16_s0025; a clone running one, and a"
-            + " turn toward no reference, are refused. A lane switch, the Mighty Miner's: across"
+            + " held by card_GoblinMachine and random_battle16_s0025; a clone running one, its"
+            + " signal and rocket taking the clone's mark, held by gm_clone_rocket_giant,"
+            + " gm_clone_rocket_building, gm_clone_zapped_signal_up and gm_clone_rocket_captured;"
+            + " a turn toward no reference is refused. A lane switch, the Mighty Miner's: across"
             + " to the mirror of its position, hidden and routing at its own speed, the"
             + " projectiles aimed at it dropped, its re-deploy on arrival dropping its reference,"
             + " and the bomb it leaves on its spot, held by ability_mighty_miner,"
@@ -5503,14 +5505,11 @@ public class CharacterEntity extends WorldEntity {
    * component, its hit speed, its flags, its point, row radius and facing, the object query around
    * it testing buildings by their squares, the live list by id, where objects stand, their radii
    * and const-priority offsets, the signals and projectiles it makes, and the actions it schedules
-   * on itself. Refused: a clone, whose clone byte the signal and the projectile would copy.
+   * on itself. A clone runs it as any unit does: its signal and its projectile take its clone mark
+   * (see {@link BattleWorld#indicate} and {@link BattleWorld#launchAtSignal}).
    */
   @Override
   public TargetIndicatorHost targetIndicatorHost() {
-    if (isClone()) {
-      throw new UnsupportedOperationException(
-          name() + " is a clone running a target indicator attack, which is not modelled");
-    }
     return new TargetIndicatorHost() {
       @Override
       public int timeStep(int stepMs) {
