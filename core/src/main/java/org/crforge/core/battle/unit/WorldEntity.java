@@ -145,7 +145,10 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
             + " cg_vines_king_giant_minipekka and card_Vines; once a knock has started on it, the"
             + " same with each push's floor and FORCE_IS_AIR, and the hold, layer and contact"
             + " tags of its word told as they change, held by cg_megaknight_evo_uppercut_giant"
-            + " and evo_megaknight_vs_musketeer. The row's action run as it attacks, scheduled on"
+            + " and evo_megaknight_vs_musketeer. The fold runs for an entity without a movement"
+            + " component too, so a Moving Cannon broken down under a knock comes down with it,"
+            + " held by rascalboy_push_cannon_lands_front and rascalboy_push_cannon_lands_side."
+            + " The row's action run as it attacks, scheduled on"
             + " the entity with the hit's target as its cause and run in its pending pass of the"
             + " same tick, held by evo_valkyrie_vs_musketeer and evo_royalgiant_vs_musketeer;"
             + " nothing scheduled for a hit with no target, carried and held by no run. Every hit"
@@ -1922,13 +1925,18 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   }
 
   /**
-   * The pre-hook's fold of the height changes into the height offset, for every entity with a
-   * movement component, switched on or not: the changes pushed since the last pre-hook, an
-   * air-to-ground run's or a knock's, and the heights a river jump's visits sampled into its
-   * movement component. The offset becomes their sum, clamped so the live height stays between the
-   * lowest and the highest of its base height and the changes' floors, and 0 with none. So a unit
-   * that jumps the river stands at its last sample's height through the step it lands in and is
-   * down from the next pre-hook, and the contact passes compare that height.
+   * The pre-hook's fold of the height changes into the height offset, for every entity, with a
+   * movement component or without one: the changes pushed since the last pre-hook, an air-to-ground
+   * run's or a knock's, and the heights a river jump's visits sampled into its movement component.
+   * The offset becomes their sum, clamped so the live height stays between the lowest and the
+   * highest of its base height and the changes' floors, and 0 with none. So a unit that jumps the
+   * river stands at its last sample's height through the step it lands in and is down from the next
+   * pre-hook, and the contact passes compare that height.
+   *
+   * <p>The changes and the offset are the entity's own, not its movement component's, so a unit
+   * that loses its movement component in the air, as a Moving Cannon breaking down under a knock,
+   * still has the knock's heights folded and comes down with it; with no change pushed its offset
+   * is 0 at the next pre-hook, as for any entity.
    *
    * <p>An entity an air-to-ground run or a knock has held also has its layer read again from its
    * tag word and its live height. The push height is the live height for every entity, read as the
@@ -1936,40 +1944,38 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    */
   private void foldLayer() {
     GridEntity view = getView();
-    if (hasMovementComponent()) {
-      int base = view.getZ();
-      int total = 0;
-      int low = base;
-      int high = base;
-      // By index: every pre-hook walks this list, and the loop only reads it.
-      for (int i = 0, n = heightPushes.size(); i < n; i++) {
-        int[] push = heightPushes.get(i);
-        total += push[0];
-        if (push[1] > high) {
-          high = push[1];
-        } else if (push[1] < low) {
-          low = push[1];
-        }
+    int base = view.getZ();
+    int total = 0;
+    int low = base;
+    int high = base;
+    // By index: every pre-hook walks this list, and the loop only reads it.
+    for (int i = 0, n = heightPushes.size(); i < n; i++) {
+      int[] push = heightPushes.get(i);
+      total += push[0];
+      if (push[1] > high) {
+        high = push[1];
+      } else if (push[1] < low) {
+        low = push[1];
       }
-      MovementState movement = heightSamples();
-      if (movement != null) {
-        List<Integer> heights = movement.getJumpHeights();
-        List<Integer> floors = movement.getJumpAbsoluteHeights();
-        int count = Math.min(heights.size(), floors.size());
-        for (int i = 0; i < count; i++) {
-          total += heights.get(i);
-          int floor = floors.get(i);
-          if (floor > high) {
-            high = floor;
-          } else if (floor < low) {
-            low = floor;
-          }
-        }
-        heights.clear();
-        floors.clear();
-      }
-      view.setHeightOffset(Math.max(Math.min(total, high - base), low - base));
     }
+    MovementState movement = heightSamples();
+    if (movement != null) {
+      List<Integer> heights = movement.getJumpHeights();
+      List<Integer> floors = movement.getJumpAbsoluteHeights();
+      int count = Math.min(heights.size(), floors.size());
+      for (int i = 0; i < count; i++) {
+        total += heights.get(i);
+        int floor = floors.get(i);
+        if (floor > high) {
+          high = floor;
+        } else if (floor < low) {
+          low = floor;
+        }
+      }
+      heights.clear();
+      floors.clear();
+    }
+    view.setHeightOffset(Math.max(Math.min(total, high - base), low - base));
     heightPushes.clear();
     if (layered) {
       view.setAir(layerAir());

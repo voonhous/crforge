@@ -41,10 +41,13 @@ import org.crforge.core.pathfinding.move.MovementState;
  * as it is in the air. A unit that has begun switching lanes since the last update - its ability's
  * cast going on through the knock, the activation in the air - ends the run there: its pushback in
  * flight stopped and the run finished, with no height pushed, no landing and the counter left as it
- * is. For a unit with a movement component and a height it pushes the arc's next height, with that
- * height as the push's floor: half the duration rising to the top and half falling. Once the
- * counter is at 0 or below the unit lands - its route reset and, on the ground, the row's landing
- * action scheduled on it - and the run finishes, the counter still taken down by 50 ms.
+ * is. For a knock with a height it pushes the arc's next height, with that height as the push's
+ * floor: half the duration rising to the top and half falling. The push is the unit's own, with a
+ * movement component or without one, so a unit that loses its movement component in the air, as a
+ * Moving Cannon breaking down into its broken cannon, goes on along the arc and comes down with the
+ * knock's last update, where the contact passes meet it again on the ground. Once the counter is at
+ * 0 or below the unit lands - its route reset and, on the ground, the row's landing action
+ * scheduled on it - and the run finishes, the counter still taken down by 50 ms.
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
@@ -74,7 +77,11 @@ import org.crforge.core.pathfinding.move.MovementState;
             + " on (a knock with no stun, an uppercut running when the hook lands), a drag of"
             + " several steps under a knock no recording holds. A carrier knocked as any unit,"
             + " its riders put back around it on each movement visit, held by recorded battles"
-            + " outside the locked references. Refused: a unit already"
+            + " outside the locked references. A unit that loses its movement component in the air"
+            + " (a Moving Cannon broken down under an uppercut) goes on along the arc and lands,"
+            + " meeting units on the ground again after the knock's last update, held by"
+            + " rascalboy_push_cannon_lands_front and rascalboy_push_cannon_lands_side; its"
+            + " heights in the air are read by no observed field. Refused: a unit already"
             + " switching lanes as the run starts, which the standard game finishes at once but"
             + " no recorded battle reaches; a rider. A clone knocked as any unit, the start,"
             + " put-down and update asking nothing of it, held by the reference battle"
@@ -201,7 +208,9 @@ final class KnockbackRun extends ActionInstance {
               + " while a hook on a building drags it on, its targeting on, which no recording"
               + " holds");
     }
-    if (moving && row.getHeight() >= 1) {
+    // The arc's height is pushed on the unit itself, whether it has a movement component or not:
+    // a unit that has lost it in the air goes on along the arc and lands.
+    if (row.getHeight() >= 1) {
       height = arc(row.getDurationMs(), row.getHeight(), counter, height);
       unit.pushHeight(height, height);
     }

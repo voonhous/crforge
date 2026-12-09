@@ -903,7 +903,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
   - its hit points drain over the new row's lifetime from its next hit-points visit
   - it keeps its state, position, lane, level and target
 
-  The drain's death is the decay death. That the freed movement and the building flags change what others do is held by no run.
+  The drain's death is the decay death. That the freed movement and the building flags change what others do is held by no run, but for one case: a Moving Cannon that breaks down while a knock holds it in the air (the evolved Mega Knight's uppercut) comes down with the knock and, once the knock's last step is over, stands on the ground as a static neighbour, so the push pass pushes the units overlapping it away (rascalboy-push-v1, a coverage battle of 17.456.261209).
 
   Any other swap that builds or frees the movement component, or reaches a lifetime, a building or a flying row, a champion, a row with a shield taken by a unit without a shield maximum, or another deploy time, is refused, and so is a projectile's swap. `max_hp` reads the maximum at the usual growth percentage of 100, as no unit that grows is modelled.
 
@@ -1501,6 +1501,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
   There is no follow-up dash: a row with one is refused, as is a push through the request's gates and a start with no current target.
 
   The group knocks the target up: a run of 21 steps raising DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS and, while more than 149 ms are left, FORCE_IS_AIR, under which the pre-hook makes it an air unit. So the Mega Knight, which attacks only ground units, drops it. Each step pushes the arc's height, 1900 on the first, 10000 at the top, -2100 on the last, with that height as the push's floor. The run lands it with its route reset.
+
+  The height changes and the height offset are the unit's own, not its movement component's (client 17.456; client 16.635.13 kept them in the movement component and pushed nothing on a unit without one). So the knock pushes its arc on a unit with no movement component too, and the pre-hook folds the changes for every entity. A unit that loses its movement component in the air, as a Moving Cannon breaking down, goes on along the arc and lands with the knock's last step. That it lands is held by recorded battles; its heights in the air between are read by no observed field, as the knock's DISABLE_PHYSICAL_INTERACTIONS_WITH_OBJECTS keeps it out of contact until then.
 
   While airborne it prepares its route as an air unit does, a single node to its goal. The movement visit's ground test reads the unit's layer from its tag word, never its row, and so do its hovering tests: a hovering unit under either force tag hovers no longer. A second later the root holds it 400 ms with NO_MOVE.
 
