@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
+import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.data.GameRow;
@@ -28,6 +29,9 @@ class BattleAdapterTest {
 
   /** The most steps a test waits for something to appear. */
   private static final int PATIENCE = 400;
+
+  /** The Royal Chef king tower's cooking action. */
+  private static final String COOKING_ACTION = "ChefTower_CookingAction";
 
   @Test
   @DisplayName("a new Ladder battle shows the six towers, three a side, each whole, one king each")
@@ -322,7 +326,11 @@ class BattleAdapterTest {
     assertThat(chef.meter()).isNull();
     assertThat(king(towers(BattleAdapter.frame(session)), 0).meter()).isNull();
 
-    // The run starts with the battle's first step and waits its start delay of 140 steps.
+    // The run starts with the battle's first step and waits its start delay, read from the
+    // cooking action's row (the delay differs between data versions).
+    int delaySteps =
+        GameData.tables().action(COOKING_ACTION).fields().get("StartCookingDelay").asInt()
+            / Battle.STEP_MS;
     assertThat(session.step()).isTrue();
     ActionMeter started = king(towers(BattleAdapter.frame(session)), 1).meter();
     assertThat(started).isNotNull();
@@ -331,7 +339,13 @@ class BattleAdapterTest {
     assertThat(started.maximum()).isPositive();
     assertThat(started.share()).isZero();
 
-    for (int i = 0; i < 200; i++) {
+    for (int i = 1; i < delaySteps - 1; i++) {
+      assertThat(session.step()).isTrue();
+    }
+    assertThat(king(towers(BattleAdapter.frame(session)), 1).meter().value())
+        .as("the bar near the end of the start delay")
+        .isZero();
+    for (int i = 0; i < 60; i++) {
       assertThat(session.step()).isTrue();
     }
     BattleFrame frame = BattleAdapter.frame(session);

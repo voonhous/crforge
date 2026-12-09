@@ -100,19 +100,22 @@ public final class GameVersions {
   /** The data version served to client 17.456.261206 from 2026-12-03. */
   public static final String DATA_17_456_261209 = "17.456.261209";
 
-  /**
-   * The data versions of game client 17.456.261206's range (docs/compatibility.md): 17.456.261206
-   * and 17.456.261209.
-   */
-  public static final Set<String> CLIENT_17_456_DATA =
-      Set.of(DATA_17_456_261206, DATA_17_456_261209);
+  /** The data version served to client 17.456.261206 from 2026-12-08. */
+  public static final String DATA_17_456_261210 = "17.456.261210";
 
   /**
-   * The data versions the battle plays: 16.635.8 with client 16.635.13's rules, 17.456.261206 and
-   * 17.456.261209 with client 17.456's.
+   * The data versions of game client 17.456.261206's range (docs/compatibility.md): 17.456.261206,
+   * 17.456.261209 and 17.456.261210.
+   */
+  public static final Set<String> CLIENT_17_456_DATA =
+      Set.of(DATA_17_456_261206, DATA_17_456_261209, DATA_17_456_261210);
+
+  /**
+   * The data versions the battle plays: 16.635.8 with client 16.635.13's rules, 17.456.261206,
+   * 17.456.261209 and 17.456.261210 with client 17.456's.
    */
   public static final Set<String> BATTLE_DATA =
-      Set.of(DATA_16_635_8, DATA_17_456_261206, DATA_17_456_261209);
+      Set.of(DATA_16_635_8, DATA_17_456_261206, DATA_17_456_261209, DATA_17_456_261210);
 
   private GameVersions() {
     // Constants only
