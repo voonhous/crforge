@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.crforge.core.battle.unit.AbilityData;
 import org.crforge.core.battle.unit.AttackSequence;
@@ -389,6 +390,19 @@ final class UnitRecords extends RowReader {
           "ActionSetVariable",
           "ActionGroup");
 
+  /**
+   * The classes of the actions an attack sequence entry adds after a landed hit whose runs are
+   * established: those of the row's attack action, and an index set.
+   */
+  private static final Set<String> ADDITIONAL_ATTACK_ACTION_CLASSES =
+      Set.of(
+          "ActionSpawn",
+          "ActionMegaKnightUppercut",
+          "ActionSpawnResetableAeO",
+          "ActionSetVariable",
+          "ActionGroup",
+          "ActionSetAttackSequenceIndex");
+
   /** The classes of the actions a completed charge runs whose runs are established. */
   private static final Set<String> CHARGE_ACTION_CLASSES = Set.of("ActionDamagingPushBack");
 
@@ -418,7 +432,10 @@ final class UnitRecords extends RowReader {
           "CustomOnAttackAction",
           "AttackStartDelay",
           "CustomBuffOnDamage",
-          "CustomBuffOnDamageTime");
+          "CustomBuffOnDamageTime",
+          "DamageSpecialOverride",
+          "AdditionalOnNormalAttackAction",
+          "AdditionalOnSpecialAttackAction");
 
   /**
    * The fields of an attack sequence entry that only show something: its effects, the stats its
@@ -738,7 +755,10 @@ final class UnitRecords extends RowReader {
    * evolved Mega Knight's uppercut, the evolved Baby Dragon's wind, a variable's write (the evolved
    * Inferno Dragon's attack count, kept in the attacker's own variable) and a group's (the evolved
    * Royal Hog's fall, whose parts are each built from their own rows and refused there) are. An
-   * attack sequence entry's CustomOnAttackAction of another class adds AttackSequenceList.
+   * attack sequence entry's CustomOnAttackAction of another class adds AttackSequenceList, and so
+   * does an entry's additional attack action outside those classes and an index set, or one whose
+   * normal and special actions differ: only the evolved Battle Ram's follow-up, the same index set
+   * for both, is held, so which of the two a hit takes is not.
    */
   private List<String> withAttackAction(List<String> columns, GameRow row) {
     List<String> out = new ArrayList<>(columns);
@@ -755,6 +775,22 @@ final class UnitRecords extends RowReader {
         String custom =
             actionName(row.name(), "CustomOnAttackAction", entry.path("CustomOnAttackAction"));
         if (custom != null && !ATTACK_ACTION_CLASSES.contains(tables.action(custom).classType())) {
+          out.add("AttackSequenceList");
+          break;
+        }
+        String normal =
+            actionName(
+                row.name(),
+                "AdditionalOnNormalAttackAction",
+                entry.path("AdditionalOnNormalAttackAction"));
+        String special =
+            actionName(
+                row.name(),
+                "AdditionalOnSpecialAttackAction",
+                entry.path("AdditionalOnSpecialAttackAction"));
+        if (!Objects.equals(normal, special)
+            || normal != null
+                && !ADDITIONAL_ATTACK_ACTION_CLASSES.contains(tables.action(normal).classType())) {
           out.add("AttackSequenceList");
           break;
         }
@@ -935,7 +971,10 @@ final class UnitRecords extends RowReader {
         null,
         0,
         null,
-        AttackSequence.Entry.ROW_BUFF_ON_DAMAGE_TIME);
+        AttackSequence.Entry.ROW_BUFF_ON_DAMAGE_TIME,
+        AttackSequence.Entry.ROW_DAMAGE,
+        null,
+        null);
   }
 
   /** An entry of an AttackSequenceList element, with the entry columns' defaults. */
@@ -973,7 +1012,18 @@ final class UnitRecords extends RowReader {
             column,
             element,
             "CustomBuffOnDamageTime",
-            AttackSequence.Entry.ROW_BUFF_ON_DAMAGE_TIME));
+            AttackSequence.Entry.ROW_BUFF_ON_DAMAGE_TIME),
+        // A charged direct hit's damage while the entry is selected; -1, the loader's default,
+        // keeps the row's DamageSpecial.
+        row.intField(column, element, "DamageSpecialOverride", AttackSequence.Entry.ROW_DAMAGE),
+        actionName(
+            row.name(),
+            "AdditionalOnNormalAttackAction",
+            element.path("AdditionalOnNormalAttackAction")),
+        actionName(
+            row.name(),
+            "AdditionalOnSpecialAttackAction",
+            element.path("AdditionalOnSpecialAttackAction")));
   }
 
   /** The columns of a row's death that are not modelled, those of its death spawn only with one. */

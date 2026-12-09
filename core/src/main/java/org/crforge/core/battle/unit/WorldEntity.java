@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.IntSupplier;
 import lombok.Getter;
 import lombok.Setter;
@@ -884,6 +885,11 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       @Override
       public void runAttackSelfAction() {
         WorldEntity.this.runAttackSelfAction();
+      }
+
+      @Override
+      public void runAdditionalAttackAction(TargetView target) {
+        WorldEntity.this.runAdditionalAttackAction(target);
       }
 
       @Override
@@ -3030,6 +3036,53 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       }
     }
     return data.onAttackAction();
+  }
+
+  /**
+   * The additional attack action of the attack sequence entry the index selects, or null for none:
+   * read from an entry at any length of the order. The loader holds the entry's normal and special
+   * actions to one name, so which of the two a hit takes is not asked.
+   */
+  private String additionalAttackActionName() {
+    AttackSequence sequence = data.attackSequence();
+    int index = targeting.getAttackSequenceIndex();
+    if (index < 0 || index >= sequence.order().size() || sequence.entries().isEmpty()) {
+      return null;
+    }
+    AttackSequence.Entry entry = sequence.entryAt(index);
+    if (!Objects.equals(
+        entry.additionalOnNormalAttackAction(), entry.additionalOnSpecialAttackAction())) {
+      throw new UnsupportedOperationException(
+          name()
+              + " has an attack sequence entry whose normal and special additional attack"
+              + " actions differ, not modelled");
+    }
+    return entry.additionalOnNormalAttackAction();
+  }
+
+  /**
+   * Schedules the additional attack action of the attack sequence entry the hit read on the entity
+   * with the hit's target as its cause, queued as the row's own delay asks and not run at once:
+   * from the targeting visit it runs in the entity's pending pass of the same tick, so an index it
+   * sets reaches the following hit. The game schedules it through the same scheduler as the row's
+   * attack action, so without a target nothing is scheduled.
+   *
+   * @param target what the hit was aimed at, or null when the entity had given it up
+   */
+  private void runAdditionalAttackAction(TargetView target) {
+    String action = additionalAttackActionName();
+    if (action == null || target == null) {
+      return;
+    }
+    WorldEntity cause = world.entityOf(target.getEntity());
+    if (cause == null) {
+      throw new UnsupportedOperationException(
+          name() + " hit something that is not an entity of the battle, not modelled");
+    }
+    BattleAction row =
+        entryActionRows.computeIfAbsent(
+            action, name -> world.getActions().build(name, world.binding(this)));
+    actionHolder().schedule(row, ActionHolder.OWN_DELAY, false, cause.actionHolder());
   }
 
   /** The row the entity's row runs on itself as it attacks, built on first use. */

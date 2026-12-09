@@ -91,6 +91,14 @@ public record AttackSequence(int mode, List<Integer> order, List<Entry> entries)
    *     damage drain, from the entry the index then selects
    * @param customBuffOnDamageTime how long that buff lasts in place of the row's BuffOnDamageTime,
    *     or -1 (the loader's default) to keep the row's; read as the buff is
+   * @param damageSpecialOverride the damage of a charged direct hit at the first level in place of
+   *     the row's DamageSpecial while the index selects the entry, at any length of the order, or
+   *     -1 (the loader's default, {@link Entry#ROW_DAMAGE}) to keep the row's
+   * @param additionalOnNormalAttackAction the action a landed hit that is not special schedules on
+   *     the owner with its target as cause, after the row's attack actions, while the index
+   *     selected the entry as the hit began; null for none
+   * @param additionalOnSpecialAttackAction the same for a special hit: a loaded or charged special
+   *     one, or a charged direct hit; null for none
    */
   public record Entry(
       int damage,
@@ -111,7 +119,10 @@ public record AttackSequence(int mode, List<Integer> order, List<Entry> entries)
       String customOnAttackAction,
       int attackStartDelay,
       String customBuffOnDamage,
-      int customBuffOnDamageTime) {
+      int customBuffOnDamageTime,
+      int damageSpecialOverride,
+      String additionalOnNormalAttackAction,
+      String additionalOnSpecialAttackAction) {
 
     /** The buff on damage time of an entry that leaves it to the row's. */
     public static final int ROW_BUFF_ON_DAMAGE_TIME = -1;
