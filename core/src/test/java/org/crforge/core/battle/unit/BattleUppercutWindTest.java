@@ -762,6 +762,76 @@ class BattleUppercutWindTest {
 
   @Test
   @DisplayName(
+      "a unit that loses its movement component in the air goes on along the knock's arc: a Moving"
+          + " Cannon broken down under a knock lands with its last update and from then on pushes"
+          + " a friendly unit standing beside it")
+  void aUnitBrokenDownInTheAirLandsWithTheKnock() {
+    Scene scene = new Scene();
+    CharacterEntity cart = scene.unit(0, "MovingCannon", 3500, 9500, "mc");
+    scene.step(40);
+    assertThat(cart.getView().getState()).isNotEqualTo(GridEntityState.DEPLOYING);
+    List<Integer> pushed = new ArrayList<>();
+    scene
+        .world()
+        .addObserver(
+            new WorldObserver() {
+              @Override
+              public void knockbackStepped(
+                  int tick,
+                  CharacterEntity unit,
+                  int before,
+                  int after,
+                  int height,
+                  long tags,
+                  boolean finished) {
+                if (unit == cart) {
+                  pushed.add(height);
+                }
+              }
+            });
+
+    cart.actionHolder().start(scene.row(KNOCK, cart), null);
+    scene.step(3);
+    assertThat(cart.getView().getZTotal()).as("lifted").isPositive();
+    // It breaks down into its building row in the air, as its trigger at half its hit points
+    // breaks it under a hit taken there: its movement component is freed.
+    cart.changeData("BrokenCannon", false);
+    assertThat(cart.hasMovementComponent()).as("freed").isFalse();
+    scene.step(KNOCK_UPDATES);
+
+    // Every update pushed the arc's next height, those after the breakdown too.
+    int height = Shipped.number(KNOCK, "Height");
+    List<Integer> arc = new ArrayList<>();
+    int previous = 0;
+    for (int update = 0; update < KNOCK_UPDATES; update++) {
+      previous = KnockbackRun.arc(KNOCK_MS, height, KNOCK_MS - 50 * update, previous);
+      arc.add(previous);
+    }
+    assertThat(pushed).containsExactlyElementsOf(arc);
+    // The last update's push takes it below the ground for one step; with nothing pushed since,
+    // the pre-hook leaves it on the ground.
+    scene.step(1);
+    assertThat(cart.getView().getZTotal()).as("landed").isZero();
+
+    // On the ground again, it pushes a friendly unit placed inside its reach away from it.
+    int x = cart.getView().getX();
+    int y = cart.getView().getY();
+    int offset = cart.getView().getCollisionRadius();
+    CharacterEntity knight =
+        scene.match.deploy(
+            scene.match.getBattle().getTick() + 1,
+            scene.world().getRecords().unit("Knight"),
+            LEVEL,
+            0,
+            x + offset,
+            y,
+            "kn");
+    scene.step(4);
+    assertThat(knight.getView().getX()).as("pushed away").isGreaterThan(x + offset);
+  }
+
+  @Test
+  @DisplayName(
       "the top side's wind is made and follows its dragon at the action's offset below it,"
           + " toward the enemy side")
   void theTopSidesWindFacesDown() {

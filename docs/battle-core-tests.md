@@ -397,10 +397,12 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - A knock postponing an ability, and a cast and an ability's follow-up state going on through a knock on the same steps as without it.
   - A knock resetting a charged Prince's charge on each of its steps.
   - A knock on a dashing Bandit leaving it dashing and lifting it.
+  - A Moving Cannon breaking down into its building row under a knock going on along the arc, landing with the knock's last step and then pushing a Knight placed beside it.
   - The top side's wind made and following 1500 below its dragon.
   - A second start giving the wind its life back, and a start after the run has ended making a new wind.
   - A choice by team with no cause refused.
   - Actions run at an area effect's ages, again after its life is given back only with repeats, nothing from lists that do not match, and refused on a character.
+- The recorded reference battles `rascalboy-push-v1/rascalboy_push_cannon_lands_front` and `_side` hold a Moving Cannon that breaks down under an evolved Mega Knight's uppercut: a Zap takes it below half its hit points in the air, it comes down with the knock as its broken cannon, and once the knock is over it pushes a Knight placed in front of it or to its side away.
 - `ActionRuntimeTest` holds a singleton whose run has finished starting a new one, `SpatialIndexTest` the rectangle's box query, and `GridMovementAnswersTest` the hovering answer under a force tag.
 - `BattleKnockCarrierTest` holds a knock and a push away from the cause on a Goblin Giant played by its card: the Giant lifted, pushed and landed as any unit, each rider on its ring around the point the Giant stood on as each step began, and a knock on a rider refused. A Knight clone is knocked and pushed as any unit, landing at 1 hit point of 1, and an evolved Mega Knight's uppercut whose push reaches a clone is refused.
 - `BattleKnockDraggedFishermanTest` holds a knock on a Fisherman a hook on a building drags. The hero Giant's slap, through its push, started as the hook drags him and with its knock starting on the step the hook lands: the stun lets the hook go and he stands under the knock. A knock with no stun (the uppercut's), started as the hook drags him or running when it lands, refused at the update that finds him still dragged with his targeting on.
