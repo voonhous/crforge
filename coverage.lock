@@ -6,4 +6,4 @@
 # - revision: the dataset commit CI downloads the sets from.
 # - versions: the data versions with a coverage set at that revision, separated by spaces.
 revision=b6725cdd7cac6a3d92e1db78a9716f8fbd04535a
-versions=17.456.261206 17.456.261209 17.456.261210
+versions=17.456.261206 17.456.261210

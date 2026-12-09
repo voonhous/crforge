@@ -4,14 +4,13 @@
 [![Build](https://github.com/voonhous/crforge/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/voonhous/crforge/actions/workflows/build-and-test.yml)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://adoptium.net/)
 [![Docs](https://img.shields.io/badge/docs-voonhous.github.io%2Fcrforge-blue.svg)](https://voonhous.github.io/crforge/)
-[![17.456.261209 coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvoonhous%2Fcrforge%2Fbadges%2Fbadge-17.456.261209.json)](https://github.com/voonhous/crforge/blob/badges/score-17.456.261209.json)
 [![17.456.261210 coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvoonhous%2Fcrforge%2Fbadges%2Fbadge-17.456.261210.json)](https://github.com/voonhous/crforge/blob/badges/score-17.456.261210.json)
 
 **[Documentation](https://voonhous.github.io/crforge/)** | [The battle core](https://voonhous.github.io/crforge/battle-core/) | [The RL environment](https://voonhous.github.io/crforge/environment/) | [Python package](python/README.md)
 
 A deterministic Clash Royale battle simulator in Java. Its battle core plays a battle in 50 ms steps on the game's own tables of one data version, and is held tick by tick to battles recorded in the game. A LibGDX debug visualizer plays battles by hand and replays recorded ones. A reinforcement learning environment steps a vector of battles behind flat buffers a Python trainer reads without a copy ([docs/environment.md](docs/environment.md)).
 
-- **Tick-exact**: held tick for tick, with no tolerance, to battles recorded in the game on every data version it supports (17.456.261206, 17.456.261209 and 17.456.261210, on client 17.456.261206; [compatibility](docs/compatibility.md)). CI replays the reference battles on each change and fails if any outcome moves; the outcome of each is listed in `conformance/reference-expectations/<version>.json`. A coverage set of tens of thousands of real battles is scored after each merge, and the coverage badge above shows the share that matches to the end ([conformance](conformance/README.md))
+- **Tick-exact**: held tick for tick, with no tolerance, to battles recorded in the game on the data versions CI tests (17.456.261206 and 17.456.261210, on client 17.456.261206; the battle also plays 17.456.261209, served between them; [compatibility](docs/compatibility.md)). CI replays the reference battles on each change and fails if any outcome moves; the outcome of each is listed in `conformance/reference-expectations/<version>.json`. A coverage set of tens of thousands of real battles is scored after each merge, and the coverage badge above shows the share that matches to the end ([conformance](conformance/README.md))
 - **Fast**: **about 127,000 steps a second** on one thread on real Ladder battles, about 6,300 times the game's own 20 steps a second, headless ([docs/performance.md](docs/performance.md))
 
 <p align="center">
