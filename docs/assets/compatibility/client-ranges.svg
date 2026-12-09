@@ -81,9 +81,10 @@
 <rect x="657" y="475" width="303" height="22" rx="4" fill="#ffffff" stroke="#d4a72c" stroke-width="1.2"/>
 <text x="808" y="491" class="m" font-size="13" text-anchor="middle" fill="#7d4e00">16.635.8</text>
 <rect x="962" y="475" width="20" height="22" rx="4" fill="#ffffff" stroke="#d4a72c" stroke-width="1.2"/>
-<rect x="983" y="475" width="205" height="22" rx="4" fill="#ffffff" stroke="#d4a72c" stroke-width="1.2"/>
-<text x="1086" y="491" class="m" font-size="13" text-anchor="middle" fill="#7d4e00">17.456.261209</text>
-<text x="966" y="516" class="m" font-size="13" fill="#7d4e00">17.456.261206</text>
+<rect x="983" y="475" width="52" height="22" rx="4" fill="#ffffff" stroke="#d4a72c" stroke-width="1.2"/>
+<rect x="1038" y="475" width="150" height="22" rx="4" fill="#ffffff" stroke="#d4a72c" stroke-width="1.2"/>
+<text x="1113" y="491" class="m" font-size="13" text-anchor="middle" fill="#7d4e00">17.456.261210</text>
+<text x="966" y="516" class="m" font-size="13" fill="#7d4e00">17.456.261206, then .261209</text>
 <text x="823" y="516" class="s" font-size="13" font-style="italic" text-anchor="end" fill="#57606a">no new data on 2026-11-19</text>
 <text x="30" y="553" class="s" font-size="14" font-weight="600" fill="#1f2328">battle rules</text>
 <rect x="201" y="537" width="389" height="22" rx="4" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.2"/>
