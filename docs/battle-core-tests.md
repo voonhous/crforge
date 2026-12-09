@@ -271,6 +271,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - A Clone buff kept from them and the Goblin Curse refused by their own rows.
   - A buff the remove action of a rider's handed-over instance spawns landing on the rider itself after its parent's instance was removed, refreshing the one the parent handed over.
   - The refusals of a direct placement and of a buff applied to a rider other than through its parent or an action of its own.
+- `BattleRiderMadeThisTickTest` holds a buff on a parent handed only to the riders the battle lists: a Goblin Giant whose card makes it wait its turn makes its riders as it starts deploying, and a Vines hit on that same tick snares the Giant alone, while a hit on a later tick snares the riders too. The recorded reference battles `icewizhero-cube-v1/icewizhero_cube_vines_d23`, `_d27` and `_d28` hold it on the Ice Wizard hero and its cube: the cube made on a Vines hit's tick attacks as it finishes deploying while the snared hero cannot, and the cube made a tick before the hit is snared with the hero.
 - `BattleChangeDataTest` holds the swap of a character onto another row:
   - Hit points kept above a smaller maximum.
   - The damage and maximum of the new row at the same level.
