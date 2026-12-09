@@ -30,8 +30,10 @@ import org.junit.jupiter.api.io.TempDir;
  * attack and the machine marks the Musketeer again as it comes back; a Musketeer moved off after it
  * was marked is missed; the machine killed with its rocket in flight stops its run and ends its
  * signal, and the rocket still lands. A signal whose maker leaves before it is admitted is let go
- * by the fold. These scenes write every column their logs are read from: the machine's row, its
- * rocket attack and its signal, the rocket, the Knight, the Musketeer and the Zap.
+ * by the fold. A Clone's copy of the machine runs the rocket as the machine does, its signal and
+ * its rocket marked as a clone's. These scenes write every column their logs are read from: the
+ * machine's row, its rocket attack and its signal, the rocket, the Knight, the Musketeer, the Zap
+ * and the Clone.
  */
 class BattleTargetIndicatorTest {
 
@@ -92,16 +94,18 @@ class BattleTargetIndicatorTest {
     GameData.alterLoaded(
         folder,
         "actions",
-        actions ->
-            ((ObjectNode) actions.get("goblin_machine_rocket").get("fields"))
-                .put("AttackCooldown", 4000)
-                .put("AttackDelay", 1000)
-                .put("LoadTime", 1500)
-                .put("MinimumRange", 2500)
-                .put("ProjectileOffsetToCharacterLookDirection", -1200)
-                .put("ProjectileStartZ", 5000)
-                .put("Range", 5000)
-                .put("TargetIndicatorDelay", 0));
+        actions -> {
+          ((ObjectNode) actions.get("SpawnCloneBufAction").get("fields")).put("SpawnTime", 500);
+          ((ObjectNode) actions.get("goblin_machine_rocket").get("fields"))
+              .put("AttackCooldown", 4000)
+              .put("AttackDelay", 1000)
+              .put("LoadTime", 1500)
+              .put("MinimumRange", 2500)
+              .put("ProjectileOffsetToCharacterLookDirection", -1200)
+              .put("ProjectileStartZ", 5000)
+              .put("Range", 5000)
+              .put("TargetIndicatorDelay", 0);
+        });
     GameData.alterLoaded(
         folder,
         "projectiles",
@@ -116,6 +120,7 @@ class BattleTargetIndicatorTest {
         "area_effect_objects",
         rows -> {
           GameData.columns(rows, "goblin_machine_rocket_target_signal").put("LifeDuration", 9999);
+          GameData.columns(rows, "Clone").put("Radius", 3000).put("LifeDuration", 1000);
           GameData.columns(rows, "Zap")
               .put("BuffTime", 500)
               .put("Radius", 2500)
@@ -291,6 +296,49 @@ class BattleTargetIndicatorTest {
     assertThat(listed).doesNotContain(3000000).contains(3000001);
     assertThat(scene.musketeer.getHitPoints().getHitPoints())
         .isEqualTo(scene.musketeer.getHitPoints().getMaximum());
+  }
+
+  @Test
+  @DisplayName(
+      "a Clone's copy of the machine runs the rocket: its signal and its rocket take its clone mark,"
+          + " and the copy's rocket lands on the Knight and the Musketeer for the machine's damage")
+  void aClonesRocketCarriesItsMark(@TempDir Path folder) throws IOException {
+    Scene scene = new Scene(written(folder));
+    BattleWorld world = scene.match.getWorld();
+    List<String> marks = new ArrayList<>();
+    world.addObserver(
+        new WorldObserver() {
+          @Override
+          public void targetIndicatorLogged(
+              int t, CharacterEntity unit, TargetIndicatorAttack.Event event) {
+            if (event instanceof TargetIndicatorAttack.Signalled e) {
+              AreaEffectEntity signal = (AreaEffectEntity) world.liveOrQueued(e.signal());
+              marks.add(unit.name() + " signal " + signal.isClone());
+            } else if (event instanceof TargetIndicatorAttack.Shot e) {
+              ProjectileEntity rocket = (ProjectileEntity) world.liveOrQueued(e.projectile());
+              marks.add(unit.name() + " rocket " + rocket.isClone());
+            }
+          }
+
+          @Override
+          public void projectileImpacted(
+              int t, ProjectileEntity projectile, WorldEntity target, int damage, DamageResult r) {
+            if (projectile.isClone()) {
+              marks.add("clone's rocket on " + target.name() + " " + damage);
+            }
+          }
+        });
+    // The Clone on the machine as its deploy ends, before its first signal: the copy steps back
+    // toward its own side, out of the Knight's reach, with the Musketeer in its ring.
+    scene.match.placeAreaEffect(20, "Clone", LEVEL, 0, 3500, 12000, "C");
+    scene.stepTo(160);
+    // The machine, moved forward, has the Musketeer inside its ring's inner edge and marks no one.
+    assertThat(marks)
+        .containsExactly(
+            "M_clone0 signal true",
+            "M_clone0 rocket true",
+            "clone's rocket on K " + ROCKET_HIT,
+            "clone's rocket on U " + ROCKET_HIT);
   }
 
   @Test

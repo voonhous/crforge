@@ -315,6 +315,7 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - A Musketeer moved off after it was marked, whom the rocket misses.
   - The machine killed with its rocket in flight, whose run stops as it leaves and ends its signal while the rocket still lands.
   - A signal whose machine leaves on the tick it is made, let go by the fold: never listed, its id spent (the next area effect takes the one after it), no rocket.
+  - A Clone's copy of the machine running the rocket: its signal and its rocket marked a clone's, and the rocket dealing the machine's damage.
 - `BattleLittlePrinceTest` holds a stun where the Little Prince runs do not take it. A Zap on a ramped Little Prince clears its attack time, its row restarting the hit timer when it gives its reference up. The stun's combat gate raises COMBAT_DISABLED, so the step after, its constant ticker sets LP_AttackCount to 0. Its fastest speed-up, alive only while the count is 6 or more, ends at the buff visit that follows.
 - `BattleCombatDisabledTest` holds the tag itself on a stunned Knight.
 - `BattleGoblinsteinTest` holds Goblinstein where its runs do not reach:

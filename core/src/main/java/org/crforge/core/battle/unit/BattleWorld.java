@@ -3478,7 +3478,9 @@ public class BattleWorld implements HolderPasses {
    * its parent and following nothing, handed to the holder with the unit's id filed beside it. It
    * is admitted at the tick's closing cleanup and first updates on the next tick, while the unit is
    * still listed and not removable then; a unit that leaves in that cleanup, killed in the tick the
-   * signal was made, has its signal let go by the fold instead, never admitted, its id spent.
+   * signal was made, has its signal let go by the fold instead, never admitted, its id spent. A
+   * clone's signal takes its clone mark, as an area effect an action's spawn makes from a clone
+   * does.
    *
    * @param unit the unit running the attack
    * @param row the area effect's row
@@ -3499,13 +3501,16 @@ public class BattleWorld implements HolderPasses {
             unit.name(),
             unit,
             null);
+    if (unit.isClone()) {
+      signal.markClone();
+    }
     holder.requireListed(signal, unit.getId());
     return signal;
   }
 
   /**
    * Launches a target indicator attack's projectile at its signal, from the start, with the unit as
-   * launcher and owner, handed to the holder.
+   * launcher and owner, handed to the holder. A clone's projectile takes its clone mark.
    *
    * @param unit the unit running the attack
    * @param row the projectile's row
@@ -3519,6 +3524,9 @@ public class BattleWorld implements HolderPasses {
       CharacterEntity unit, String row, AreaEffectEntity signal, int sx, int sy, int sz) {
     ProjectileEntity projectile = new ProjectileEntity(this, records.projectile(row), unit.side());
     projectile.launchAtSignal(unit, signal, sx, sy, sz);
+    if (unit.isClone()) {
+      projectile.markClone();
+    }
     launch(projectile);
     return projectile;
   }
