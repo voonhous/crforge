@@ -70,6 +70,15 @@ class BattleRolledChampionTest {
    */
   private static final int TWICE_BEHIND = 1400;
 
+  /**
+   * Where along the length the hero is put before its reroll in the out-of-sight case: in side 1's
+   * half, more than a sight range and a crown tower's extra from side 0's princess towers.
+   */
+  private static final int DEEP_Y = 19500;
+
+  /** The middle of the arena's width: a princess tower left of it stands in the left lane. */
+  private static final int MIDDLE_X = 9000;
+
   /** The most deflections a projectile takes (MAX_DEFLECTION_TIMES), as the tests write it. */
   private static final int MOST_DEFLECTIONS = 2;
 
@@ -317,6 +326,55 @@ class BattleRolledChampionTest {
     assertThat(hero.actionHolder().running())
         .extracting(run -> run.getAction().name())
         .doesNotContain(REROLL);
+  }
+
+  @Test
+  @DisplayName(
+      "a hero a turned reroll takes over goes for the towers of the side it faces now: with no"
+          + " enemy in sight once its deploy ends, it takes that side's princess tower in its lane"
+          + " as its default target and walks to it")
+  void aHeroTurnedOverOutOfSightGoesForTheTowersItFacesNow(@TempDir Path folder)
+      throws IOException {
+    Scene scene = new Scene(folder);
+    CharacterEntity hero = scene.heroReady();
+    // Deep in side 1's half, so that once it is turned over no object of side 0 is in its sight:
+    // only the default selection can give it a target.
+    hero.getView().setY(DEEP_Y);
+    scene.deflectAhead(hero);
+    scene.battle.useAbility(scene.tick(), 0, hero.getId(), "a");
+    int limit = scene.tick() + 200;
+    while (hero.side() == 0) {
+      assertThat(scene.tick()).isLessThan(limit);
+      scene.step();
+    }
+    // The seed is the king of the side it faces now, the candidates that side's princess towers.
+    TowerEntity facedKing = scene.battle.getWorld().kingTower(0);
+    assertThat(hero.getUnit().selection().getSeed()).isSameAs(facedKing.getTargetView());
+    assertThat(hero.getUnit().selection().getRegisteredTowers())
+        .containsExactlyElementsOf(
+            scene.battle.getWorld().princessTowers(0).stream()
+                .map(TowerEntity::getTargetView)
+                .toList());
+    while (!hero.getData().name().equals(ROLL_DEFLECTED)
+        || hero.getView().getState() == GridEntityState.DEPLOYING) {
+      assertThat(scene.tick()).isLessThan(limit);
+      scene.step();
+    }
+    TowerEntity laneTower =
+        scene.battle.getWorld().princessTowers(0).stream()
+            .filter(tower -> tower.getView().getX() < MIDDLE_X)
+            .findFirst()
+            .orElseThrow();
+    int standingY = hero.getView().getY();
+    for (int i = 0; i < 5; i++) {
+      scene.step();
+    }
+    assertThat(hero.side()).isEqualTo(1);
+    assertThat(hero.getTargeting().getReference())
+        .as("side 0's princess tower in its lane, out of its sight")
+        .isNotNull();
+    assertThat(hero.getTargeting().getReference().getEntity()).isSameAs(laneTower.getView());
+    assertThat(hero.getView().getY()).as("it walks down toward it").isLessThan(standingY);
   }
 
   @Test

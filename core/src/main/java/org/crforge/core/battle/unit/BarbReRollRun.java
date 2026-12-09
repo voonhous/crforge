@@ -39,7 +39,9 @@ import org.crforge.core.pathfinding.move.MovementState;
             + " The turn back to the hero's side by a deflector of each side, and the turn over"
             + " to a side whose slot holds the hero's row from the deck and follows no play,"
             + " which then follows it; held by reroll_twice_t316, reroll_twice_t327 and"
-            + " reroll_turned_to_idle_slot_t316.")
+            + " reroll_turned_to_idle_slot_t316. The default targets of the side the turn faces,"
+            + " walked to with no enemy in sight; held by barbhero_naked_walk_left and"
+            + " barbhero_naked_walk_right.")
 final class BarbReRollRun extends ActionInstance {
 
   /** Milliseconds one step takes off the counter. */
@@ -132,8 +134,10 @@ final class BarbReRollRun extends ActionInstance {
    * carries none from then on: no slot that follows a play follows it, and a slot of its new side
    * that holds its ability's champion but follows no play yet (one the deck gave it) does, as it
    * would any copy of that champion no play made. A turn back to the barbarian's first side is the
-   * same take over, so its own slot, which follows the play that made it, lets it go. Nothing else
-   * changes: it goes on rolling where the projectile is, its runs, target lock and row kept.
+   * same take over, so its own slot, which follows the play that made it, lets it go. Its default
+   * targets become those of the side it faces now: that side's king and princess towers, which it
+   * walks to with no enemy in sight. Nothing else changes: it goes on rolling where the projectile
+   * is, its runs, target lock and row kept.
    *
    * <p>Refused: a battle with no summoner on the other side.
    */
@@ -142,6 +146,9 @@ final class BarbReRollRun extends ActionInstance {
     unit.getView().setSide(summoner.side());
     unit.setCastId(summoner.castId());
     unit.setDeployIndex(NO_PLAY);
+    // Its default targets follow the side it is on now: the towers it walks to with nothing in
+    // sight are those of its first side.
+    unit.defaultTargetsTurnedOver();
   }
 
   /**
