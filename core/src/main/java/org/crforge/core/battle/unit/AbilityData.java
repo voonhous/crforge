@@ -36,6 +36,11 @@ import lombok.Builder;
  * @param refundUntilDelivered true for a row with RefundUntilDelivered: a use opens no refund
  *     window; its cost rides on the unit paid for until an ActionAbilityDelivered runs on it, and
  *     is given back to its side when that unit leaves the battle with the cost still on it
+ * @param refundUntilGroupDelivered true for a row with RefundUntilGroupDelivered: as {@code
+ *     refundUntilDelivered}, the cost marked as the group's, so an ActionAbilityDelivered on any
+ *     unit of the paid unit's group chain takes it off, and a unit of the chain that leaves with it
+ *     hands it on to the chain's first unit, or to the next when it is the first, instead of giving
+ *     it back
  * @param cooldownMs how long after a use its controller refuses the next
  * @param maxCharges how many uses one play of the champion allows; 0 for no limit
  * @param dashRange for an ability that does nothing else as it fires, the reach, centre to centre,
@@ -87,6 +92,7 @@ public record AbilityData(
     int manaCost,
     int refundWindowMs,
     boolean refundUntilDelivered,
+    boolean refundUntilGroupDelivered,
     int cooldownMs,
     int maxCharges,
     int dashRange,

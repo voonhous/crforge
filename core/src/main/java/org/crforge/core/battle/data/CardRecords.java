@@ -41,6 +41,9 @@ final class CardRecords extends RowReader {
   private static final Map<String, Integer> CARD_FORMS =
       Map.of("BasicForm", 0, "EvoForm", 1, "HeroForm", 2, "AutoChessForm", 3, "FlexSlot", 5);
 
+  /** The auto chess form's number, the last form a champion slot's family comparison asks. */
+  private static final int AUTO_CHESS_FORM = 3;
+
   private static final String CARD_GROUPS = "card_groups";
 
   /** The class a card row names to be played as one of its options. */
@@ -305,6 +308,68 @@ final class CardRecords extends RowReader {
       }
     }
     throw new IllegalArgumentException("the game tables have no card " + name);
+  }
+
+  /**
+   * The champions of a card's family, as a champion slot compares them with its own champion when
+   * the card is played: the family's base card is the card itself for a card in the basic form,
+   * else the card whose list of other forms names it first among its rows of its form (the card
+   * itself when none does); then the champion of the base card and of the base card's first row in
+   * each of the evolved, hero and auto chess forms, in that order, each as {@link #cardChampion}
+   * finds it. A form the base card lists no row for gives none.
+   *
+   * @param name the card played, as it was cast
+   * @return the champions found, in order; empty for none
+   */
+  List<UnitData> familyChampions(String name) {
+    MatchCard base = matchCard(baseCard(name));
+    List<UnitData> champions = new ArrayList<>();
+    addChampion(champions, base.name());
+    for (int form = MatchCard.EVO_FORM; form <= AUTO_CHESS_FORM; form++) {
+      for (MatchCard row : base.evolvedSpells()) {
+        if (row.form() == form) {
+          addChampion(champions, row.name());
+          break;
+        }
+      }
+    }
+    return champions;
+  }
+
+  /** Adds the champion a card summons, when it summons one. */
+  private void addChampion(List<UnitData> champions, String card) {
+    UnitData champion = cardChampion(card);
+    if (champion != null) {
+      champions.add(champion);
+    }
+  }
+
+  /**
+   * The base card of a card's family: the card itself in the basic form; else the first card of the
+   * card tables whose list of other forms names it as its first row of its form, or the card itself
+   * when no card does.
+   */
+  private String baseCard(String name) {
+    int form = matchCard(name).form();
+    if (form == MatchCard.BASIC_FORM) {
+      return name;
+    }
+    for (String table : CARD_TABLES) {
+      for (GameRow row : tables.table(table).rows()) {
+        if (!set(row, "EvolvedSpells")) {
+          continue;
+        }
+        for (MatchCard listed : matchCard(row.name()).evolvedSpells()) {
+          if (listed.form() == form) {
+            if (listed.name().equals(name)) {
+              return row.name();
+            }
+            break;
+          }
+        }
+      }
+    }
+    return name;
   }
 
   /**

@@ -347,6 +347,18 @@ public interface WorldObserver {
       int tick, CharacterEntity unit, int mana, int elixirBefore, int elixirAfter) {}
 
   /**
+   * A unit that carried its group chain's cost of an ability use not yet delivered left the battle
+   * and handed the cost on to another unit of the chain, which carries it now.
+   *
+   * @param tick the tick it happened on
+   * @param unit the unit leaving
+   * @param heir the unit of the chain that carries the cost now
+   * @param mana the cost, in whole elixir
+   */
+  default void undeliveredCostHandedOn(
+      int tick, CharacterEntity unit, CharacterEntity heir, int mana) {}
+
+  /**
    * A champion slot that follows a champion stepped in its king's run pass.
    *
    * @param tick the tick it happened on

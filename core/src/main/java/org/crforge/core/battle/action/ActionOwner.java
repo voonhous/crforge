@@ -223,6 +223,14 @@ public interface ActionOwner {
   default void abilityDelivered() {}
 
   /**
+   * An ActionUseAbility ran on the owner: a character with an ability requests it; any other owner
+   * is left alone, as the row asks whether its owner is a character before it reads the ability.
+   *
+   * @param action the row
+   */
+  default void useAbility(UseAbility action) {}
+
+  /**
    * Drops the owner's target for a target reset row. Only a character or a building owner is
    * modelled: a character's reference is dropped and an owner without a targeting component is left
    * alone.

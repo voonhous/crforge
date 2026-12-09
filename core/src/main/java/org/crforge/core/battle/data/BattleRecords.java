@@ -190,6 +190,16 @@ public final class BattleRecords {
   }
 
   /**
+   * The champions of a card's family, as a champion slot compares them with its own champion when
+   * the card is played (see {@link CardRecords#familyChampions}).
+   *
+   * @param name the card played, as it was cast
+   */
+  public List<UnitData> familyChampions(String name) {
+    return cardRecords.familyChampions(name);
+  }
+
+  /**
    * The row of a unit: the characters table's, else the buildings table's (see {@link
    * UnitRecords#unitGlobalId}).
    */
