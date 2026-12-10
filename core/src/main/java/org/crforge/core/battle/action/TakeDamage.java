@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -39,6 +40,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the owner with hit points, the added amount evaluated with the start's context,"
             + " the source, the queue, the amount at the drain, the level scaling by a character's"

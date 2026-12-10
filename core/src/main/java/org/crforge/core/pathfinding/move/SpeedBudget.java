@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -26,6 +27,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line; held for a walking unit at its base speed by"
             + " the walks of the reference battles, card-deploy-c2's units among them; the clone"

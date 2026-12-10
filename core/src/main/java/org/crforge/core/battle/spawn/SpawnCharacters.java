@@ -11,6 +11,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.RowAction;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -32,6 +33,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the perform's block from the owner and the cause, handed to the battle's"
             + " spawner, the group link after the spawn and the champion hand-over after it; a"

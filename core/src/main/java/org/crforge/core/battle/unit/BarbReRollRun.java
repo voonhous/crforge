@@ -10,6 +10,7 @@ import org.crforge.core.battle.TargetLocks;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.BarbBarrelHeroReRoll;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.fidelity.Fidelity;
@@ -28,6 +29,7 @@ import org.crforge.core.pathfinding.move.MovementState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the start (lock request, counter, facing), the step (alive and"
             + " CAPTURED gates, the facing, the backing off in 32-bit arithmetic, the launch and"

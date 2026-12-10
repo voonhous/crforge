@@ -7,6 +7,7 @@
 package org.crforge.core.battle;
 
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -20,6 +21,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the step, the zero-state rule, a range below one drawing nothing, and the"
             + " unsigned magnitude and remainder. Held by recorded draws from seven states over"

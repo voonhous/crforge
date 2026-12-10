@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -49,6 +50,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the start, the NO_ATTACK and frozen gates, the halved scaled step,"
             + " the cast, the cooldown with its ready action, the two attack gates, the finder"

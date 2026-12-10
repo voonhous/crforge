@@ -14,6 +14,7 @@ import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.DashingAttackChain;
 import org.crforge.core.battle.action.RunOnResolvedObjects;
 import org.crforge.core.battle.action.SetIndicatorOnTarget;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -32,6 +33,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Read line for line: the start, the pick, the begin, the step and the landing of a"
             + " one-dash chain. Held by ability_golden_knight, tv_replay_019 and GoldenKnightChargeTest.")

@@ -9,6 +9,7 @@ package org.crforge.core.battle.unit;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.FilterSubject;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -17,6 +18,7 @@ import org.crforge.core.pathfinding.GridEntity;
 /** A battle entity as a game object filter asks about it. */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Answered from the entity: its kind, team, tag word, crown tower, building, alive, its layer,"
             + " whether it is a clone,"

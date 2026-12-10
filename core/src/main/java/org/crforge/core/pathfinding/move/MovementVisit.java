@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.EntityFlags;
@@ -36,6 +37,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Agrees with the reference line for line. Held: the ordinary visit of a walking ground"
             + " unit, by the walks of the reference battles; the pushback visit of a unit's own"

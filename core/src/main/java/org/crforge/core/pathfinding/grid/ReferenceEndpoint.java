@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.grid;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -43,6 +44,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled, through the positions they record, against the walks of the reference battles,"
             + " every route preparation of the Knight walks (smoke-c1/knight, knight_centre_s0 and"

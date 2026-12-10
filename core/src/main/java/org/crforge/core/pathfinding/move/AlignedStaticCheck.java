@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.move;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -35,6 +36,7 @@ import org.crforge.core.pathfinding.GridEntity;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line and held by 1500 recorded cases: owner skipped, layer test, no"
             + " movement component, exact x or y, the second match. The query is the index's own"

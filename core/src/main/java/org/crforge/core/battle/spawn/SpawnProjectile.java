@@ -13,6 +13,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.RowAction;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -55,6 +56,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the owner's point, the start height, the aim from the two"
             + " expressions evaluated on the owner, no target, the owner as launcher and owner"

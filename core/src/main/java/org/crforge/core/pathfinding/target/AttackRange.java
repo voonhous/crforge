@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.target;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
@@ -19,6 +20,7 @@ import org.crforge.core.pathfinding.grid.PathfindingGlobals;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The attack range of a unit agrees with the reference, and so does the range it"
             + " advertises to the rest of the battle, which reads the owner's real movement"

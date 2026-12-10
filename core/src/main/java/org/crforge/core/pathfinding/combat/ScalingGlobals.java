@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.combat;
 
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -37,6 +38,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: every value is the published one and the mode picks the three percentages the"
             + " compounding reads. Not settled: the two-against-two raise of a tower's maximum,"

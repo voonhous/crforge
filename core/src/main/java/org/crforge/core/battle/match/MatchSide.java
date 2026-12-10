@@ -10,6 +10,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -42,6 +43,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Agrees with the reference line for line: the starting elixir, the regeneration, the cap"
             + " and the waste, the production stop, the whole elixir and the spend. Held by the"

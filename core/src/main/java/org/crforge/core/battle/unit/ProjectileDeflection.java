@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.crforge.core.battle.BattleEntity;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileChain;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
@@ -33,6 +34,7 @@ import org.crforge.core.pathfinding.target.ReferenceValidator;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_13,
     note =
         "Settled: a deflecting area effect indexed by its radius in the buckets of its square at"
             + " the head of the tick and listed by a building-aware index query at its live"

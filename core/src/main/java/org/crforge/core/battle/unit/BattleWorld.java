@@ -100,6 +100,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the index and the overlay are rebuilt in the pre-pass from the id-ordered"
             + " snapshot of the arena entities and retired in the post-pass, the overlay's"

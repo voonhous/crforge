@@ -15,6 +15,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.DamageType;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
@@ -33,6 +34,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the kind and its id band, the action passes and the answers a spawn reads - its"
             + " position, side and packed level, not a character - and rand in its expressions,"

@@ -9,6 +9,7 @@ package org.crforge.core.battle.match;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -25,6 +26,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line: the advance's three loops, their carry, the"
             + " overtime gate and the reload of all three entries on every move, and the freeze."

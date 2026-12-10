@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.move;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -40,6 +41,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Agrees with the reference line for line: early outs, skip order, the box and circle"
             + " rejects, the coincident case, the magnitude chain and the write order. Held: two"

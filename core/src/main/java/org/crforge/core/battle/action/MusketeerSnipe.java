@@ -9,6 +9,7 @@ package org.crforge.core.battle.action;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -66,6 +67,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the rounds, the step's gates, the look's keep test and its box,"
             + " filter, minimum range, validator and side clip, the take through the setter and"

@@ -9,6 +9,7 @@ package org.crforge.core.battle.action;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -32,6 +33,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the start from a dart choice or a dart's hit, the thrower match, the dart count"
             + " and stack, the crown tower duration, the area dropped on activation and every"

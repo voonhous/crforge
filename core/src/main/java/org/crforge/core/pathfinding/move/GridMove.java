@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -29,6 +30,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line, including the uneven bounds tests and the"
             + " unconditional snap to the cell edge, which also applies to a unit standing off"

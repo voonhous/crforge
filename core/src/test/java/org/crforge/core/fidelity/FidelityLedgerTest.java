@@ -12,13 +12,18 @@ import static org.crforge.core.fidelity.FidelityStatus.PARTIAL;
 import static org.crforge.core.fidelity.FidelityStatus.TRACED;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.FidelityLedger.Entry;
 import org.junit.jupiter.api.Test;
 
 class FidelityLedgerTest {
 
   private static Entry entry(String name, FidelityStatus status, String note) {
-    return new Entry("org.crforge.core." + name, status, note);
+    return entry(name, status, note, status == GUESS ? "" : GameVersions.REFERENCE_CLIENT);
+  }
+
+  private static Entry entry(String name, FidelityStatus status, String note, String client) {
+    return new Entry("org.crforge.core." + name, status, note, client);
   }
 
   /**
@@ -31,7 +36,9 @@ class FidelityLedgerTest {
     List<Entry> offenders = FidelityLedger.unjustified(FidelityLedger.scan());
 
     assertThat(offenders)
-        .as("TRACED/PARTIAL without a note -- say what it is settled against, or drop the status")
+        .as(
+            "TRACED/PARTIAL without a note or a client -- say what it is settled against and on"
+                + " which client, or drop the status")
         .isEmpty();
   }
 
@@ -48,6 +55,55 @@ class FidelityLedgerTest {
     assertThat(FidelityLedger.unjustified(entries))
         .extracting(Entry::simpleName)
         .containsExactlyInAnyOrder("TracedBare", "PartialBare");
+  }
+
+  /** A claim names a client the battle has followed, so the report can tell how old it is. */
+  @Test
+  void unjustifiedFlagsClaimsWithoutAKnownClient() {
+    List<Entry> entries =
+        List.of(
+            entry("Placed", TRACED, "pinned", GameVersions.CLIENT_16_402_17),
+            entry("Unplaced", TRACED, "pinned", ""),
+            entry("UnknownClient", PARTIAL, "pinned", "99.1.1"),
+            entry("GuessUnplaced", GUESS, "hit speed inferred", ""));
+
+    assertThat(FidelityLedger.unjustified(entries))
+        .extracting(Entry::simpleName)
+        .containsExactlyInAnyOrder("Unplaced", "UnknownClient");
+  }
+
+  /** A claim checked on an older client is listed, so a client move shows what to check again. */
+  @Test
+  void claimsOnAnOlderClientAreNotOnTheReferenceClient() {
+    List<Entry> entries =
+        List.of(
+            entry("Current", TRACED, "pinned", GameVersions.REFERENCE_CLIENT),
+            entry("Older", PARTIAL, "pinned", GameVersions.CLIENT_16_635_1),
+            entry("Guess", GUESS, "", ""));
+
+    assertThat(FidelityLedger.notOnReferenceClient(entries))
+        .extracting(Entry::simpleName)
+        .containsExactly("Older");
+  }
+
+  @Test
+  void reportCountsClaimsByTheClientLastCheckedOn() {
+    List<Entry> entries =
+        List.of(
+            entry("Current", TRACED, "pinned", GameVersions.REFERENCE_CLIENT),
+            entry("Older", PARTIAL, "pinned", GameVersions.CLIENT_16_635_1));
+
+    String report = FidelityLedger.render(entries, false);
+    assertThat(report)
+        .contains(GameVersions.REFERENCE_CLIENT + " (reference)")
+        .contains("Older [" + GameVersions.CLIENT_16_635_1 + "]");
+  }
+
+  /** The reference client is the newest client the battle has followed. */
+  @Test
+  void theReferenceClientIsTheNewestFollowed() {
+    assertThat(GameVersions.REFERENCE_CLIENTS).last().isEqualTo(GameVersions.REFERENCE_CLIENT);
+    assertThat(GameVersions.REFERENCE_CLIENTS).doesNotHaveDuplicates();
   }
 
   /** Every class is in scope, so nothing can be missed by naming it the wrong way. */

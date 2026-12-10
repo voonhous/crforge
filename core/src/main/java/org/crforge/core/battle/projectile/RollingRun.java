@@ -11,6 +11,7 @@ import java.util.List;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.RollingProjectile;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -23,6 +24,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the destination with the distance across negated in the far half"
             + " of the width and the distance forward negated for side 1, walked back 100 at a"

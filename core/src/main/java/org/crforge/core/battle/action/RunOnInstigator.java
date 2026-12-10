@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.action;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -20,6 +21,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases: the action on the cause's holder, built for the"
             + " cause so its expressions read the cause, the owner as its cause, nothing without"

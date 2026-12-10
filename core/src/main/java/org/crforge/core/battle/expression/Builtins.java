@@ -8,6 +8,7 @@ package org.crforge.core.battle.expression;
 
 import java.util.Locale;
 import java.util.Map;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -18,6 +19,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the seven names, ids and argument counts, case-insensitive matching, and each"
             + " function's answer on the recorded cases. Not settled: clamp with its bounds the"

@@ -18,6 +18,7 @@ import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.RunActionOnTroopDestroyed;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.projectile.ProjectileLauncher;
@@ -43,6 +44,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the death handler scheduling the death action and, unless the entity killed"
             + " itself, the killed action on the dying entity with its killer as the cause; the"

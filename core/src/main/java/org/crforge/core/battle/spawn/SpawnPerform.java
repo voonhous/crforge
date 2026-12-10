@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.action.BattleAction;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.UnitData;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -43,6 +44,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled and held by the recorded perform cases: the source, both classes' points with the"
             + " side's flips and the expression, no offsets, the block handed to the spawner, and"

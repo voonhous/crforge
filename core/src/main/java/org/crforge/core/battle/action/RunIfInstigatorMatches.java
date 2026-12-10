@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -29,6 +30,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled by the recorded cases of its perform and held by the reference battles"
             + " ability_boss_bandit and card_BossBandit_until_stop: a killer's check of what it"

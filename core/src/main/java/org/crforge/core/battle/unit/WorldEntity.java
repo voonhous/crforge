@@ -43,6 +43,7 @@ import org.crforge.core.battle.action.RunActionOnInstigatorDeath;
 import org.crforge.core.battle.action.RunActionOnTroopDestroyed;
 import org.crforge.core.battle.action.TakeDamage;
 import org.crforge.core.battle.action.Taunt;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.FilterSubject;
 import org.crforge.core.battle.filter.ObjectCensus;
 import org.crforge.core.battle.projectile.ProjectileAmounts;
@@ -106,6 +107,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the level packed against the rarity at creation, the hit points and the damage"
             + " at that level, a unit that fires with no damage of its own taking its"

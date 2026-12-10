@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.crforge.core.battle.action.ActionContext;
 import org.crforge.core.battle.action.ActionHolder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.expression.BattleFunctions;
 import org.crforge.core.battle.expression.ExpressionEnvironment;
 import org.crforge.core.fidelity.Fidelity;
@@ -34,6 +35,7 @@ import org.crforge.core.pathfinding.target.TargetView;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: x and y as the context entity's position as it stands when the expression"
             + " is evaluated; king_tower_damaged as the context side's king tower below its"

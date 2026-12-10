@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.expression;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -20,6 +21,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the eighteen opcodes, 32-bit wrapping, truncating division, zero for a division"
             + " or modulo by zero, no short circuit, the answer at the bottom of the stack and the"

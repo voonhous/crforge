@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -40,6 +41,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the no-check-collisions and no-check-avoidance flags, the three states without"
             + " collision, the two following-removed states the avoidance answer drops, and 1 for"

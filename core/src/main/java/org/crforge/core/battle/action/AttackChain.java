@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.function.IntSupplier;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -49,6 +50,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Read line for line: the start, the step, the reach, the next link, the wait and the end,"
             + " the pick over the ranked resolver list. Held by hero_valkyrie and"

@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.target;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -29,6 +30,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the reference drop, the pending-damage answer, the three retarget loads and the"
             + " previous reference, held by the reference battles in which a princess tower"

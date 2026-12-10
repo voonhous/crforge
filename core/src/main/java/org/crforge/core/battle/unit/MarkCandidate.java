@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.SetIndicatorOnTarget;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.HitPoints;
@@ -21,6 +22,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The maximum is the hit points' maximum at a growth of 100 percent plus the shield's"
             + " maximum; no unit that grows is modelled. An object without hit points is refused"

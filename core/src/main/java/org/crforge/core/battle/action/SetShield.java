@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.action;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.HitPoints;
@@ -19,6 +20,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases: the percentage of the shield maximum (0 and 100"
             + " percent), the truncating division. Settled, not reached by a recorded case: the"

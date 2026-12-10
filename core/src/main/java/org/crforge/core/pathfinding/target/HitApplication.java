@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.target;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -59,6 +60,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the order above, the component writes, the long-distance cancel, the direct hit"
             + " of a unit without a projectile and the launch for a unit with one. Held by the"

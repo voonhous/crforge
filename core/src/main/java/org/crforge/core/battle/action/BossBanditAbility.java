@@ -11,6 +11,7 @@ import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
 import org.crforge.core.battle.TargetLocks;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -40,6 +41,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the warp and lock ticks from the battle tick, the lock asked at"
             + " once, its claim and second ask, the wait while dashing, the warp row scheduled on"

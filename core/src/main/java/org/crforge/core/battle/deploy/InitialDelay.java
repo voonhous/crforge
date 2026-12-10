@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.deploy;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -24,6 +25,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the building rule, the first group's index times the stagger taking precedence"
             + " over the second group's, the second group counted from one, and deploying at once"

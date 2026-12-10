@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.grid;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -36,6 +37,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled against the walks of the reference battles. The water-permission branches and the"
             + " blocked bit are not reached by a ground unit on the standard map and are held by"

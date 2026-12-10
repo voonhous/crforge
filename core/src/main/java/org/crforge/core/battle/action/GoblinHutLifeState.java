@@ -9,6 +9,7 @@ package org.crforge.core.battle.action;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -51,6 +52,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the start, the step's branches, the finder, the keep test, the"
             + " notice of a leaving target, the spawn point and the one-child spawn; held by the"

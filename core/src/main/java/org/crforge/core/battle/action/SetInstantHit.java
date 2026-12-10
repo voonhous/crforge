@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.action;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -19,6 +20,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the byte set on the owner's targeting component whatever its switch, read and"
             + " cleared only by the next attack-timer advance's round-up. Held by"

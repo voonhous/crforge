@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.FilterSubject;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.filter.ObjectCensus;
@@ -32,6 +33,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases of its perform and by BattleRunIfExistsTest: the"
             + " live list through the filter for the owner's team and name, the veto, the count"

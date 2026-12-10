@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.combat;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -18,6 +19,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the six modes and which two read the rarity table. Not carried yet: the column"
             + " by which a projectile row asks for a tower mode instead of the card one.")

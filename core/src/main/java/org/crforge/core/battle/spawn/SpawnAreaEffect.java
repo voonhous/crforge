@@ -12,6 +12,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionRow;
 import org.crforge.core.battle.action.RowAction;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -38,6 +39,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line: the point of the holder's owner, the side, level and parent from"
             + " the cause, the level re-based on the area effect's rarity, and the queue in the"

@@ -62,6 +62,7 @@ import org.crforge.core.battle.action.Taunt;
 import org.crforge.core.battle.action.UseAbility;
 import org.crforge.core.battle.action.WarpCharacter;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.projectile.CaptureHost;
 import org.crforge.core.battle.projectile.CaptureRun;
@@ -140,6 +141,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: targeting in slot 0, movement in slot 1, the state visit as the post-hook, the"
             + " deploy countdown stepping 50 ms per state visit, every state change and route"

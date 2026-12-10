@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.target;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -21,6 +22,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The store, the wind-up rebase, the null paths and the route preparation agree with"
             + " the reference. The owner's running actions are told of each store, which only"

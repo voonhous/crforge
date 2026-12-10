@@ -58,6 +58,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled: tower positions, each side's from the spawn group of its tower selection, its"
             + " king row at the king's level and its other rows at the selection's level, the top"

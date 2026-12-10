@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Builder;
 import org.crforge.core.battle.TargetLocks;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.fidelity.Fidelity;
@@ -47,6 +48,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line: the four states, the search and the buff distances, the requests"
             + " with their priorities, the claims, the releases, the launches and the hooks; held"

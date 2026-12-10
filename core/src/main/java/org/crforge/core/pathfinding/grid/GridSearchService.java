@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.grid;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -31,6 +32,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: cost field, wrapper and search composed with the standard settings, held by the"
             + " walks of the reference battles; the river jump's water permission held by the"

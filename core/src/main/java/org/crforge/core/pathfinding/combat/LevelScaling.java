@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.combat;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -24,6 +25,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: both scaling rules, the mode each getter names, and the projectile fallback of"
             + " the damage getter; one step below the first level, the tower rules' base and the"

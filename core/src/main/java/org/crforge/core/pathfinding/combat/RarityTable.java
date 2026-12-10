@@ -9,6 +9,7 @@ package org.crforge.core.pathfinding.combat;
 import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -30,6 +31,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the six published rows, and a multiplier past the table compounding a tenth"
             + " per step, truncated. Not settled: the bound the lookup compares against is taken"

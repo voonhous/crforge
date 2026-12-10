@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.projectile;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.LevelScaling;
@@ -23,6 +24,7 @@ import org.crforge.core.pathfinding.target.DirectHit;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the damage at the projectile's level under the row's own rarity and scaling"
             + " mode, and the crown-tower damage from it. A deflected projectile's share of"

@@ -7,6 +7,7 @@
 package org.crforge.core.battle.deploy;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.UnitData;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -28,6 +29,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the clamp, the character snap and the tile centre, the footprint, the rings and"
             + " their walk order, the legality test with the margin columns, the mask and the map"

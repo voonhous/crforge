@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.List;
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.fidelity.Fidelity;
@@ -49,6 +50,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the start delay, the contribution per tower and its scaling, the"
             + " full bar's attempt, the target and the tower choices, the gate of an attacking"

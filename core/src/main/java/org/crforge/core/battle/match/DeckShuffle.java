@@ -8,6 +8,7 @@ package org.crforge.core.battle.match;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -26,6 +27,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line: the generator, the walk from the end, the four"
             + " draws before the held cards return and the rest. Held by the opening hands and"

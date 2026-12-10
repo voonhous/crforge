@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.state;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -41,6 +42,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: while a deploy countdown runs only clone setup and the two following"
             + " states may be set. The actions a state change carries live in GridStateSetter;"

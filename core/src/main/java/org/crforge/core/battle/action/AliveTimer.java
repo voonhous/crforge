@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -23,6 +24,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the age as the lifetime less the countdown, the walk to the last"
             + " age reached, the action at a new place scheduled on the area effect, the count"

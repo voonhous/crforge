@@ -8,6 +8,7 @@ package org.crforge.core.pathfinding.grid;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -37,6 +38,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled against the walks of the reference battles, which route around the tower"
             + " footprints stamped here, and against the per-side change flags the reference route"

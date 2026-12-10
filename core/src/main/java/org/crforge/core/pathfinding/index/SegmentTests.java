@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.index;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -20,6 +21,7 @@ import org.crforge.core.pathfinding.GridEntity;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: a building's square against the segment widened by the width,"
             + " anything else its circle within the width and its radius of the segment, its ends"

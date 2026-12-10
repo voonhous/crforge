@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.deploy;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.math.FixedMath;
@@ -26,6 +27,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the ring, the centred seven, the spiral of eight and more, the radius widened by"
             + " the count, two interleaved groups, the line of a card with a width, the pair of a"

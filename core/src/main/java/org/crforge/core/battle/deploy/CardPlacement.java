@@ -8,6 +8,7 @@ package org.crforge.core.battle.deploy;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.UnitData;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -28,6 +29,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the order of the steps, the column interval and its two parities, the formation"
             + " radius chosen from the card, then the unit's spawn radius, then its collision"

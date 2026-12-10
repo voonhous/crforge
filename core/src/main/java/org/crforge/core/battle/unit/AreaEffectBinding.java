@@ -12,6 +12,7 @@ import java.util.function.LongSupplier;
 import org.crforge.core.battle.action.ActionContext;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.expression.BattleFunctions;
 import org.crforge.core.battle.expression.Expression;
 import org.crforge.core.battle.expression.ExpressionCompiler;
@@ -37,6 +38,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled: the area effect as the context of its actions' expressions; x and y as its"
             + " point, team_index as its side's low bit, team_y_direction as -1 for 0 and 1 for"

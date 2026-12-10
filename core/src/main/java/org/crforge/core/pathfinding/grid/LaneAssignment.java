@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.grid;
 
 import java.util.Arrays;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.math.FixedMath;
@@ -28,6 +29,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled against the walks of the reference battles, with units deployed on both sides and"
             + " at arbitrary points in the random battles.")

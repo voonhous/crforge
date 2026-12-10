@@ -12,6 +12,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.Taunt;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -37,6 +38,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line: the arming's crown tower, valid and invalid branches, the reach"
             + " test, the step that ends a one-step taunt, a building's steps with the building"

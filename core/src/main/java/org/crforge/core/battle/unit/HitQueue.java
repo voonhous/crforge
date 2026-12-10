@@ -17,6 +17,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.DamageType;
 import org.crforge.core.battle.action.TakeDamage;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.spawn.SpawnHost;
@@ -42,6 +43,7 @@ import org.crforge.core.pathfinding.target.TargetView;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: a travelling hit's test of a kill by the damage queued for what it hit, which"
             + " client 16.635.1 makes without asking a global, traced on that client and held by"

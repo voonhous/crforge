@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.target;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -24,6 +25,7 @@ import org.crforge.core.pathfinding.index.SpatialIndex;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Every rule agrees with the reference in order and in comparison. Held for towers as the"
             + " only targets. Not held by any fixture: the restriction columns other than air and"

@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.data.BattleRecords;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.deploy.DeployCard;
 import org.crforge.core.battle.deploy.MapCheck;
 import org.crforge.core.battle.match.EvolutionItem;
@@ -98,6 +99,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled: the stamp and the 20 ticks for every Ladder command kind, held by every"
             + " recorded command; a play sent on the tile the screen's placement search finds at"

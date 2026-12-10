@@ -12,6 +12,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import lombok.Setter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.move.MovementChain;
@@ -90,6 +91,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the interrupt guard; the route emptied on entering the standing, attacking,"
             + " clone-setup and casting states; the route prepared on entering the moving state;"

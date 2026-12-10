@@ -29,6 +29,7 @@ import org.crforge.core.battle.action.OverrideAbilityButtonState;
 import org.crforge.core.battle.action.ProjectileDeflected;
 import org.crforge.core.battle.action.RollingProjectile;
 import org.crforge.core.battle.action.TakeDamage;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
@@ -75,6 +76,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled: the projectile's kind and id band, its flight as the post-hook from the tick"
             + " after its launch, the launch geometry from the owner's launch columns, the level"

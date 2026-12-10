@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.deploy;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.TileMap;
@@ -20,6 +21,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the four bounds on the raw point, the cell test with the water, not-placeable"
             + " and blocked bits, and the codes. Not modelled: the margin rows, which no data"

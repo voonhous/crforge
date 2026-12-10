@@ -9,6 +9,7 @@ package org.crforge.core.battle.action;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -40,6 +41,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the start value floored at 0, 50 a step, the action scheduled on the owner as"
             + " the progress reaches the interval, the interval taken off while intervals are"

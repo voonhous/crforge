@@ -10,6 +10,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.MegaKnightUppercut;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.EntityFlags;
@@ -44,6 +45,7 @@ import org.crforge.core.pathfinding.target.RangeTest;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line: the start's target, the push point, the push through the entry,"
             + " the action on the target, the wait for the delay, the ends, the mark and the leave"

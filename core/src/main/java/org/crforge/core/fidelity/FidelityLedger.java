@@ -14,11 +14,13 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.crforge.core.battle.data.GameVersions;
 
 /**
  * Collects {@link Fidelity} declarations from the compiled classes and renders them as a report.
@@ -46,8 +48,8 @@ public final class FidelityLedger {
     // Utility class
   }
 
-  /** One class's declared fidelity. */
-  public record Entry(String className, FidelityStatus status, String note) {
+  /** One class's declared fidelity, with the game client the claim was last checked on. */
+  public record Entry(String className, FidelityStatus status, String note, String client) {
 
     /** Simple name, for a report that is readable without the package noise. */
     public String simpleName() {
@@ -71,8 +73,8 @@ public final class FidelityLedger {
       Fidelity declared = load(className).getDeclaredAnnotation(Fidelity.class);
       entries.add(
           declared == null
-              ? new Entry(className, FidelityStatus.GUESS, "")
-              : new Entry(className, declared.status(), declared.note()));
+              ? new Entry(className, FidelityStatus.GUESS, "", "")
+              : new Entry(className, declared.status(), declared.note(), declared.client()));
     }
     entries.sort(Comparator.comparing(Entry::status).thenComparing(Entry::className));
     return entries;
@@ -80,16 +82,35 @@ public final class FidelityLedger {
 
   /**
    * Entries claiming {@link FidelityStatus#TRACED} or {@link FidelityStatus#PARTIAL} without a
-   * note. Those are the two statuses someone could build on, so an unexplained one is treated as a
-   * build failure; a bare {@link FidelityStatus#GUESS} needs no justification.
+   * note, or without a client the battle has followed ({@link GameVersions#REFERENCE_CLIENTS}).
+   * Those are the two statuses someone could build on, so an unexplained or unplaced one is treated
+   * as a build failure; a bare {@link FidelityStatus#GUESS} needs no justification.
    */
   public static List<Entry> unjustified(List<Entry> entries) {
     return entries.stream()
+        .filter(FidelityLedger::isClaim)
         .filter(
             entry ->
-                entry.status() == FidelityStatus.TRACED || entry.status() == FidelityStatus.PARTIAL)
-        .filter(entry -> entry.note().isBlank())
+                entry.note().isBlank() || !GameVersions.REFERENCE_CLIENTS.contains(entry.client()))
         .toList();
+  }
+
+  /**
+   * Claims last checked on an older client than the one the battle follows now ({@link
+   * GameVersions#REFERENCE_CLIENT}). They may still hold, and the reference battles recorded on the
+   * new client hold the parts they reach, but nobody has checked the rest on it. Not a failure: a
+   * client move would otherwise fail every claim at once.
+   */
+  public static List<Entry> notOnReferenceClient(List<Entry> entries) {
+    return entries.stream()
+        .filter(FidelityLedger::isClaim)
+        .filter(entry -> !entry.client().equals(GameVersions.REFERENCE_CLIENT))
+        .toList();
+  }
+
+  /** Whether an entry claims something is established, in whole or in part. */
+  private static boolean isClaim(Entry entry) {
+    return entry.status() == FidelityStatus.TRACED || entry.status() == FidelityStatus.PARTIAL;
   }
 
   /**
@@ -110,6 +131,21 @@ public final class FidelityLedger {
     }
     report.append(String.format("  %-11s %3d%n", "total", entries.size()));
 
+    // How many claims each client was last checked on, newest first, the reference client marked
+    report.append("\nTRACED and PARTIAL by the client last checked on\n");
+    List<String> clients = new ArrayList<>(GameVersions.REFERENCE_CLIENTS);
+    Collections.reverse(clients);
+    for (String client : clients) {
+      long count =
+          entries.stream()
+              .filter(FidelityLedger::isClaim)
+              .filter(entry -> entry.client().equals(client))
+              .count();
+      String label =
+          client.equals(GameVersions.REFERENCE_CLIENT) ? client + " (reference)" : client;
+      report.append(String.format("  %-25s %3d%n", label, count));
+    }
+
     for (FidelityStatus status : FidelityStatus.values()) {
       List<Entry> inStatus = byStatus.getOrDefault(status, List.of());
       List<Entry> listed =
@@ -120,6 +156,9 @@ public final class FidelityLedger {
       report.append("\n").append(status).append("\n");
       for (Entry entry : listed) {
         report.append("  ").append(entry.simpleName());
+        if (!entry.client().isEmpty()) {
+          report.append(" [").append(entry.client()).append("]");
+        }
         if (!entry.note().isEmpty()) {
           report.append(" -- ").append(entry.note());
         }

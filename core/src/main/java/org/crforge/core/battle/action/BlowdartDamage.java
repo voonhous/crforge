@@ -9,6 +9,7 @@ package org.crforge.core.battle.action;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -29,6 +30,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the run per object and thrower, the amount from the copy's stack, the area's"
             + " level and the crown tower share, the duration put back by each hit and the damage"

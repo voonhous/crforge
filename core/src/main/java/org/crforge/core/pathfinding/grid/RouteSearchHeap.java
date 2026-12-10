@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.grid;
 
 import java.util.Arrays;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -35,6 +36,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled with the route search: equal priorities pop in the order the reference"
             + " routes need, which a general-purpose priority queue does not give.")

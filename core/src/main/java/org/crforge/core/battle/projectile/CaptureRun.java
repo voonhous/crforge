@@ -13,6 +13,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.CaptureCharacter;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.BattleWorld;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.fidelity.Fidelity;
@@ -31,6 +32,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the step's order, the claims granted from the last, the nearest"
             + " pick by the wrapped squared distance with the first of equals kept, the priority"

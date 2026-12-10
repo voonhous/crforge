@@ -154,6 +154,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled: the classes built and the columns each reads, the shared columns, a game tag"
             + " as its bit in the tag word, a damage type's switches defaulting on. Supplied: an"

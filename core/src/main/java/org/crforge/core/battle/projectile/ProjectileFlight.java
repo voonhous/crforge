@@ -8,6 +8,7 @@ package org.crforge.core.battle.projectile;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.BattleWorld;
 import org.crforge.core.battle.unit.CharacterEntity;
 import org.crforge.core.battle.unit.WorldEntity;
@@ -67,6 +68,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the countdowns' order, the homing re-aim, the remaining distance, the arrival"
             + " test against the speed, the advance along the line with the arc height, the"

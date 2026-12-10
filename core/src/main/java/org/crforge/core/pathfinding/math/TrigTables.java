@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.math;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -28,6 +29,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The sine and arctangent tables are the published ones, entry for entry; every facing and"
             + " avoidance angle of the walks of the reference battles reads them.")

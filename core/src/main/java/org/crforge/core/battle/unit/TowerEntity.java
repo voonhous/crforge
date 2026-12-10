@@ -19,6 +19,7 @@ import org.crforge.core.battle.action.Filter;
 import org.crforge.core.battle.action.Taunt;
 import org.crforge.core.battle.action.WaitToActivate;
 import org.crforge.core.battle.action.WithDuration;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.expression.BattleFunctions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.projectile.ProjectileData;
@@ -72,6 +73,7 @@ import org.crforge.core.pathfinding.target.TargetingVisit;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: a tower occludes routing from its collision radius, takes part in pushes and"
             + " steering as a static neighbour with a mass of 0, is a default target, answers as a crown tower whether king or princess"

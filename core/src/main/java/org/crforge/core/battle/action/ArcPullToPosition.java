@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -17,6 +18,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "The row's columns as its loader reads them; the run's rules are on the run. Refused as"
             + " the row is built: a destination that follows its cause, a pull that faces its"

@@ -10,6 +10,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.Knockback;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -51,6 +52,7 @@ import org.crforge.core.pathfinding.move.MovementState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the start's tags and counter, each update's tags, the arc's"
             + " height in 32-bit arithmetic with its two divisions by 100, the landing's route"

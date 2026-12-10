@@ -15,6 +15,7 @@ import org.crforge.core.battle.action.ArcPullToPosition;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.action.ClaimLocksOnResolvedObjects;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -59,6 +60,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line on client 17.456.261206: the start's ends, the put-down, the"
             + " destination with its ring and landing check, the duration, the pull-start action,"

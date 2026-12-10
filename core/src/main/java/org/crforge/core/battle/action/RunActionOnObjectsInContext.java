@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -23,6 +24,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: nothing without a context or a list, each listed object still in"
             + " the live list in the list's order, the action scheduled on it with the owner as"
