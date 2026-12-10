@@ -19,6 +19,7 @@ import org.crforge.core.battle.action.AirToGround;
 import org.crforge.core.battle.action.Clone;
 import org.crforge.core.battle.action.SpawnGuard;
 import org.crforge.core.battle.action.WarpCharacter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.deploy.CardPlacement;
 import org.crforge.core.battle.deploy.Formation;
 import org.crforge.core.battle.deploy.PlacementSearch;
@@ -51,6 +52,7 @@ import org.crforge.core.pathfinding.target.TargetView;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the death spawn's children flying back to the ring, held by the reference"
             + " battle golem_death_pushes_minipekka_pekka; a ring turned over by the dying"

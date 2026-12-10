@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -18,6 +19,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the condition evaluated once per run-pass step with a default of false, the"
             + " activation action scheduled with its own delay and the run finished on the step it"

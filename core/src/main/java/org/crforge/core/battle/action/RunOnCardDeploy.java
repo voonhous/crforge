@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -24,6 +25,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the play heard as the card-play listener hears it, the owner"
             + " test of EnemyOnly (the played side's team against the owner's), the accepted"

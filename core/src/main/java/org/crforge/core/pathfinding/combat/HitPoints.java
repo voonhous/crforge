@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -30,6 +31,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: creation at the maximum, the alive test, the removal test and the fields the"
             + " damage chain reads, and the lifetime decay's step and carry. Not modelled yet: the subtraction, so nothing lowers the hit"

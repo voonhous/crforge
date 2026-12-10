@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.projectile;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.BattleWorld;
 import org.crforge.core.battle.unit.UnitData;
 import org.crforge.core.battle.unit.WorldEntity;
@@ -36,6 +37,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the count, the spread and the angle base, the start from the launch columns,"
             + " the aim at the stored reference position, the level and the hand-over in the"

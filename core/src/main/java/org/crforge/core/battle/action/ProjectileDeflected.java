@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.action;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -21,6 +22,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: scheduled on the projectile by the deflection, the deflector's parent its cause;"
             + " the count of deflections raised by one and the cause's side handed to the"

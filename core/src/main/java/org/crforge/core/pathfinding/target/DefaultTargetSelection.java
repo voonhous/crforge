@@ -8,6 +8,7 @@ package org.crforge.core.pathfinding.target;
 
 import java.util.List;
 import java.util.function.Predicate;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
@@ -34,6 +35,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The published switches, the candidate filter, the smallest-offset rule, the ranking and"
             + " the lane rule's operand - the unit's elapsed time, so a unit is kept to its own"

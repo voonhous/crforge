@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.action;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -16,6 +17,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the owner as the target, the cause as the source, the base amount and type"
             + " queued, not dealt. Not modelled: the filtered amounts, which no row of the data uses.")

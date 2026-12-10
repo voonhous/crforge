@@ -11,6 +11,7 @@ import java.util.List;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.AirToGround;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -32,6 +33,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the start, the four phases, their pushes and FORCE_IS_GROUND, the"
             + " re-trigger and the finish; held by the reference battles spell_vines_into_push,"

@@ -10,6 +10,7 @@ import java.util.List;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.GoblinDrillEvoRelocate;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -38,6 +39,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the start's first-appear action and ring index, each update's"
             + " threshold test, hide, timer, spawner hold, move two steps before the end and"

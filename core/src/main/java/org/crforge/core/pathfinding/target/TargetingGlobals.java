@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.target;
 
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
@@ -47,6 +48,7 @@ import org.crforge.core.pathfinding.grid.PathfindingGlobals;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Every switch carries its published value. Six of them are held by the value test and not"
             + " by behaviour: a lone unit walking to a tower, as in the Knight walks of the"

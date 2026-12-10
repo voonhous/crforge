@@ -9,6 +9,7 @@ package org.crforge.core.battle.unit;
 import java.util.ArrayList;
 import java.util.List;
 import org.crforge.core.battle.BattleEntity;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.HitPoints;
@@ -32,6 +33,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the gates in order, the payment and the broadcast to the king's"
             + " runs; held by the reference battles ability_archer_queen and"

@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -29,6 +30,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line: scan order, the strict comparison and the"
             + " answer for a route of fewer than two nodes; held by its own tests and asked on"

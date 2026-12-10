@@ -11,6 +11,7 @@ import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.BlowdartDamage;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.LevelScaling;
@@ -24,6 +25,7 @@ import org.crforge.core.pathfinding.combat.ScalingMode;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line from the class's start, re-trigger, step, match, amount and side;"
             + " held by evo_blowdartgoblin_vs_musketeer. Supplied: the amount scaled as an area"

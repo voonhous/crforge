@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -39,6 +40,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line from the class's update: the centre ahead along the facing, the"
             + " query and its filter, the run's list checked before the push, the push filter,"

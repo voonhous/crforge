@@ -16,6 +16,7 @@ import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.BattleMode;
 import org.crforge.core.battle.data.BattleRecords;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.unit.AreaEffectEntity;
 import org.crforge.core.battle.unit.BattleWorld;
@@ -104,6 +105,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled and held by the hands, queues and elixir every reference battle observes, among"
             + " them timeline_spells_through_rates: the setup in side order with the shuffle's"

@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.target;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
@@ -42,6 +43,7 @@ import org.crforge.core.pathfinding.index.SpatialIndex;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line on the lookup. Held by the reference battles card_ElectroWizard,"
             + " status_ewiz_stuns_darkprince_charge and hero_electrowizard, whose wizard hits a"

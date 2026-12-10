@@ -14,6 +14,7 @@ import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.GoblinsteinAbility;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -57,6 +58,7 @@ import org.crforge.core.pathfinding.index.SegmentTests;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the connection to the followed object's chain head, or the one"
             + " after it, the waits for the cast and its end, the tether's updates, activation"

@@ -14,6 +14,7 @@ import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.AttackChain;
 import org.crforge.core.battle.action.RunOnResolvedObjects;
 import org.crforge.core.battle.action.SetIndicatorOnTarget;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.target.AttackRange;
@@ -37,6 +38,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Read line for line: the start, the step, the reach, the next link, the wait, the end and"
             + " the finish. Held by hero_valkyrie and ValkyrieHeroAbilityTest; a character that"

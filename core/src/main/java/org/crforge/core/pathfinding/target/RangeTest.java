@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.target;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.math.FixedMath;
@@ -20,6 +21,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The range test, the squared distance, the minimum range and the reference-in-range"
             + " answer agree with the reference line for line and decide the lock tick of every"

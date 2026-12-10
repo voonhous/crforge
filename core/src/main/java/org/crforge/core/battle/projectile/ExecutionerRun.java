@@ -9,6 +9,7 @@ package org.crforge.core.battle.projectile;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.ExecutionerEvoProjectile;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -27,6 +28,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the level and rarity at the start, the damage hook's stored hit"
             + " id and its amount by the edge distance from the start copy, at the level and"

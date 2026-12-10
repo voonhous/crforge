@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -17,6 +18,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled and held by the recorded cases: the value evaluated and written to the owner's"
             + " variable, replaced by a second write, a second key a second entry, a key never"

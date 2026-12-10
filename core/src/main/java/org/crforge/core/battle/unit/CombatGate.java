@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.unit;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -34,6 +35,7 @@ import org.crforge.core.pathfinding.target.TargetingVisit;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The gate agrees with the reference for the tags, the waiting state, the acting test and"
             + " the drop and switch of a dead, deploying or stunned entity, held by the reference"

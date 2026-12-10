@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.grid;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -21,6 +22,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line; held by its own tests. Whether a reference"
             + " battle asks either question is not checked.")

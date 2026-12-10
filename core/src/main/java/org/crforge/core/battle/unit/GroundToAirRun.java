@@ -11,6 +11,7 @@ import java.util.List;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
 import org.crforge.core.battle.action.GroundToAir;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -55,6 +56,7 @@ import org.crforge.core.pathfinding.grid.Relocation;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the start on a ground character, the climb's tags, heights and"
             + " pushes in 32-bit arithmetic, the turn at the height (the path reset, the hold's"

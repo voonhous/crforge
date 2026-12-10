@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.move;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -23,6 +24,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line; held by the river jumps of the reference"
             + " battles card_HogRider and grid_zap_on_hog_river_jump. A fixed dash distance,"

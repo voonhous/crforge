@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.target;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
@@ -26,6 +27,7 @@ import org.crforge.core.pathfinding.index.SpatialIndex;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "The loop, the ranking, the tie-breaks, the clips and the fallbacks agree with"
             + " the reference. Held with towers as the only candidates. Not held by any"

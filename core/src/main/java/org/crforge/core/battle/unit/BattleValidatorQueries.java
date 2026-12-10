@@ -8,6 +8,7 @@ package org.crforge.core.battle.unit;
 
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.HitPoints;
@@ -28,6 +29,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the lethal test with its shield and untouchable gates, the dash test, the"
             + " healing test and the full hit points at the target's level. Held by the"

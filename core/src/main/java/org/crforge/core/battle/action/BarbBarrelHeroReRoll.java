@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -57,6 +58,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Settled line for line: the lock request, the counter and the facing at the start, the"
             + " alive and CAPTURED gates, the backing off by the offset's share, the start action"

@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.state;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -72,6 +73,7 @@ import org.crforge.core.pathfinding.move.MovementState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "What is ported agrees with the reference line for line: arrival from the pathfind"
             + " states, the delay accumulators, staggered placement, the dash landing delay,"

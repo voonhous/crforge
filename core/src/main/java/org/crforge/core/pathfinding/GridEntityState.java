@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -23,6 +24,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "The seventeen state numbers are settled. What several of the rarely used"
             + " states mean is inferred from what enters and leaves them.")

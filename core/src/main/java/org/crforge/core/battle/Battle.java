@@ -11,6 +11,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -41,6 +42,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: 50 ms per step as an integer, one command pass before the entity tick, over"
             + " one queue in the order the commands arrived, a late command running at once, the"

@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -23,6 +24,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the level and rarity at the start, the damage by the distance"
             + " from the start copy less the radius, both amounts at the level, the strong hit's"

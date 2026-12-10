@@ -8,6 +8,7 @@ package org.crforge.core.pathfinding.target;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -52,6 +53,7 @@ import org.crforge.core.pathfinding.move.MovementState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line: every early return, the uneven comparisons and"
             + " the order of timer reads and writes. Held: selection, keeping and dropping a"

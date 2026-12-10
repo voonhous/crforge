@@ -9,6 +9,7 @@ package org.crforge.core.battle.filter;
 import java.util.Set;
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -53,6 +54,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled line for line and held by the recorded cases: the team and type gates, the tag"
             + " exclusion, the slot exclusions in their order and each asked only when set, the"

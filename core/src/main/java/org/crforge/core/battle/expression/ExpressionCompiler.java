@@ -9,6 +9,7 @@ package org.crforge.core.battle.expression;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -42,6 +43,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the grammar and its precedence, the opcodes each level emits, literals and"
             + " their wrap, whitespace, identifiers, the order symbols are resolved in, argument"

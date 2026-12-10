@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -43,6 +44,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled from the listing: the columns and their defaults, the due tick and its exact"
             + " test, the three failures, the point for the mode toward the horizontal centre"

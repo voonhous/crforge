@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -26,6 +27,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the hidden tag set every step, the hider's id at the start, the"
             + " duration's end and the end as the hider leaves; held by the reference battle"

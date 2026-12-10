@@ -11,6 +11,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 import java.util.List;
 import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -33,6 +34,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "The flag bits the ported passes read are settled. Nothing here sets a flag, so"
             + " every flag-gated branch runs with the flag clear.")

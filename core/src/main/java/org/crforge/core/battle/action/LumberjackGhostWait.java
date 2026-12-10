@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -41,6 +42,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the swap offered before the apply's gates, last run to first, the"
             + " arming it does, the start's NO_DAMAGE, the immunity renewed each armed step, the"

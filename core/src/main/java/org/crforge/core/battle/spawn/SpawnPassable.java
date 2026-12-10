@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.spawn;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.TileMap;
@@ -22,6 +23,7 @@ import org.crforge.core.pathfinding.grid.TileMap;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled and held by the recorded cases, on the standard arena and on grids of their own.")
 public final class SpawnPassable {

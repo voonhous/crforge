@@ -8,6 +8,7 @@ package org.crforge.core.pathfinding.combat;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.index.ShapeTests;
@@ -42,6 +43,7 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the collection in id order through the shared validator, the air and ground"
             + " gates, the building-aware circle test, one tower-slot entity per area, the limit,"

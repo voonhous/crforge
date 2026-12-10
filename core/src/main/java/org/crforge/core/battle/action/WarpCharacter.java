@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -44,6 +45,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: the offset by the side, the clamp, the vertical search off water"
             + " and blocked cells, the single position write, the pending damage reset, the route"

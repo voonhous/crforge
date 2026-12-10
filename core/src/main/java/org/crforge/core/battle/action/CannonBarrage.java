@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.List;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -26,6 +27,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line: every bomb in the first update, its point from the absolute"
             + " offset and the owner's y forward for its side, its row, side and level, no"

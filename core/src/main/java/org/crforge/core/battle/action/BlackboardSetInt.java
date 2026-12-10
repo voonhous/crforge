@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -17,6 +18,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: nothing without a context, the value evaluated with the context, the board"
             + " chosen by UseScratch and the write under the key; held by ActionContextTest.")

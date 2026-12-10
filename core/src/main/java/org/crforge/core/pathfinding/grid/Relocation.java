@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.grid;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.math.FixedMath;
@@ -30,6 +31,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Agrees with the reference line for line: the clamp, the three row sets, both skip tests"
             + " and the distance rule. Held by its own tests; the Sparky's recoil onto the river,"

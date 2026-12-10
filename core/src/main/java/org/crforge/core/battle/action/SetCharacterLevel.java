@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.Objects;
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -33,6 +34,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled and held by the level-up run: the cause as the entity changed, a dead cause"
             + " left alone, the relative adjustment on the low byte. Settled, not held by a run:"

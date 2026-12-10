@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -21,6 +22,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled for the four classes that override none of the three (the animator layer, the"
             + " health bar part, the visual action group and the champion button animator), for"

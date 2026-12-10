@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.state;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntityState;
@@ -27,6 +28,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the counter's step in every state, the turn back from part-way down, the wrap,"
             + " the step of 0, the hide start and the rise of a building, and the hidden test."

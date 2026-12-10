@@ -8,6 +8,7 @@ package org.crforge.core.pathfinding.combat;
 
 import static org.crforge.core.util.ValidationUtils.checkArgument;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -22,6 +23,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Settled: the packing, its re-basing on the rarity and the floor at zero steps, and a"
             + " king's packing from its level with no floor (one step below the first level for a"

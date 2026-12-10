@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
 import lombok.Getter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -20,6 +21,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases: the state off at first, the timer moving only"
             + " while the condition disagrees and reset when it agrees, both turns and their"

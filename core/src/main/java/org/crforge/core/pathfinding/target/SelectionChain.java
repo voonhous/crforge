@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -50,6 +51,7 @@ import org.crforge.core.pathfinding.state.StateSetter;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Wires the index, the validator, the selector and default selection into one answer per"
             + " tick; held by the walks of the reference battles. A reference to an entity that"

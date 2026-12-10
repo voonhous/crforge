@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.HitPoints;
@@ -21,6 +22,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases: the start conditions, the threshold at or below"
             + " its share, several fired in one step, the index that never goes back and the end"

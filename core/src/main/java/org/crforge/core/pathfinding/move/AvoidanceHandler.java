@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.move;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.EntityFlags;
@@ -47,6 +48,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Agrees with the reference line for line, including the 32-bit wrap of the"
             + " cross and dot products. Held: steering around a standing attacker and the"

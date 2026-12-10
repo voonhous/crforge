@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.spawn;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.math.FixedMath;
@@ -25,6 +26,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded placements: the ring for a source that is not a"
             + " character, a single child on the point or one unit right of it, and children in"

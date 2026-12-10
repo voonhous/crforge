@@ -20,6 +20,7 @@ import org.crforge.core.battle.BattleComponent;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.BattleAction;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.expression.Expression;
 import org.crforge.core.battle.expression.ExpressionCompiler;
 import org.crforge.core.battle.expression.ExpressionEvaluator;
@@ -118,6 +119,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_635_1,
     note =
         "Held by the reference battles card_Rage, spell_rage_into_push, card_Zap,"
             + " spell_zap_into_push, card_Poison, spell_poison_into_push, card_Snowball and"

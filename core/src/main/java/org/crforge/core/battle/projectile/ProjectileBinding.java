@@ -9,6 +9,7 @@ package org.crforge.core.battle.projectile;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import org.crforge.core.battle.data.ActionBinding;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.expression.BattleFunctions;
 import org.crforge.core.battle.expression.Expression;
 import org.crforge.core.battle.expression.ExpressionCompiler;
@@ -31,6 +32,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled: the projectile as the context of its actions' expressions, and"
             + " get_ping_pong_projectile_distance as the distance its sweep stored, held by the"

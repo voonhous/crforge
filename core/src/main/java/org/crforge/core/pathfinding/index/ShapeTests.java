@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.index;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -21,6 +22,7 @@ import org.crforge.core.pathfinding.math.FixedMath;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "All four shape tests agree with the reference line for line. The circle test is held"
             + " by a fixture, and the circle-against-shape test is reached by the Goblin Hut's"

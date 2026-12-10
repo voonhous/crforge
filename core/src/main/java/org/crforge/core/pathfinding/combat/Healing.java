@@ -6,6 +6,7 @@
 
 package org.crforge.core.pathfinding.combat;
 
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -22,6 +23,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled line for line and held by 2000 recorded cases and the worked heals of the data:"
             + " the amount below one, the shield, the dead object, the cap, the king tower's cap and"

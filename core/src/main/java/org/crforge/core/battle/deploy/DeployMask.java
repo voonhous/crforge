@@ -8,6 +8,7 @@ package org.crforge.core.battle.deploy;
 
 import java.util.Arrays;
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -24,6 +25,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the row limits, the boxes of enemy towers and of other buildings, the whole-row"
             + " filter, and the C divisions of the box bounds. Not modelled: a capture tower, a"

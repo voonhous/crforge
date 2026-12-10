@@ -6,6 +6,7 @@
 
 package org.crforge.core.battle.data;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -52,6 +53,12 @@ public final class GameVersions {
    */
   public static final String DATA_16_402_22 = "16.402.22";
 
+  /**
+   * Game client version 14.593.1, the first client the battle core followed, until 2026-10-04. Kept
+   * for the fidelity notes traced on it.
+   */
+  public static final String CLIENT_14_593_1 = "14.593.1";
+
   /** Game client version 16.402.17, as a replay's capture block names it. */
   public static final String CLIENT_16_402_17 = "16.402.17";
 
@@ -91,6 +98,12 @@ public final class GameVersions {
    */
   public static final Set<String> CLIENT_16_635_13_DATA = Set.of(DATA_16_635_8);
 
+  /**
+   * Game client version 16.635.1, the client the battle followed from 2026-10-28 until 2026-11-19.
+   * Kept for the fidelity notes traced on it.
+   */
+  public static final String CLIENT_16_635_1 = "16.635.1";
+
   /** Client 17.456.261206, required from 2026-12-01, and the data versions it is served. */
   public static final String CLIENT_17_456_261206 = "17.456.261206";
 
@@ -116,6 +129,22 @@ public final class GameVersions {
    */
   public static final Set<String> BATTLE_DATA =
       Set.of(DATA_16_635_8, DATA_17_456_261206, DATA_17_456_261209, DATA_17_456_261210);
+
+  /**
+   * The clients the battle has followed, oldest first (docs/compatibility.md): 14.593.1 until
+   * 2026-10-04, 16.402.17 until 2026-10-28, 16.635.1 until 2026-11-19, 16.635.13 until 2026-12-02,
+   * then 17.456.261206. A fidelity claim names the one it was last checked on.
+   */
+  public static final List<String> REFERENCE_CLIENTS =
+      List.of(
+          CLIENT_14_593_1,
+          CLIENT_16_402_17,
+          CLIENT_16_635_1,
+          CLIENT_16_635_13,
+          CLIENT_17_456_261206);
+
+  /** The client the battle follows now, the last of {@link #REFERENCE_CLIENTS}. */
+  public static final String REFERENCE_CLIENT = CLIENT_17_456_261206;
 
   private GameVersions() {
     // Constants only

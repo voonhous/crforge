@@ -9,6 +9,7 @@ package org.crforge.core.pathfinding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.CellCosts;
@@ -46,6 +47,7 @@ import org.crforge.core.pathfinding.target.TargetingState;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Answers the movement pass from the live grid and the unit's own state; held by the walks"
             + " of the reference battles. Supplied: every map cell an acceptable endpoint, no"

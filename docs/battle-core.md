@@ -4,7 +4,7 @@ description: 'The engine of crforge, a Clash Royale battle simulator: its packag
 
 # The battle core
 
-The battle core (`org.crforge.core.battle`) is crforge's engine. It only takes in behaviour that is established, and every class in it says which parts are settled and which are not. Run `./gradlew :core:fidelityReport` to see how far that has come.
+The battle core (`org.crforge.core.battle`) is crforge's engine. It only takes in behaviour that is established, and every class in it says which parts are settled and which are not, and on which game client that was last checked (`@Fidelity`'s `client`). A claim holds for the client it was checked on: a later client can change a rule, and the reference battles recorded on it catch the change only where they reach. Run `./gradlew :core:fidelityReport` to see how far that has come, and how many claims are not yet checked on the client the battle follows now (`GameVersions.REFERENCE_CLIENT`).
 
 It reads the game's own tables of one data version and is held tick by tick to battles recorded in the game (see [Game Tables and Reference Battles](game-tables.md)). The debug visualizer runs on it (see [Debug Visualizer](architecture.md#debug-visualizer)), and so does the reinforcement learning environment (see [The Environment](environment.md)).
 

@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.function.IntUnaryOperator;
 import lombok.Builder;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.combat.LevelScaling;
@@ -44,6 +45,7 @@ import org.crforge.core.pathfinding.combat.ScalingMode;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Settled: the switches and their defaults, the no-damage target, the order of the stages,"
             + " the level scaling with the row and level it is given, the floors and the two"

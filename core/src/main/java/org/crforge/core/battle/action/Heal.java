@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.unit.HealType;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -16,6 +17,7 @@ import org.crforge.core.pathfinding.combat.HitPoints;
 /** An action that heals its owner by its value, with its over-heal percentage. */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_17_456_261206,
     note =
         "Version 16 applies the expression immediately with the over-heal percentage. Version 17"
             + " queues HealData plus BaseValue, scaled together at the instigator's level when"

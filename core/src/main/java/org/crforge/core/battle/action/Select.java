@@ -8,6 +8,7 @@ package org.crforge.core.battle.action;
 
 import java.util.List;
 import java.util.function.IntSupplier;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -27,6 +28,7 @@ import org.crforge.core.fidelity.FidelityStatus;
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
+    client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled and held by the recorded cases and the recorded runs of its hook: the start gate"
             + " before the choice, the per-part conditions taking precedence, the first true one"

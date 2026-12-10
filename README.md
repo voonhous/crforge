@@ -50,7 +50,7 @@ crforge aims to be that simulator for AI and ML research on Clash Royale: an ope
 - **The game's own data**: units, projectiles, buffs, area effects, actions and expressions are read from the game's tables, in their own units and under their own column names; a column or class the battle core does not model is refused, never guessed
 - **Integer time**: every duration is whole milliseconds, stepped by exactly 50 per tick
 - **Held to recorded battles**: the `conformance` module plays each recorded battle's scenario and compares every tick with the game's own trace, with no tolerance
-- **Fidelity ledger**: every battle core class says which of its parts are settled and which are not (`./gradlew :core:fidelityReport`)
+- **Fidelity ledger**: every battle core class says which of its parts are settled and which are not, and on which game client that was last checked (`./gradlew :core:fidelityReport`)
 - **Replays**: the visualizer plays a replay file, or a crawl of them, on the data version it was recorded on
 
 ## Quick Start

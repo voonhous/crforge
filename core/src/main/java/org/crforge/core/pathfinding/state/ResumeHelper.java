@@ -7,6 +7,7 @@
 package org.crforge.core.pathfinding.state;
 
 import java.util.List;
+import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.GridEntity;
@@ -26,6 +27,7 @@ import org.crforge.core.pathfinding.GridEntityState;
  */
 @Fidelity(
     status = FidelityStatus.TRACED,
+    client = GameVersions.CLIENT_14_593_1,
     note =
         "Agrees with the reference line for line: the states it leaves alone, the"
             + " casting double gate, the order of its four questions and the exemptions. Held"
