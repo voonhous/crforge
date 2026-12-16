@@ -1,0 +1,20 @@
+{
+ "corpus": "replays",
+ "schema": "crforge.native-battle-smoke.v2",
+ "content_version": "17.456.261213",
+ "content_sha": "666a01abe1ec55d734922c52b5b585480b37aa38",
+ "cases": [
+  {
+   "id": "scripted_ladder",
+   "reference": "battles/scripted_ladder",
+   "scenario_sha256": "0c3e4455d103f3aa999e5caa69ac676664b07c84faee0f030a0cfe036ffa90bc",
+   "ticks": 7000
+  },
+  {
+   "id": "real_ladder",
+   "reference": "battles/real_ladder",
+   "scenario_sha256": "78c231e29e29b898646775a87d7d8ea5928b7cfa3c3fbfd729ab9a30ff2bbdaa",
+   "ticks": 7000
+  }
+ ]
+}
