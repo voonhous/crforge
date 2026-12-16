@@ -46,6 +46,40 @@ class ReplayScenarioTest {
   }
 
   @Test
+  void carriesTheClient17PlayerEventBlock() {
+    ObjectNode scenario = fit(Scenarios.knight());
+    var entry = (ObjectNode) scenario.path("battle").path("hbd").get(0);
+    // Hand-written values: the block's counters, switches, title key and end time.
+    ObjectNode block = entry.putObject(ReplayFormat.PLAYER_EVENT_FIELD);
+    block.put("ev", 7).put("gl", 3).put("ss", true).put("t", "TID_SOME_TITLE").put("et", 1000);
+    var mapping = new ReplayScenario(tables);
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("battle.hbd[0].non");
+      return;
+    }
+    ScenarioPlan with = mapping.translate(scenario);
+    assertThat(mapping.mapping().get("battle.hbd[i].non")).startsWith("carried:");
+    // The block changes nothing the battle is built from.
+    ObjectNode without = scenario.deepCopy();
+    ((ObjectNode) without.path("battle").path("hbd").get(0))
+        .remove(ReplayFormat.PLAYER_EVENT_FIELD);
+    assertThat(with)
+        .usingRecursiveComparison()
+        .isEqualTo(new ReplayScenario(tables).translate(without));
+    // A field of the block the game's replays have not shown, and a block that is no object.
+    block.put("unmapped", 1);
+    assertThatThrownBy(() -> mapping.translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("battle.hbd[0].non.unmapped");
+    entry.put(ReplayFormat.PLAYER_EVENT_FIELD, 5);
+    assertThatThrownBy(() -> mapping.translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("battle.hbd[0].non");
+  }
+
+  @Test
   void readsTheClient17InputSummaryOfEachSide() {
     ObjectNode scenario = fit(Scenarios.knight());
     var mapping = new ReplayScenario(tables);
