@@ -31,6 +31,11 @@ import org.junit.jupiter.api.Test;
  * A volley whose pellets alone do not reach the target's hit points does not doom it, and each
  * pellet that reaches it that step stops at it, even though a hit queued before the hit points'
  * visit will kill it at the drain.
+ *
+ * <p>A buff's damage is never counted, wherever in the tick it is queued: the game queues a buff's
+ * hit through its typed damage entry, which adds nothing to the queued total. A volley whose
+ * pellets alone do not reach the target's hit points is not stopped by the buff's killing hit, and
+ * each pellet that reaches the target that step stops at it.
  */
 class HunterVolleyQueuedTotalTest {
 
@@ -51,21 +56,27 @@ class HunterVolleyQueuedTotalTest {
   /** How far along the length the Hunter stands from the target, within its range. */
   private static final int GAP = 3500;
 
+  /** How long the killing buff lasts, longer than the step its one hit lands on. */
+  private static final int KILLING_BUFF_MS = 1000;
+
+  /** How the scene's killing hit is queued on its step. */
+  private enum Kill {
+    /** No killing hit. */
+    NONE,
+    /** A direct hit queued at the head of the step, in the pre-pass. */
+    DIRECT,
+    /** A one-shot buff applied at the head of the step, whose damage its buff pass queues. */
+    BUFF
+  }
+
   /** What one step of a run of the scene saw. */
   private record Landing(int pellets, int hitPoints, boolean doomed) {}
 
   @Test
   @DisplayName("a hit queued before the hit points' visit does not doom the target for the volley")
   void hitQueuedBeforeTheHitPointsVisitIsNotCounted() {
-    Map<Integer, Landing> plain = run(-1);
-    // The step on which most pellets stop at the target, the first such.
-    int busiest =
-        plain.entrySet().stream()
-            .max(
-                Comparator.comparingInt((Map.Entry<Integer, Landing> e) -> e.getValue().pellets())
-                    .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
-            .orElseThrow()
-            .getKey();
+    Map<Integer, Landing> plain = run(-1, Kill.NONE);
+    int busiest = busiest(plain);
     Landing before = plain.get(busiest);
     assertThat(before.pellets())
         .as("several pellets reach the target on one step")
@@ -74,7 +85,7 @@ class HunterVolleyQueuedTotalTest {
 
     // The same scene, with a hit that kills the target queued at the head of that step, before
     // any component pass.
-    Landing after = run(busiest).get(busiest);
+    Landing after = run(busiest, Kill.DIRECT).get(busiest);
     assertThat(after).as("the volley still lands on that step").isNotNull();
     assertThat(after.doomed())
         .as("the hit queued before the hit points' visit is not in the queued total")
@@ -85,16 +96,49 @@ class HunterVolleyQueuedTotalTest {
     assertThat(after.hitPoints()).as("and the queued hit kills it at the drain").isZero();
   }
 
+  @Test
+  @DisplayName("a buff's killing damage does not doom the target for the volley")
+  void buffDamageIsNotCounted() {
+    Map<Integer, Landing> plain = run(-1, Kill.NONE);
+    int busiest = busiest(plain);
+    Landing before = plain.get(busiest);
+    assertThat(before.pellets())
+        .as("several pellets reach the target on one step")
+        .isGreaterThan(1);
+    assertThat(before.doomed()).as("the pellets alone do not doom the target").isFalse();
+
+    // The same scene, with a one-shot buff whose damage kills the target applied at the head of
+    // that step: its buff pass queues the hit after the hit points' visit, before the pellets fly.
+    Landing after = run(busiest, Kill.BUFF).get(busiest);
+    assertThat(after).as("the volley still lands on that step").isNotNull();
+    assertThat(after.doomed()).as("the buff's hit is not in the queued total").isFalse();
+    assertThat(after.pellets())
+        .as("every pellet that reaches the target that step still stops at it")
+        .isEqualTo(before.pellets());
+    assertThat(after.hitPoints()).as("and the buff's hit kills it at the drain").isZero();
+  }
+
+  /** The step on which most pellets stop at the target, the first such. */
+  private static int busiest(Map<Integer, Landing> landings) {
+    return landings.entrySet().stream()
+        .max(
+            Comparator.comparingInt((Map.Entry<Integer, Landing> e) -> e.getValue().pellets())
+                .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
+        .orElseThrow()
+        .getKey();
+  }
+
   /**
    * Plays the scene: a Giant held still, a Hunter of the other side in range firing at it, until
    * its first volley has left. On the step numbered {@code killStep}, when it is not negative, a
-   * direct hit of the Giant's hit points and shield is queued for the Giant at the head of the
-   * step, in the pre-pass.
+   * hit of the Giant's hit points and shield is queued for the Giant as {@code kill} says: a direct
+   * hit at the head of the step, in the pre-pass, or a one-shot buff of that damage applied there,
+   * whose hit the step's buff pass queues.
    *
    * @return by step, on each step a pellet of the volley stopped at the Giant: how many did, the
    *     Giant's hit points after the step, and whether the volley's group dooms it
    */
-  private static Map<Integer, Landing> run(int killStep) {
+  private static Map<Integer, Landing> run(int killStep, Kill kill) {
     GameTables tables = GameData.tables();
     BattleRecords records = new BattleRecords(tables);
     Standard1v1Battle match = new Standard1v1Battle(tables, LEVEL, true);
@@ -112,10 +156,15 @@ class HunterVolleyQueuedTotalTest {
 
           @Override
           public void afterPrePass(int tick, List<WorldEntity> present) {
-            if (step[0] == killStep) {
-              int total =
-                  giant[0].getHitPoints().getHitPoints() + giant[0].getHitPoints().getShield();
+            if (step[0] != killStep) {
+              return;
+            }
+            int total =
+                giant[0].getHitPoints().getHitPoints() + giant[0].getHitPoints().getShield();
+            if (kill == Kill.DIRECT) {
               world.getHits().dealDirectHit(hunter[0], giant[0].getTargetView(), total, 0, 0);
+            } else if (kill == Kill.BUFF) {
+              giant[0].getBuffs().apply(killingBuff(total), KILLING_BUFF_MS, 0, null, SHOOTER_SIDE);
             }
           }
         });
@@ -161,6 +210,19 @@ class HunterVolleyQueuedTotalTest {
     }
     assertThat(landings).as("the volley reaches the Giant").isNotEmpty();
     return landings;
+  }
+
+  /**
+   * A hand-written one-shot buff whose one hit, at the first level, deals the given damage: the
+   * typed damage of client 17's rows, no hit frequency.
+   */
+  private static BuffData killingBuff(int damage) {
+    return BuffData.builder()
+        .name("Test_Killing_Buff")
+        .rarity(GameData.unit("Giant").rarity())
+        .hitFrequency(-1)
+        .damage(new BuffDamage(damage, -1, -1, false))
+        .build();
   }
 
   private static void advance(Standard1v1Battle match, int[] step) {

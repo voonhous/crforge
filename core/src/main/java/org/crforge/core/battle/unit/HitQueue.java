@@ -1161,15 +1161,20 @@ public final class HitQueue {
    * asks it: the hits queued for the entity and not yet dealt, the one just queued among them, add
    * up to at least its hit points and shield. The hits counted are those of the queueing damage
    * entry, which adds each one's damage to the entity's queued total and the drain empties:
-   * travelling hits, direct hits, a projectile's hit on its one target, the shares of a character's
-   * or a projectile's area and the hits of a buff's damage over time. A damage-taking action's hit
-   * is queued by an entry of its own, which adds nothing to the total, including client 17's entry
-   * that already holds its settled amount. The entity's hit points' own visit empties the total in
-   * the third component pass (see {@link #emptyQueuedTotal}), so a hit queued before it in the tick
-   * - a targeting visit's direct hit, an area's share - is not counted by a travelling hit flying
-   * in the post-hooks, though it is dealt at the drain all the same; held by crawled battles where
-   * a Hunter's volley met a target another unit's hit kills on the same step, each pellet that
-   * reaches it then stopping at it.
+   * travelling hits, direct hits, a projectile's hit on its one target and the shares of a
+   * character's or a projectile's area. A damage-taking action's hit is queued by an entry of its
+   * own, which adds nothing to the total, including client 17's entry that already holds its
+   * settled amount. A buff's damage over time is not counted either: client 17 queues each of its
+   * hits through the typed entry that settles the amount as it queues it, and that entry adds
+   * nothing to the total, wherever in the tick the buff pass runs. So a unit a buff's hit will kill
+   * at the drain is not doomed by it, and each pellet of a volley that reaches it on that step
+   * still stops at it; held by a reference battle of 17.456.261212 where a Void's hit killed a
+   * Barbarian on the step two Hunter pellets reached it, both stopping at it. The entity's hit
+   * points' own visit empties the total in the third component pass (see {@link
+   * #emptyQueuedTotal}), so a hit queued before it in the tick - a targeting visit's direct hit, an
+   * area's share - is not counted by a travelling hit flying in the post-hooks, though it is dealt
+   * at the drain all the same; held by recorded battles where a Hunter's volley met a target
+   * another unit's hit kills on the same step, each pellet that reaches it then stopping at it.
    *
    * <p>Client 16.635.1 asks no global here and keeps only this test; its globals table has no
    * V16_PROJECTILE_DAMAGE_BUG. Client 16.402.17 asked that global first and, with it clear, held
@@ -1197,8 +1202,6 @@ public final class HitQueue {
         queued += push.damage();
       } else if (hit instanceof ProjectileAreaHitDue share && share.victim() == entity) {
         queued += share.damage();
-      } else if (hit instanceof BuffHitDue buffHit && buffHit.target() == entity) {
-        queued += buffHit.damage();
       } else if (hit instanceof KamikazeDrainDue drain && drain.unit() == entity) {
         queued += drain.damage();
       } else if (hit instanceof CaptureHitDue capture && capture.unit() == entity) {
@@ -1206,7 +1209,8 @@ public final class HitQueue {
       } else if (hit instanceof ProjectileHitDue single && single.target() == entity) {
         queued += single.damage();
       }
-      // The separate typed entry does not add to the target's queued-damage total.
+      // The separate typed entry, a buff's hits' among them, does not add to the target's
+      // queued-damage total.
     }
     return queued >= hitPoints.getHitPoints() + hitPoints.getShield();
   }
