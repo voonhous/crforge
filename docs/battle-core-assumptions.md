@@ -655,6 +655,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   Its wind-up runs for its cooldown, 50 ms a visit scaled by its buffs, and holds it still. A reference that leaves its greatest dash range plus 1000 meanwhile is dropped.
 
+  A visit that finds no reference in its dash range clears the wind-up only when the unit's time passes on that visit. A frozen unit whose reference has just gone keeps its wind-up through the visit. The wind-up still shuts its push until the freeze switches its targeting off, and a reference taken at the thaw finishes it (`BattleFrozenWindupNoReferenceTest`).
+
   A pushback that lands during the wind-up resumes the unit - moving when it may hold a route, else standing - so a unit still in the attacking state of its last hit walks while it is pushed, and ends its dash chain. The wind-up itself runs on and the dash starts when it runs out (`BattleDashWindupPushedStateTest`).
 
   At the end it dashes toward the reference, stopping short of it by both radii - or of the point where their edges would touch, for a row that dashes to the edge - on that cell's single node, facing the reference. The dashing state's entry resets its charge, loads its constant dash time and clears its landing hold.
