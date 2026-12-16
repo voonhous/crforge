@@ -17,7 +17,8 @@ import org.crforge.core.fidelity.FidelityStatus;
  * The evolved Dart Goblin's poison controller: a run on the object its darts hit that counts the
  * darts, keeps a stack, and drops a poison area effect on the object every SpawnInterval while it
  * lasts. One run per object and thrower: a dart's hit, or the dart choice, re-triggers the run the
- * same thrower caused.
+ * same thrower caused, and passes a run of another thrower, so a second thrower's first dart choice
+ * on the object starts a run of its own beside the first one's.
  *
  * <p>Its start takes the thrower, side and level from what caused it, its duration from Duration,
  * or CrownTowerDuration on a crown tower, and counts one dart. A start caused by a dart's hit also
@@ -39,7 +40,8 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " and stack, the crown tower duration, the area dropped on activation and every"
             + " SpawnInterval, the stack's area row at the object's point and the thrower's side"
             + " and level, the copy on the area, the areas listed until they leave and the finish;"
-            + " held by evo_blowdartgoblin_vs_musketeer. Refused as the row is built:"
+            + " held by evo_blowdartgoblin_vs_musketeer; a run per thrower on one object held by"
+            + " blowdart-evo-two-throwers-v1. Refused as the row is built:"
             + " OnStackIncrementAction, which no shipped row sets.")
 public final class BlowdartController extends RowAction {
 

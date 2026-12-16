@@ -7,6 +7,7 @@
 package org.crforge.core.battle.action;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ class ActionRuntimeTest {
   private final List<String> log = new ArrayList<>();
 
   /** A row whose columns a case sets, which records what the runtime does with it. */
-  private final class Row implements BattleAction {
+  private class Row implements BattleAction {
     private final String name;
     private int delayMs;
     private int phase = EntityActions.PHASE_POST_TICK_INIT;
@@ -394,6 +395,97 @@ class ActionRuntimeTest {
     h.start(second);
     assertThat(take()).containsExactly("retrigger once");
     assertThat(running(h)).containsExactly("once");
+  }
+
+  /**
+   * A singleton row whose runs are told apart by what caused them, as the evolved Dart Goblin's
+   * poison runs are by their thrower: a run is the start's own when the same holder caused both.
+   */
+  private final class CausedRow extends Row {
+    /** The cause whose run finishes on its next update, or null for none. */
+    private ActionHolder finishing;
+
+    private CausedRow(String name) {
+      super(name);
+    }
+
+    @Override
+    public boolean singleton() {
+      return true;
+    }
+
+    @Override
+    public ActionInstance start(ActionHolder holder) {
+      return start(holder, null);
+    }
+
+    @Override
+    public ActionInstance start(ActionHolder holder, ActionHolder instigator) {
+      String cause = causeName(instigator);
+      log.add("new instance " + name() + " of " + cause);
+      return new ActionInstance(this) {
+        @Override
+        protected void update(ActionHolder h) {
+          if (finishing != null && finishing == instigator) {
+            finish();
+          }
+        }
+
+        @Override
+        protected void retrigger(ActionHolder h, ActionHolder by) {
+          log.add("retrigger " + name() + " of " + cause);
+        }
+
+        @Override
+        public boolean sameRun(ActionHolder by) {
+          return by == instigator;
+        }
+      };
+    }
+  }
+
+  private final ActionHolder causeA = new ActionHolder();
+  private final ActionHolder causeB = new ActionHolder();
+
+  private String causeName(ActionHolder instigator) {
+    return instigator == causeA ? "a" : instigator == causeB ? "b" : "none";
+  }
+
+  @Test
+  @DisplayName(
+      "a singleton start of another cause passes the listed run of the first cause: it starts a"
+          + " run of its own beside it, and its next start re-triggers that run")
+  void aStartOfAnotherCausePassesTheRun() {
+    ActionHolder h = holder();
+    CausedRow poison = new CausedRow("poison");
+    h.start(poison, causeA);
+    h.start(poison, causeB);
+    assertThat(take()).containsExactly("new instance poison of a", "new instance poison of b");
+    assertThat(running(h)).containsExactly("poison", "poison");
+
+    // Each cause's start re-triggers its own run, the second one past the first's.
+    h.start(poison, causeB);
+    h.start(poison, causeA);
+    assertThat(take()).containsExactly("retrigger poison of b", "retrigger poison of a");
+    assertThat(running(h)).containsExactly("poison", "poison");
+  }
+
+  @Test
+  @DisplayName(
+      "a singleton start that would pass a finished run of another cause to re-trigger its own is"
+          + " refused")
+  void reTriggeringPastAFinishedRunOfAnotherCauseIsRefused() {
+    ActionHolder h = holder();
+    CausedRow poison = new CausedRow("poison");
+    h.start(poison, causeA);
+    h.start(poison, causeB);
+    // Only the first cause's run finishes in this pass: it stays listed until the next run pass.
+    poison.finishing = causeA;
+    h.runPass(1);
+    take();
+    assertThatThrownBy(() -> h.start(poison, causeB))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("past a finished run of another cause");
   }
 
   @Test

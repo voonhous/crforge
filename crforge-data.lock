@@ -8,6 +8,6 @@
 #   client range the battle follows (docs/compatibility.md), which share its rules, version among
 #   them. CI runs the unit tests on each one's tables, and the reference battles of each one that
 #   has references, each case held to conformance/reference-expectations/<version>.json.
-commit=5c696c4bc380b8dfcf49f38b3513c7f9dc5474d0
+commit=252b16099247e989e174492db304384e5963105b
 version=17.456.261212
 compatible=17.456.261206 17.456.261210 17.456.261212
