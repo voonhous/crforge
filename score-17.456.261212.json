@@ -1,15 +1,12 @@
 {
   "content_version": "17.456.261212",
   "battles": 29633,
-  "to_the_end": 99.9,
-  "ticks_agreed": 99.9,
+  "to_the_end": 100.0,
+  "ticks_agreed": 100.0,
   "outcomes": {
-    "diagnostic_match": 29632,
-    "unsupported": 1
+    "diagnostic_match": 29633
   },
-  "first_failures": {
-    "unsupported: blowdart_evo_darts_controller starts again from another cause while a run of it is listed, not modelled": 1
-  },
+  "first_failures": {},
   "set": "291f0702dd0ebd3e",
-  "commit": "baa87a1eab6679ef9cb089a65e1775244f2c2780"
+  "commit": "3e635bb3e466595e06746a531f175316f3591f70"
 }
