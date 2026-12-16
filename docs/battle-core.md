@@ -588,6 +588,8 @@ A row with a random delay waits a draw below it from the same source before it f
 
 A row that stops at collisions is finished by the first hit its body lands on an entity with hit points left, which ends that pass. Reaching its aim without one, it is released where it stands without an impact. At point blank all ten of the Hunter's pellets hit the first Knight as they are launched, and none reaches the second.
 
+The pellets of one volley share a group. When a pellet's hit is queued, the hits queued for its target since the target's hit points took their visit that step are added up; once they reach its hit points and shield, the group lists the target as doomed, and the volley's later pellets pass over it. A buff's damage over time is never in that sum: the game queues a buff's hit through an entry that adds nothing to it. So a unit a Void's or a Poison's hit kills on the step pellets reach it still stops every pellet that reaches it.
+
 A unit tunnelling to its placement (a Miner, an evolved Goblin Drill relocating) is no exception to a flying body:
 
 - It is listed as hit and the hit is queued for it, which the damage drain refuses while it still tunnels. A hit queued on the step it surfaces lands.
