@@ -85,7 +85,8 @@ public abstract class ActionInstance {
   /**
    * Whether a second start of a singleton row, caused by the given entity, is the same run as this
    * one. By default any start of the row is: only the row is compared, as the base slot does. A
-   * class whose runs are told apart by what caused them answers for itself.
+   * class whose runs are told apart by what caused them answers for itself, and the holder's walk
+   * passes a run that answers no.
    *
    * @param instigator the holder of the entity that caused the start, or null for none
    */

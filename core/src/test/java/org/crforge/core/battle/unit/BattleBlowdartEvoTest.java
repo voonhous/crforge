@@ -310,4 +310,40 @@ class BattleBlowdartEvoTest {
     }
     assertThat(controllers).as("one controller, re-triggered by the late dart").isEqualTo(1);
   }
+
+  @Test
+  @DisplayName(
+      "two evolved Dart Goblins at one tower each run their own controller and their own poison on"
+          + " it: a dart, a dart choice or a poison area of the other thrower passes the first"
+          + " thrower's run")
+  void twoThrowersEachKeepTheirOwnRuns() {
+    Standard1v1Battle match = new Standard1v1Battle(tables, LEVEL, false);
+    CharacterEntity first =
+        match.deploy(0, records.unit("BlowdartGoblin_EV1"), LEVEL, 0, 14500, 18000);
+    CharacterEntity second =
+        match.deploy(0, records.unit("BlowdartGoblin_EV1"), LEVEL, 0, 13500, 18000);
+    TowerEntity tower = BattleTowers.towerNamed(match.getBattle(), TOWER);
+    List<Integer> controllerThrowers = new ArrayList<>();
+    List<Integer> poisonThrowers = new ArrayList<>();
+    for (int tick = 0; tick < 200; tick++) {
+      match.getBattle().step();
+    }
+    for (ActionInstance run : tower.actionHolder().running()) {
+      if (run instanceof BlowdartControllerRun controller) {
+        controllerThrowers.add(controller.getThrower());
+        assertThat(controller.isActive()).as("each controller was activated by its darts").isTrue();
+        assertThat(controller.getDarts())
+            .as("each thrower's darts count on its own run")
+            .isGreaterThan(1);
+      } else if (run instanceof BlowdartDamageRun poison) {
+        poisonThrowers.add(poison.getThrower());
+      }
+    }
+    assertThat(controllerThrowers)
+        .as("one controller per thrower")
+        .containsExactlyInAnyOrder(first.getId(), second.getId());
+    assertThat(poisonThrowers)
+        .as("one poison per thrower")
+        .containsExactlyInAnyOrder(first.getId(), second.getId());
+  }
 }

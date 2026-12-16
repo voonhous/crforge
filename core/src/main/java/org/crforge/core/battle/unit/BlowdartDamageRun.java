@@ -28,7 +28,8 @@ import org.crforge.core.pathfinding.combat.ScalingMode;
     client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line from the class's start, re-trigger, step, match, amount and side;"
-            + " held by evo_blowdartgoblin_vs_musketeer. Supplied: the amount scaled as an area"
+            + " held by evo_blowdartgoblin_vs_musketeer, and a run per thrower on one object by"
+            + " blowdart-evo-two-throwers-v1. Supplied: the amount scaled as an area"
             + " effect's damage is, at the area's level. Refused: a cause other than a poison area"
             + " carrying its controller's copy.")
 public final class BlowdartDamageRun extends ActionInstance {

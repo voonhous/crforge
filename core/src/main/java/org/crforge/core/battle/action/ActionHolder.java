@@ -38,10 +38,13 @@ import org.crforge.core.fidelity.FidelityStatus;
  * that does not wait is scheduled alongside, its delay the one carried in less the row's own plus
  * its own, and never below zero.
  *
- * <p><b>Starting.</b> A singleton row whose first listed run has not finished re-triggers that run
- * and starts nothing; once that run has finished, the row starts a new one. Otherwise a start gate
- * that answers 0 ends the start; the action then does what it does, its run, if it lasts, is listed
- * carrying the row's tags, and a next action that waits is scheduled with its own delay.
+ * <p><b>Starting.</b> A singleton row asks its listed runs, in list order, whether the start is
+ * their own, and passes a run that answers no, as a run of a class that tells its runs apart by
+ * their cause does for a start of another cause. The first run that answers yes and has not
+ * finished is re-triggered and nothing starts; one that has finished lets the row start a new run,
+ * as does a walk that finds no run of its own. Otherwise a start gate that answers 0 ends the
+ * start; the action then does what it does, its run, if it lasts, is listed carrying the row's
+ * tags, and a next action that waits is scheduled with its own delay.
  *
  * <p><b>The passes.</b> A pending pass takes each due entry of its phase whose pause gate does not
  * hold it, and a held entry keeps counting down past zero. The run pass removes an instance that
@@ -74,9 +77,12 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " swap-with-last order of a pending pass, the pause, start and stop gates, the"
             + " singleton re-trigger of a run that has not finished and a new run past a finished"
             + " one, held by the reference battle evo_babydragon_vs_musketeer and"
-            + " ActionRuntimeTest, the next action scheduled after the run or alongside with the"
-            + " carried delay, the row's tags on the run, the run pass removing a finished run at"
-            + " its next pass and a stopped one at once - the stop asked first, every stopped run"
+            + " ActionRuntimeTest, a listed run of another cause passed by the walk, so a start of"
+            + " another cause re-triggers its own run or starts a new one beside it, held by the"
+            + " evolved Dart Goblin battles of blowdart-evo-two-throwers-v1, the next action"
+            + " scheduled after the run or alongside with the carried delay, the row's tags on"
+            + " the run, the run pass removing a finished run at its next pass and a stopped one"
+            + " at once - the stop asked first, every stopped run"
             + " removed in that pass by swap-with-last, held by evo_firespirithut_vs_giant, the"
             + " evolved Furnace's battle - the tags of every listed run folded in, and"
             + " the delay taken off in the end pass. Held by the recorded runtime cases. The"
@@ -88,8 +94,9 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " instance, last to first, before any notice, held by ability_goblinstein. The"
             + " notice to every running instance, last to first, of an ability its player paid"
             + " for, held by ability_archer_queen. A buff's hook, which starts at once only"
-            + " inside its holder's own pending pass, held by ActionHolderTest. Not modelled: the"
-            + " row hook asked when an action is scheduled and when its run starts, the target an"
+            + " inside its holder's own pending pass, held by ActionHolderTest. Refused: a run of"
+            + " its own re-triggered past a finished run of another cause. Not modelled: the row"
+            + " hook asked when an action is scheduled and when its run starts, the target an"
             + " entry carries, and the notice to an action's instigator. The cause an entry"
             + " carries is the holder of the entity that caused it. The context a schedule"
             + " carries, with the queue entry, the start gate and start, the run and its stop"
@@ -359,26 +366,34 @@ public class ActionHolder implements EntityActions {
       int causeX) {
     if (action.singleton()) {
       // A row is one of the game's rows, whichever entity's tree it was built in: a second tree
-      // built from the same row finds the first one's run. The first listed run of the row ends
-      // the walk: one that has not finished is re-triggered, and one that has lets the row start
-      // a new run.
+      // built from the same row finds the first one's run. The walk asks each listed run of the
+      // row, in list order, whether the start is its own: only a class that tells its runs apart
+      // by their cause answers no, and the walk passes a run that does. The first run that answers
+      // yes ends the walk: one that has not finished is re-triggered, and one that has lets the row
+      // start a new run. With no run of its own, the row starts a new run beside the others.
+      boolean passedFinished = false;
       for (ActionInstance instance : running) {
-        if (instance.getAction().name().equals(action.name())) {
-          if (!instance.isFinished()) {
-            // A class that tells its runs apart by their cause: whether a listed run of another
-            // cause lets the walk go on to the next run of the row is held by no reference.
-            if (!instance.sameRun(instigator)) {
-              throw new UnsupportedOperationException(
-                  action.name()
-                      + " starts again from another cause while a run of it is listed, not"
-                      + " modelled");
-            }
-            listener.retriggering(action, passPhase, queued);
-            instance.retrigger(this, instigator);
-            return;
-          }
-          break;
+        if (!instance.getAction().name().equals(action.name())) {
+          continue;
         }
+        if (!instance.sameRun(instigator)) {
+          passedFinished |= instance.isFinished();
+          continue;
+        }
+        if (!instance.isFinished()) {
+          if (passedFinished) {
+            // Re-triggering a run found past a finished run of another cause is held by no
+            // reference.
+            throw new UnsupportedOperationException(
+                action.name()
+                    + " re-triggers its own run past a finished run of another cause, not"
+                    + " modelled");
+          }
+          listener.retriggering(action, passPhase, queued);
+          instance.retrigger(this, instigator);
+          return;
+        }
+        break;
       }
     }
     ActionContext before = current;

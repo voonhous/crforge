@@ -15,7 +15,9 @@ import org.crforge.core.fidelity.FidelityStatus;
 
 /**
  * The evolved Dart Goblin's poison damage: the run a poison area's hit starts on the object it
- * reaches, one per object and thrower, which damages the object every HitSpeed while it lasts.
+ * reaches, one per object and thrower, which damages the object every HitSpeed while it lasts. An
+ * area of another thrower passes a run it does not own: two throwers' areas on one object keep two
+ * runs, each dealing its own amount.
  *
  * <p>The amount is the DamageList entry of the stack the area's controller copy keeps, scaled to
  * the area's level, and on a crown tower CrownDamageDamageMultiplier percent of that. A start or a
@@ -35,7 +37,8 @@ import org.crforge.core.fidelity.FidelityStatus;
         "Settled: the run per object and thrower, the amount from the copy's stack, the area's"
             + " level and the crown tower share, the duration put back by each hit and the damage"
             + " on each whole HitSpeed, landing at the damage drain; held by"
-            + " evo_blowdartgoblin_vs_musketeer and tv_replay_015. Supplied: the"
+            + " evo_blowdartgoblin_vs_musketeer and tv_replay_015; two throwers' runs on one"
+            + " object held by blowdart-evo-two-throwers-v1. Supplied: the"
             + " amount is scaled as an area effect's damage is. Refused as the row is built:"
             + " OnHitAction, which no shipped row sets.")
 public final class BlowdartDamage extends RowAction {

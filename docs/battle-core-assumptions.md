@@ -1119,6 +1119,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   A singleton row found running re-triggers by its name, whichever entity's tree built it.
 
+  The start asks each listed run of the row, in list order, whether the start is its own, and passes a run that answers no. Only the evolved Dart Goblin's controller and poison runs answer no, for a start of another thrower. So a second evolved Dart Goblin on the same target, as an evolved Mirror's copy makes, keeps a controller run and a poison run of its own beside the first one's, and its darts and areas re-trigger only its own (`BattleBlowdartEvoTest`, blowdart-evo-two-throwers-v1). Refused: a start that would re-trigger its own run found past a finished run of another cause, which crforge started as a new run before and no recording holds.
+
 - A character placed directly starts its row's starting action as it is placed, with itself as the cause, so it runs in its phase-1 pending pass of the placement tick.
 
   A card play's unit is started the same way, deploying or still waiting its turn, so its starting action runs in its phase-1 pending pass of the play tick, or its row's delay later. The Moving Cannon's watch on its hit points and the Furnace's interval both start on the play tick. A spawn whose child has a starting action is refused, as that start is not held yet.

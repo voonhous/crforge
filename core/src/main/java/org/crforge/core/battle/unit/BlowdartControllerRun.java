@@ -29,7 +29,8 @@ import org.crforge.core.fidelity.FidelityStatus;
     client = GameVersions.CLIENT_16_402_17,
     note =
         "Settled line for line from the class's start, re-trigger, step, stack step, area drop,"
-            + " match and object-left notice; held by evo_blowdartgoblin_vs_musketeer. Refused: a"
+            + " match and object-left notice; held by evo_blowdartgoblin_vs_musketeer, and a run"
+            + " per thrower on one object by blowdart-evo-two-throwers-v1. Refused: a"
             + " cause other than a character or a projectile, and a stack whose area row index"
             + " falls below 0.")
 public final class BlowdartControllerRun extends ActionInstance {
