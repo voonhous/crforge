@@ -89,6 +89,13 @@ public class SelectionChain implements MultiTargetLookup.Queries, TargetingQueri
   @Setter private IntUnaryOperator timeScaler = IntUnaryOperator.identity();
 
   /**
+   * Whether the owner carries the buff component, which the visit asks before it clears a dash
+   * wind-up that has no reference in range: with the component, only on a step whose scaled time
+   * passes, so a frozen dasher keeps its wind-up. None until the owner says it has one.
+   */
+  @Setter private boolean buffComponentPresent;
+
+  /**
    * The index a timer-driven attack sequence's window walk gives for an attack timer; 0 until the
    * owner says how to walk its sequence.
    */
@@ -232,6 +239,11 @@ public class SelectionChain implements MultiTargetLookup.Queries, TargetingQueri
   @Override
   public int scaleTimeStep(int baseMs) {
     return timeScaler.applyAsInt(baseMs);
+  }
+
+  @Override
+  public boolean hasBuffComponent() {
+    return buffComponentPresent;
   }
 
   @Override

@@ -333,8 +333,10 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     // A timer-driven sequence's index is the window its attack timer has reached.
     selection.setWindowWalk(attackTimerMs -> this.data.attackSequence().windowAt(attackTimerMs));
     attach(buffs);
-    // Every entity carries a buff component, which the priority rule asks about.
+    // Every entity carries a buff component, which the priority rule asks about, and the targeting
+    // visit too before it clears a dash wind-up that has lost its reference.
     targetView.setBuffComponentPresent(true);
+    selection.setBuffComponentPresent(true);
     if (data.ignoreTargetsWithBuff() != null) {
       // A row that ranks the carriers of a buff lower asks each candidate's buff list for it.
       String ranked = data.ignoreTargetsWithBuff();
