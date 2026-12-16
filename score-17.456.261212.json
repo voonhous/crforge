@@ -4,14 +4,12 @@
   "to_the_end": 99.9,
   "ticks_agreed": 99.9,
   "outcomes": {
-    "diagnostic_match": 29631,
-    "mismatch": 1,
+    "diagnostic_match": 29632,
     "unsupported": 1
   },
   "first_failures": {
-    "mismatch $.entities[].x": 1,
     "unsupported: blowdart_evo_darts_controller starts again from another cause while a run of it is listed, not modelled": 1
   },
   "set": "291f0702dd0ebd3e",
-  "commit": "3d5f150d179b424a3632ad81ca995606915f2d24"
+  "commit": "38e29a3faf081499806f4fb7bdfa569418ab1757"
 }
