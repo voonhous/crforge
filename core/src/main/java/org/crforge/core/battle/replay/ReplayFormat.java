@@ -125,6 +125,20 @@ public record ReplayFormat(
    */
   public static final String COMPETITIVE_LEAGUE_FIELD = "cpl";
 
+  /**
+   * The player data field that holds the player's state in a seasonal event whose gift pick follows
+   * the battle: counters, switches, the event's id, title key and end time ({@link
+   * #PLAYER_EVENT_FIELDS}). The game shows it on the battle's end screens and in the pick that
+   * follows; no battle input.
+   */
+  public static final String PLAYER_EVENT_FIELD = "non";
+
+  /** The fields of a {@value #PLAYER_EVENT_FIELD} block, as client 17's battles carry them. */
+  public static final List<String> PLAYER_EVENT_FIELDS =
+      List.of(
+          "ev", "ct", "bn", "tb", "lb", "bh", "sh", "ss", "cp", "cs", "dl", "sl", "rl", "gc", "gl",
+          "stc", "stl", "t", "be", "bnp", "bmd", "em", "di", "lp", "et");
+
   /** The fields of version 14.593.1's replays, which every version's replays share. */
   public static final ReplayFormat V14_593_1 =
       new ReplayFormat(
@@ -348,6 +362,16 @@ public record ReplayFormat(
    * it.
    */
   public boolean inputSummary() {
+    return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
+  }
+
+  /**
+   * Whether a player data entry may hold the player's event block ({@value #PLAYER_EVENT_FIELD}):
+   * client 17 reads it. The game played every reference battle of 17.456.261210 to its recorded
+   * trace with the block added to both players, its values varied, and two battles that carried it
+   * to one trace each with the block as carried, removed and changed.
+   */
+  public boolean playerEvent() {
     return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
   }
 
