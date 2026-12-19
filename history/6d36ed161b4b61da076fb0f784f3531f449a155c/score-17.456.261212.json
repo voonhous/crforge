@@ -1,0 +1,12 @@
+{
+  "content_version": "17.456.261212",
+  "battles": 29633,
+  "to_the_end": 100.0,
+  "ticks_agreed": 100.0,
+  "outcomes": {
+    "diagnostic_match": 29633
+  },
+  "first_failures": {},
+  "set": "291f0702dd0ebd3e",
+  "commit": "6d36ed161b4b61da076fb0f784f3531f449a155c"
+}
