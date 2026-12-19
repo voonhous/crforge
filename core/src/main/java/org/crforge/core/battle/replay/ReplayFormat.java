@@ -139,6 +139,25 @@ public record ReplayFormat(
           "ev", "ct", "bn", "tb", "lb", "bh", "sh", "ss", "cp", "cs", "dl", "sl", "rl", "gc", "gl",
           "stc", "stl", "t", "be", "bnp", "bmd", "em", "di", "lp", "et");
 
+  /**
+   * The player data field that holds the player's state in a win streak event: the event's id, its
+   * title and a second text, its button's file, counters and a switch ({@link #WIN_STREAK_FIELDS});
+   * no battle input.
+   */
+  public static final String WIN_STREAK_FIELD = "wsd";
+
+  /** The fields of a {@value #WIN_STREAK_FIELD} block, as client 17's battles carry them. */
+  public static final List<String> WIN_STREAK_FIELDS =
+      List.of(
+          "ev", "l", "ml", "tw", "cll", "t", "if", "iu", "ic", "nh", "on", "lr", "wc", "cr", "wn");
+
+  /**
+   * The event blocks a player data entry may hold, each with its fields, in the order they are
+   * checked. A block is carried, never read: a player holds one for each event they are in, so an
+   * entry may hold none, one or both.
+   */
+  public static final Map<String, List<String>> PLAYER_EVENT_BLOCKS = playerEventBlocks();
+
   /** The fields of version 14.593.1's replays, which every version's replays share. */
   public static final ReplayFormat V14_593_1 =
       new ReplayFormat(
@@ -366,10 +385,13 @@ public record ReplayFormat(
   }
 
   /**
-   * Whether a player data entry may hold the player's event block ({@value #PLAYER_EVENT_FIELD}):
-   * client 17 reads it. The game played every reference battle of 17.456.261210 to its recorded
-   * trace with the block added to both players, its values varied, and two battles that carried it
-   * to one trace each with the block as carried, removed and changed.
+   * Whether a player data entry may hold the player's event blocks ({@link #PLAYER_EVENT_BLOCKS}):
+   * client 17 reads them. For {@value #PLAYER_EVENT_FIELD}, the game played every reference battle
+   * of 17.456.261210 to its recorded trace with the block added to both players, its values varied,
+   * and two battles that carried it to one trace each with the block as carried, removed and
+   * changed. For {@value #WIN_STREAK_FIELD}, it played every reference battle of 17.456.261213 to
+   * its recorded trace with the block added to both players, its values varied, and 120 battles
+   * that carried it to one trace each with the block as carried, removed and changed.
    */
   public boolean playerEvent() {
     return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
@@ -490,6 +512,13 @@ public record ReplayFormat(
   }
 
   /** Pairs in the order given, as a map that keeps that order. */
+  private static Map<String, List<String>> playerEventBlocks() {
+    Map<String, List<String>> blocks = new LinkedHashMap<>();
+    blocks.put(PLAYER_EVENT_FIELD, PLAYER_EVENT_FIELDS);
+    blocks.put(WIN_STREAK_FIELD, WIN_STREAK_FIELDS);
+    return Collections.unmodifiableMap(blocks);
+  }
+
   private static Map<String, String> ordered(String... pairs) {
     Map<String, String> map = new LinkedHashMap<>();
     for (int i = 0; i < pairs.length; i += 2) {
