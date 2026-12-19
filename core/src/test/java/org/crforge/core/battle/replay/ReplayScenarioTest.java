@@ -80,6 +80,53 @@ class ReplayScenarioTest {
   }
 
   @Test
+  void carriesTheClient17WinStreakBlock() {
+    ObjectNode scenario = fit(Scenarios.knight());
+    var entry = (ObjectNode) scenario.path("battle").path("hbd").get(1);
+    // Hand-written values: the event's id, its texts, its button's file, counters and a switch.
+    ObjectNode block = entry.putObject(ReplayFormat.WIN_STREAK_FIELD);
+    block.put("ev", 7).put("tw", 3).put("cll", true).put("t", "Some title").put("if", "some.sc");
+    var mapping = new ReplayScenario(tables);
+    if (!GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
+      assertThatThrownBy(() -> mapping.translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("battle.hbd[1].wsd");
+      return;
+    }
+    ScenarioPlan with = mapping.translate(scenario);
+    assertThat(mapping.mapping().get("battle.hbd[i].wsd")).startsWith("carried:");
+    // The block changes nothing the battle is built from.
+    ObjectNode without = scenario.deepCopy();
+    ((ObjectNode) without.path("battle").path("hbd").get(1)).remove(ReplayFormat.WIN_STREAK_FIELD);
+    assertThat(with)
+        .usingRecursiveComparison()
+        .isEqualTo(new ReplayScenario(tables).translate(without));
+    // It may sit beside the gift pick event's block, on either side.
+    ((ObjectNode) scenario.path("battle").path("hbd").get(0))
+        .putObject(ReplayFormat.WIN_STREAK_FIELD)
+        .put("wn", 2);
+    entry.putObject(ReplayFormat.PLAYER_EVENT_FIELD).put("ev", 8);
+    assertThat(new ReplayScenario(tables).translate(scenario))
+        .usingRecursiveComparison()
+        .isEqualTo(with);
+    // A field of the block the game's replays have not shown, a field of the other event's
+    // block, and a block that is no object.
+    block.put("unmapped", 1);
+    assertThatThrownBy(() -> mapping.translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("battle.hbd[1].wsd.unmapped");
+    block.remove("unmapped");
+    block.put("gl", 1);
+    assertThatThrownBy(() -> mapping.translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("battle.hbd[1].wsd.gl");
+    entry.put(ReplayFormat.WIN_STREAK_FIELD, 5);
+    assertThatThrownBy(() -> mapping.translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("battle.hbd[1].wsd");
+  }
+
+  @Test
   void readsTheClient17InputSummaryOfEachSide() {
     ObjectNode scenario = fit(Scenarios.knight());
     var mapping = new ReplayScenario(tables);

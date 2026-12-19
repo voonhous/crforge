@@ -913,7 +913,7 @@ public final class ReplayScenario {
       String field = "battle.hbd[" + side + "]";
       List<String> known = new ArrayList<>(format.playerData());
       if (format.excludedEvolutions()) known.add(ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD);
-      if (format.playerEvent()) known.add(ReplayFormat.PLAYER_EVENT_FIELD);
+      if (format.playerEvent()) known.addAll(ReplayFormat.PLAYER_EVENT_BLOCKS.keySet());
       onlyFields(
           entry, field, with(format.optionalPlayerPins().keySet(), known.toArray(String[]::new)));
       format
@@ -925,13 +925,15 @@ public final class ReplayScenario {
       if (format.excludedEvolutions()) {
         excludedEvolutions.add(excludedEvolutions(entry, field));
       }
-      // The event block is carried, never read: only its shape and its fields' names are checked.
-      JsonNode event = entry.get(ReplayFormat.PLAYER_EVENT_FIELD);
-      if (event != null) {
-        String where = field + "." + ReplayFormat.PLAYER_EVENT_FIELD;
-        if (!event.isObject()) refuse("a player's event block that is not an object", where);
-        onlyFields(event, where, ReplayFormat.PLAYER_EVENT_FIELDS.toArray(String[]::new));
-      }
+      // An event block is carried, never read: only its shape and its fields' names are checked.
+      ReplayFormat.PLAYER_EVENT_BLOCKS.forEach(
+          (name, fields) -> {
+            JsonNode event = entry.get(name);
+            if (event == null) return;
+            String where = field + "." + name;
+            if (!event.isObject()) refuse("a player's event block that is not an object", where);
+            onlyFields(event, where, fields.toArray(String[]::new));
+          });
       // The competitive league is carried, never looked up: only its shape is checked.
       JsonNode league = entry.get(ReplayFormat.COMPETITIVE_LEAGUE_FIELD);
       if (league != null && !league.isInt()) {
@@ -973,6 +975,10 @@ public final class ReplayScenario {
           "carried: the player's state in a seasonal event whose gift pick follows the battle"
               + " (counters, switches, the event's id, title key and end time), shown on the"
               + " battle's end screens; no battle input");
+      mapping.put(
+          "battle.hbd[i]." + ReplayFormat.WIN_STREAK_FIELD,
+          "carried: the player's state in a win streak event (the event's id, its title and a"
+              + " second text, its button's file, counters and a switch); no battle input");
     }
     if (format.excludedEvolutions()) {
       mapping.put(
