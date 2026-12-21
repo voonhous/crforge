@@ -7,10 +7,8 @@
 package org.crforge.core.battle.replay;
 
 import static org.crforge.core.battle.replay.ReadingContext.required;
-import static org.crforge.core.battle.replay.ReadingContext.with;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.IntNode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -88,9 +86,6 @@ public final class ReplayScenario {
   /** Ids per table. */
   static final int IDS_PER_TABLE = 1_000_000;
 
-  /** The table of the tower selections, the support cards. */
-  private static final int SUPPORT_CARD_TABLE = 159;
-
   /** The table of the support cards' rarities, which set a tower selection's levels. */
   static final String SUPPORT_RARITIES = "support_rarities";
 
@@ -104,12 +99,6 @@ public final class ReplayScenario {
    */
   public static final Set<String> BUILT_TOWER_SELECTIONS =
       Set.of("King_PrincessTowers", "King_CannonTowers", "King_KnifeTowers", "King_ChefTowers");
-
-  /** What the simulator does not model of each other tower selection, by support card. */
-  private static final Map<String, String> UNBUILT_TOWER_SELECTIONS =
-      Map.of(
-          "GoblinQueen_SpawnAbility",
-          "the Goblin Queen's towers, a selection the game data marks not in use");
 
   /**
    * The only avatar exp level the adapter accepts. The exp level table is one of the game tables
@@ -149,7 +138,7 @@ public final class ReplayScenario {
   /**
    * The card level adjustment of a friendly battle and a challenge. Under it the game sets the
    * levels itself and reads none of the replay's: each side's king and towers stand at {@link
-   * #friendlyLevel}, and each deck card at its rarity's {@value #TOURNAMENT_LEVEL_INDEX}.
+   * DeckReader#friendlyLevel}, and each deck card at its rarity's {@value #TOURNAMENT_LEVEL_INDEX}.
    */
   static final String FRIENDLY = "Friendly";
 
@@ -243,9 +232,6 @@ public final class ReplayScenario {
    */
   static final String PICKABLE_DECKS_FIELD = "di";
 
-  /** The tower selection a best-of Duel is read with, the only one recorded in a Duel. */
-  private static final String BEST_OF_TOWER_SELECTION = "King_PrincessTowers";
-
   /**
    * How a Ladder battle's event block is read: the game reads an event's category and settings only
    * to choose the cards of a draft, which a mode whose decks are the players' own does not run.
@@ -301,9 +287,6 @@ public final class ReplayScenario {
           + " its index), kept in the plan and written back as read; any other id is unsupported;"
           + " no battle input";
 
-  /** The slot flags the simulator models: the evolution slot and the hero slot. */
-  private static final int MODELLED_SLOT_FLAGS = MatchSide.EVOLUTION_SLOT | MatchSide.HERO_SLOT;
-
   /** The card row column that marks the Mirror, whose play repeats its side's last card. */
   private static final String MIRROR_COLUMN = "Mirror";
 
@@ -352,6 +335,16 @@ public final class ReplayScenario {
    */
   private final PlayerDataReader playerDataReader;
 
+  /**
+   * The reader of the decks ({@link DeckReader}): each side's deck, read right before its avatar,
+   * then after both sides the card level minimum, the raised levels and the deck cards' ledger
+   * lines.
+   */
+  private final DeckReader deckReader;
+
+  /** The reader of the avatars ({@link AvatarReader}): each side's, read right after its deck. */
+  private final AvatarReader avatarReader;
+
   /** The command types of the tables' data version, or null when they are not established. */
   private final CommandTypes commandTypes;
 
@@ -365,25 +358,8 @@ public final class ReplayScenario {
   /** The kind of scenario read: a replay or a generated case. */
   private final ScenarioShape shape;
 
-  /**
-   * Each side's king level, counted from 1, from its player data, in a format that gives it there;
-   * else empty. Set from the players' data as it was read ({@link PlayerData#kingLevels}).
-   */
-  private List<Integer> kingLevels = List.of();
-
-  /**
-   * The level the scenario's kings and towers stand at under the {@value #FRIENDLY} card level
-   * adjustment ({@link BattleHeaderReader#friendlyLevel()}), or 0 under any other.
-   */
-  private int friendlyLevel;
-
   /** Whether the scenario's game mode is a best-of Duel ({@link BattleHeaderReader#bestOfMode}). */
   private boolean bestOf;
-
-  /**
-   * Whether the scenario's game mode is a clan war Duel, a best-of Duel of {@value #WAR_DECK_PICK}.
-   */
-  private boolean clanWar;
 
   /**
    * One input a survey refused.
@@ -443,6 +419,8 @@ public final class ReplayScenario {
     this.rootReader = new RootReader(tables, format, context);
     this.headerReader = new BattleHeaderReader(tables, records, format, replayRows, context);
     this.playerDataReader = new PlayerDataReader(tables, format, replayRows, context);
+    this.deckReader = new DeckReader(tables, format, shape, replayRows, context);
+    this.avatarReader = new AvatarReader(format, replayRows, context);
   }
 
   /** What became of each scenario field, in the order they were read. */
@@ -469,16 +447,13 @@ public final class ReplayScenario {
     int seed = rootReader.read(scenario);
     JsonNode battle = required(scenario, "battle");
     BattleHeader header = headerReader.read(battle);
-    // The game mode's state, which the sides and the commands still read from these fields, set
-    // from the header as it was read.
-    friendlyLevel = header.friendlyLevel();
+    // The game mode's state, which the commands still read from this field, set from the header as
+    // it was read.
     bestOf = header.bestOf();
-    clanWar = header.clanWar();
     PlayerData playerData = playerDataReader.read(battle, header);
     List<Integer> playerDataChoices = playerData.choices();
-    // The players' data as it was read: the towers still read the king levels from this field,
-    // the plan the other lists from these locals.
-    kingLevels = playerData.kingLevels();
+    // The players' data as it was read: the decks read the king levels from it, the plan the
+    // other lists from these locals.
     List<List<String>> excludedEvolutions = playerData.excludedEvolutions();
     List<List<Integer>> pickableDecks = playerData.pickableDecks();
 
@@ -490,84 +465,21 @@ public final class ReplayScenario {
     List<Standard1v1Battle.Towers> towers = new ArrayList<>();
     List<List<String>> pickDecks = new ArrayList<>();
     for (int side = 0; side < 2; side++) {
-      JsonNode deck = required(battle, "deck" + side);
+      // The side's deck, then its avatar: side 0 fully before side 1.
+      Deck deck = deckReader.read(battle, side, header, playerData);
       if (bestOf) {
-        pickDecks.add(bestOfDeck(deck, side));
+        pickDecks.add(deck.pickDeck());
       }
-      List<String> names = new ArrayList<>();
-      List<Integer> levels = new ArrayList<>();
-      List<Integer> slots = new ArrayList<>();
-      for (JsonNode entry : required(deck, "sp")) {
-        GameRow card =
-            replayRows.cardRow(required(entry, "d").asInt(), "battle.deck" + side + ".sp");
-        names.add(card.name());
-        levels.add(
-            level(friendlyLevel > 0 ? tournamentLevelIndex(card) : deckLevelIndex(entry), card));
-        slots.add(slotFlags(entry, "battle.deck" + side + ".sp[" + slots.size() + "]"));
-        context.onlyFields(
-            entry, "battle.deck" + side + ".sp", with(format.cardCarried(), "d", "l", "el"));
-      }
-      // A best-of Duel's commands are read against all four decks: a play's card is in the deck of
-      // the round it is played in.
-      decks.add(List.copyOf(names));
-      deckLevels.add(levels.stream().mapToInt(Integer::intValue).toArray());
-      slotFlags.add(slots.stream().mapToInt(Integer::intValue).toArray());
-      towers.add(towers(deck, side));
-      context.onlyFields(deck, "battle.deck" + side, with(format.deckCarried(), "sp", "sc"));
-      accounts.add(avatar(required(battle, "avatar" + side), side, arenas));
+      decks.add(deck.cards());
+      deckLevels.add(deck.levels());
+      slotFlags.add(deck.slotFlags());
+      towers.add(deck.towers());
+      accounts.add(avatarReader.read(battle, side, arenas));
     }
-    int minimum = 0;
-    if (friendlyLevel > 0) {
-      // Under the Friendly adjustment the game sets every card's level, so only no minimum is
-      // established.
-      context.pin(battle, ReplayFormat.CARD_LEVEL_MIN_FIELD, "0");
-    } else if (format.ladderEvents()) {
-      minimum = headerReader.cardLevelMinimum(battle);
-    }
-    if (minimum >= 1) {
-      // No recording holds how the game raises a negative tower level index to a minimum.
-      for (int side = 0; side < 2; side++) {
-        int levelIndex = battle.path("deck" + side).path("sc").path(0).path("l").asInt();
-        if (levelIndex < 0) {
-          context.refuse(
-              "a negative tower level index under a card level minimum",
-              "battle.deck" + side + ".sc[0].l=" + levelIndex);
-        }
-      }
-    }
-    // The levels the battle's deck holds: each deck card's raised by the minimum. A play is checked
-    // against them and the levels as given.
-    List<int[]> raisedLevels = new ArrayList<>();
-    for (int[] levels : deckLevels) {
-      int[] raised = levels.clone();
-      for (int i = 0; i < raised.length; i++) {
-        raised[i] = minimum >= 1 ? Math.max(raised[i], minimum) : raised[i];
-      }
-      raisedLevels.add(raised);
-    }
-    mapping.put(
-        "battle.deckN.sp[i].d",
-        "consumed: the card row, table id times a million plus row index; the deck's order kept");
-    mapping.put(
-        "battle.deckN.sp[i].l",
-        friendlyLevel > 0
-            ? DECK_LEVEL_UNDER_FRIENDLY
-            : "consumed: the card's level index, plus its rarity's RelativeLevel, plus 1; absent is"
-                + " level index 0, as the game reads it"
-                + (format.ladderEvents()
-                    ? "; below the card level minimum the battle's deck holds it at the minimum"
-                    : ""));
-    mapping.put(
-        "battle.deckN.sp[i].el",
-        "consumed: the deck card's slot flags, bit 0 the deck's evolution slot and bit 1 its hero"
-            + " slot, Standard1v1Battle.startLadderMatch's slots; absent is 0, and any other bit is"
-            + " unsupported");
-    for (String field : format.cardCarried()) {
-      mapping.put("battle.deckN.sp[i]." + field, "carried: the card's cosmetics, no battle input");
-    }
-    for (String field : format.deckCarried()) {
-      mapping.put("battle.deckN." + field, "carried: no battle input");
-    }
+    // After both sides: the card level minimum, the levels it raises, then the deck cards' lines.
+    int minimum = deckReader.minimum(battle, headerReader);
+    List<int[]> raisedLevels = DeckReader.raise(deckLevels, minimum);
+    deckReader.writeLedger();
     if (accounts.get(0)[0] == accounts.get(1)[0] && accounts.get(0)[1] == accounts.get(1)[1]) {
       context.refuse(
           "two sides of one account, whose commands name no side", "battle.avatarN.accountID");
@@ -762,75 +674,6 @@ public final class ReplayScenario {
   }
 
   /**
-   * A deck card's level index, its {@code l}, counted from 0 on its rarity's first level. A replay
-   * may leave the field out when the index is 0 (the game's own writer skips an int field of value
-   * 0), and the game reads a deck card without it at level index 0, the same as a written 0.
-   */
-  private static int deckLevelIndex(JsonNode entry) {
-    JsonNode value = entry.get("l");
-    return value == null ? 0 : value.asInt();
-  }
-
-  /**
-   * A deck card's slot flags, its {@code el}: 0 when absent, and only the evolution and hero slots'
-   * bits, which the simulator models.
-   */
-  private int slotFlags(JsonNode entry, String field) {
-    JsonNode value = entry.get("el");
-    if (value == null) {
-      return 0;
-    }
-    if (!value.isInt() || (value.asInt() & ~MODELLED_SLOT_FLAGS) != 0) {
-      context.refuse(
-          "slot flags other than the evolution slot ("
-              + MatchSide.EVOLUTION_SLOT
-              + ") and the hero slot ("
-              + MatchSide.HERO_SLOT
-              + "), which the simulator has no input for",
-          field + ".el=" + value);
-      // A survey reads on with the bits the simulator models.
-      return value.asInt() & MODELLED_SLOT_FLAGS;
-    }
-    return value.asInt();
-  }
-
-  /**
-   * A best-of Duel's deck: four decks of eight cards, deck after deck, no card in two of them. Each
-   * card's slot flags and level are read as a Ladder deck's are; each deck comes with its own
-   * evolution and hero slots and champion cards, which the round that deals it plays.
-   *
-   * @return the deck's cards, by row name
-   */
-  private List<String> bestOfDeck(JsonNode deck, int side) {
-    String field = "battle.deck" + side + ".sp";
-    JsonNode cards = required(deck, "sp");
-    int expected = BestOfMatch.DECKS * BestOfMatch.DECK_SIZE;
-    if (cards.size() != expected) {
-      throw new UnsupportedScenarioException(
-          "a best-of Duel's deck of " + cards.size() + " cards, not four decks of eight", field);
-    }
-    List<String> names = new ArrayList<>();
-    for (int i = 0; i < cards.size(); i++) {
-      JsonNode entry = cards.get(i);
-      GameRow card = replayRows.cardRow(required(entry, "d").asInt(), field);
-      if (names.contains(card.name())) {
-        context.refuse(
-            "the card "
-                + card.name()
-                + " twice among a best-of Duel's four decks, whose plays name no deck",
-            field + "[" + i + "].d=" + entry.get("d"));
-      }
-      names.add(card.name());
-    }
-    mapping.put(
-        "battle.deckN.sp (best-of)",
-        "consumed: four decks of eight cards, deck after deck, each card with its level and slot"
-            + " flags; each round plays the deck its side picks, or else the first deck not yet"
-            + " played, and a play is read against the deck that holds its card");
-    return names;
-  }
-
-  /**
    * A command type of a best-of Duel: a play, an ability command or a deck pick, the last only
    * where the version's replays have established it. Whether a play runs while a deck pick runs is
    * the battle's to refuse ({@link BestOfMatch}), as the pick's end depends on the picks.
@@ -869,181 +712,6 @@ public final class ReplayScenario {
         required(body, "t2").asInt(),
         side(body, field, accounts),
         deck.asInt());
-  }
-
-  /**
-   * A best-of Duel's tower selections: one for each of the player's four decks. The pick takes the
-   * selection of the deck it takes; only four equal selections are read, as the first one, since
-   * which a pick takes is not held by a recording.
-   */
-  private void bestOfSelections(JsonNode selections, String field) {
-    if (selections.size() != BestOfMatch.DECKS) {
-      throw new UnsupportedScenarioException(
-          "a best-of Duel's deck with "
-              + selections.size()
-              + " tower selections, not one for each of four decks",
-          field);
-    }
-    for (int i = 1; i < selections.size(); i++) {
-      if (!selections.get(i).equals(selections.get(0))) {
-        context.refuse(
-            "a best-of Duel's tower selections that differ from deck to deck, whose pick no"
-                + " recorded Duel holds",
-            field + "[" + i + "]=" + selections.get(i));
-      }
-    }
-  }
-
-  /**
-   * A deck's tower selection: a support card, whose spawn group places the side's towers, at a
-   * level index counted from 0 on the card's rarity's first level.
-   *
-   * <p>The rows in the princess slots stand at the level index plus the support rarity's
-   * RelativeLevel plus 1, as a Common row. A negative index is read the same way down to minus the
-   * RelativeLevel, the first level of all, which stands a tower card of a rarity above Common below
-   * its rarity's first level. Below that, and from the rarity's LevelCount on, the index is
-   * unsupported. The king row stands at the side's king level from its player data where the format
-   * gives one, else in a generated case at {@link #GENERATED_KING_LEVEL}, one below its first
-   * level, and in a replay read by 14.593.1's fields at the avatar's level, {@link #KING_LEVEL},
-   * whatever the selection and its level index are.
-   *
-   * @return the side's towers
-   */
-  private Standard1v1Battle.Towers towers(JsonNode deck, int side) {
-    JsonNode selections = required(deck, "sc");
-    String field = "battle.deck" + side + ".sc";
-    if (bestOf) {
-      bestOfSelections(selections, field);
-    } else if (selections.size() != 1) {
-      throw new UnsupportedScenarioException(
-          "a deck with " + selections.size() + " tower selections", field);
-    }
-    JsonNode selection = selections.get(0);
-    int id = required(selection, "d").asInt();
-    if (id / IDS_PER_TABLE != SUPPORT_CARD_TABLE) {
-      throw new UnsupportedScenarioException(
-          "a tower selection of table " + id / IDS_PER_TABLE, field + "[0].d=" + id);
-    }
-    GameRow card = replayRows.row(id, field + "[0].d");
-    if (bestOf && !BEST_OF_TOWER_SELECTION.equals(card.name())) {
-      context.refuse(
-          "the tower selection " + card.name() + " in a best-of Duel, which no recorded Duel holds",
-          field + "[0].d=" + id);
-    }
-    if (!BUILT_TOWER_SELECTIONS.contains(card.name())) {
-      context.refuse(
-          "the tower selection "
-              + card.name()
-              + ", "
-              + UNBUILT_TOWER_SELECTIONS.getOrDefault(card.name(), "which is not modelled"),
-          field + "[0].d=" + id);
-    }
-    format.selectionPins().forEach((name, value) -> context.pin(selection, name, value));
-    context.onlyFields(
-        selection,
-        field + "[0]",
-        with(format.selectionCarried(), with(format.selectionPins().keySet(), "d", "l")));
-    for (String name : format.selectionCarried()) {
-      mapping.put(
-          "battle.deckN.sc[0]." + name,
-          "carried: the tower card's count and flags, no battle input");
-    }
-    GameRow rarity = tables.table(SUPPORT_RARITIES).row(card.string("Rarity"));
-    int levelIndex = required(selection, "l").asInt();
-    int levelCount = rarity.intValue("LevelCount");
-    int relativeLevel = rarity.intValue("RelativeLevel");
-    // The game adds the level index to the rarity's RelativeLevel as it is, so a negative index
-    // down to minus the RelativeLevel stands the princess slots at a level from the first. Below
-    // it the game stands them at the side's own level instead, and from LevelCount on they pass
-    // the rarity's levels; neither is modelled.
-    if (levelIndex < -relativeLevel || levelIndex >= levelCount) {
-      context.refuse(
-          "a tower level index outside "
-              + -relativeLevel
-              + " to "
-              + (levelCount - 1)
-              + ", the levels from the first of the selection's rarity "
-              + rarity.name(),
-          field + "[0].l=" + levelIndex);
-    }
-    mapping.put(
-        "battle.deckN.sc[0].d",
-        "consumed: the tower selection, a support card (table "
-            + SUPPORT_CARD_TABLE
-            + "), whose spawn group places the side's towers; only "
-            + String.join(" and ", BUILT_TOWER_SELECTIONS.stream().sorted().toList())
-            + ", the others unsupported");
-    mapping.put(
-        "battle.deckN.sc[0].l",
-        "consumed: the towers' level index, minus the support rarity's RelativeLevel to its"
-            + " LevelCount less 1; the princess slots' rows at the index plus the support rarity's"
-            + " RelativeLevel plus 1"
-            + (format.ladderEvents()
-                ? ", or at the card level minimum when below it (a negative index under a"
-                    + " minimum is unsupported)"
-                : "")
-            + "; the king row does not use it");
-    // The king row stands at the side's own king level from its player data where the format gives
-    // one; a generated case leaves it out and stands the king one below its first level; a replay
-    // read by 14.593.1's fields stands it at the avatar's level.
-    int kingLevel =
-        !kingLevels.isEmpty()
-            ? kingLevels.get(side)
-            : shape == ScenarioShape.GENERATED ? GENERATED_KING_LEVEL : KING_LEVEL;
-    if (friendlyLevel > 0) {
-      // Under the Friendly adjustment the game puts the king and the towers at one level of its
-      // own, whatever the replay's.
-      mapping.put("battle.deckN.sc[0].l", TOWER_LEVEL_UNDER_FRIENDLY);
-      mapping.put("battle.hbd[i]." + ReplayFormat.KING_LEVEL_FIELD, TOWER_LEVEL_UNDER_FRIENDLY);
-      return new Standard1v1Battle.Towers(card.string("SpawnGroup"), friendlyLevel, friendlyLevel);
-    }
-    return new Standard1v1Battle.Towers(
-        card.string("SpawnGroup"), kingLevel, levelIndex + rarity.intValue("RelativeLevel") + 1);
-  }
-
-  /**
-   * An avatar.
-   *
-   * @param arenas the sides' arenas read so far, to which this avatar's is added
-   * @return its account id, high word then low word
-   */
-  private int[] avatar(JsonNode avatar, int side, List<String> arenas) {
-    String field = "battle.avatar" + side;
-    // In a replay read by 14.593.1's fields the king tower is created at the summoner level of the
-    // avatar's exp level; only the first exp level, whose king level is KING_LEVEL, has a
-    // production input. A generated case's king does not follow the exp level
-    // (GENERATED_KING_LEVEL). A format whose king level is in the player data has no exp level
-    // pinned.
-    format.avatarPins().forEach((name, value) -> context.pin(avatar, name, value));
-    arenas.add(replayRows.arena(required(avatar, "arena").asInt(), field + ".arena"));
-    context.onlyFields(
-        avatar,
-        field,
-        with(
-            format.avatarCarried().keySet(),
-            "accountID.hi",
-            "accountID.lo",
-            "expLevel",
-            "name",
-            "arena",
-            "npc"));
-    mapping.put(
-        "battle.avatarN.accountID.hi/lo",
-        "consumed: names the side of a command; the low word is the player's word that joins its"
-            + " deck shuffle's draw"
-            + (format.accountHighOptional()
-                ? "; a high word left out is 0, as the side's commands give it"
-                : ""));
-    mapping.put("battle.avatarN.name", "carried: presentation");
-    mapping.put("battle.avatarN.arena", AVATAR_ARENA_CARRIED);
-    format
-        .avatarCarried()
-        .forEach((name, what) -> mapping.put("battle.avatarN." + name, "carried: " + what));
-    JsonNode high =
-        format.accountHighOptional() && !avatar.has("accountID.hi")
-            ? IntNode.valueOf(0)
-            : required(avatar, "accountID.hi");
-    return new int[] {high.asInt(), required(avatar, "accountID.lo").asInt()};
   }
 
   /**
@@ -1412,17 +1080,6 @@ public final class ReplayScenario {
       throw new IllegalArgumentException(field + " names the account " + hi + "/" + lo);
     }
     return side;
-  }
-
-  /** A card's level index under the {@value #FRIENDLY} adjustment: its rarity's tournament one. */
-  private int tournamentLevelIndex(GameRow card) {
-    return tables.table("rarities").row(card.string("Rarity")).intValue(TOURNAMENT_LEVEL_INDEX);
-  }
-
-  /** A card's level counted from 1 across all rarities, from its own level index. */
-  private int level(int levelIndex, GameRow card) {
-    GameRow rarity = tables.table("rarities").row(card.string("Rarity"));
-    return levelIndex + rarity.intValue("RelativeLevel") + 1;
   }
 
   /** The row a replay data ID names, including retained and hashed location IDs. */
