@@ -6,12 +6,13 @@
 
 package org.crforge.core.battle.replay;
 
+import static org.crforge.core.battle.replay.ReadingContext.required;
+import static org.crforge.core.battle.replay.ReadingContext.with;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.IntNode;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -449,7 +450,11 @@ public final class ReplayScenario {
   /** The battle's reading of the tables, which a variant card's options are read through. */
   private final BattleRecords records;
 
-  private final Map<String, String> mapping = new LinkedHashMap<>();
+  /** The reading's ledger and survey refusals, and the checks that feed them. */
+  private final ReadingContext context = new ReadingContext();
+
+  /** The context's ledger ({@link ReadingContext#mapping}): the very same live map. */
+  private final Map<String, String> mapping = context.mapping();
 
   /** The command types of the tables' data version, or null when they are not established. */
   private final CommandTypes commandTypes;
@@ -495,9 +500,6 @@ public final class ReplayScenario {
    * ({@link #pickableDecks}); else empty.
    */
   private final List<List<Integer>> pickableDecks = new ArrayList<>();
-
-  /** The refusals a survey has met, or null outside a survey, when a refusal is thrown. */
-  private List<Refusal> refusals;
 
   /**
    * One input a survey refused.
@@ -586,10 +588,10 @@ public final class ReplayScenario {
     if (format.events()) {
       events(scenario);
     } else {
-      pin(scenario, "evt", "[]");
+      context.pin(scenario, "evt", "[]");
     }
-    format.rootPins().forEach((field, value) -> pin(scenario, field, value));
-    onlyFields(
+    format.rootPins().forEach((field, value) -> context.pin(scenario, field, value));
+    context.onlyFields(
         scenario,
         "$",
         with(
@@ -604,7 +606,7 @@ public final class ReplayScenario {
                 "evt",
                 ReplayCapture.FIELD)));
     JsonNode battle = required(scenario, "battle");
-    onlyFields(
+    context.onlyFields(
         battle,
         "battle",
         with(
@@ -637,23 +639,23 @@ public final class ReplayScenario {
       modeHeader = eventHeader(battle, event);
     }
     for (String field : List.of("gmt", "plt", "tps")) {
-      pin(battle, field, modeHeader.getOrDefault(field, "1"));
+      context.pin(battle, field, modeHeader.getOrDefault(field, "1"));
     }
     for (String field : List.of("t1s", "t2s", "lvlcap", "stp")) {
-      pin(battle, field, modeHeader.getOrDefault(field, "0"));
+      context.pin(battle, field, modeHeader.getOrDefault(field, "0"));
     }
-    pin(battle, "hm", "false");
+    context.pin(battle, "hm", "false");
     if (event == null) {
-      pin(battle, "trail", modeHeader.get("trail"));
-      pin(battle, "te", "-1");
+      context.pin(battle, "trail", modeHeader.get("trail"));
+      context.pin(battle, "te", "-1");
     } else {
       required(battle, "trail");
       mapping.put("trail", TRAIL_UNDER_EVENT);
-      pin(battle, "te", modeHeader.get("te"));
+      context.pin(battle, "te", modeHeader.get("te"));
     }
     required(battle, "arena");
     mapping.put("battle.arena", ARENA_CARRIED);
-    format.battlePins().forEach((field, value) -> pin(battle, field, value));
+    format.battlePins().forEach((field, value) -> context.pin(battle, field, value));
     format
         .battleCarried()
         .forEach((field, what) -> mapping.put("battle." + field, "carried: " + what));
@@ -685,7 +687,8 @@ public final class ReplayScenario {
         levels.add(
             level(friendlyLevel > 0 ? tournamentLevelIndex(card) : deckLevelIndex(entry), card));
         slots.add(slotFlags(entry, "battle.deck" + side + ".sp[" + slots.size() + "]"));
-        onlyFields(entry, "battle.deck" + side + ".sp", with(format.cardCarried(), "d", "l", "el"));
+        context.onlyFields(
+            entry, "battle.deck" + side + ".sp", with(format.cardCarried(), "d", "l", "el"));
       }
       // A best-of Duel's commands are read against all four decks: a play's card is in the deck of
       // the round it is played in.
@@ -693,14 +696,14 @@ public final class ReplayScenario {
       deckLevels.add(levels.stream().mapToInt(Integer::intValue).toArray());
       slotFlags.add(slots.stream().mapToInt(Integer::intValue).toArray());
       towers.add(towers(deck, side));
-      onlyFields(deck, "battle.deck" + side, with(format.deckCarried(), "sp", "sc"));
+      context.onlyFields(deck, "battle.deck" + side, with(format.deckCarried(), "sp", "sc"));
       accounts.add(avatar(required(battle, "avatar" + side), side, arenas));
     }
     int minimum = 0;
     if (friendlyLevel > 0) {
       // Under the Friendly adjustment the game sets every card's level, so only no minimum is
       // established.
-      pin(battle, ReplayFormat.CARD_LEVEL_MIN_FIELD, "0");
+      context.pin(battle, ReplayFormat.CARD_LEVEL_MIN_FIELD, "0");
     } else if (format.ladderEvents()) {
       minimum = cardLevelMinimum(battle);
     }
@@ -709,7 +712,7 @@ public final class ReplayScenario {
       for (int side = 0; side < 2; side++) {
         int levelIndex = battle.path("deck" + side).path("sc").path(0).path("l").asInt();
         if (levelIndex < 0) {
-          refuse(
+          context.refuse(
               "a negative tower level index under a card level minimum",
               "battle.deck" + side + ".sc[0].l=" + levelIndex);
         }
@@ -749,7 +752,8 @@ public final class ReplayScenario {
       mapping.put("battle.deckN." + field, "carried: no battle input");
     }
     if (accounts.get(0)[0] == accounts.get(1)[0] && accounts.get(0)[1] == accounts.get(1)[1]) {
-      refuse("two sides of one account, whose commands name no side", "battle.avatarN.accountID");
+      context.refuse(
+          "two sides of one account, whose commands name no side", "battle.avatarN.accountID");
     }
     if (format.inputSummary()) {
       inputSummary(scenario, accounts);
@@ -759,30 +763,20 @@ public final class ReplayScenario {
     List<ScenarioPlan.Pick> picks = new ArrayList<>();
     int index = 0;
     for (JsonNode command : required(scenario, "cmd")) {
-      try {
-        command(
-            command,
-            index,
-            decks,
-            deckLevels,
-            raisedLevels,
-            slotFlags,
-            accounts,
-            plays,
-            abilities,
-            picks);
-      } catch (UnsupportedScenarioException e) {
-        // A survey lists a command it cannot read and goes on to the next one.
-        if (refusals == null) {
-          throw e;
-        }
-        refusals.add(new Refusal(e.feature(), e.input()));
-      } catch (IllegalArgumentException e) {
-        if (refusals == null) {
-          throw e;
-        }
-        refusals.add(new Refusal(e.getMessage(), "cmd[" + index + "]"));
-      }
+      context.readCommand(
+          index,
+          i ->
+              command(
+                  command,
+                  i,
+                  decks,
+                  deckLevels,
+                  raisedLevels,
+                  slotFlags,
+                  accounts,
+                  plays,
+                  abilities,
+                  picks));
       index++;
     }
     int play = commandTypes == null ? -1 : commandTypes.play();
@@ -903,28 +897,7 @@ public final class ReplayScenario {
    * @return the refusals in the order they were met; empty when {@link #translate} maps it all
    */
   public List<Refusal> survey(JsonNode scenario) {
-    refusals = new ArrayList<>();
-    try {
-      translate(scenario);
-    } catch (UnsupportedScenarioException e) {
-      refusals.add(new Refusal(e.feature(), e.input()));
-    } catch (RuntimeException e) {
-      refusals.add(new Refusal(String.valueOf(e.getMessage()), "the reading stops here"));
-    }
-    List<Refusal> found = refusals;
-    refusals = null;
-    return found;
-  }
-
-  /**
-   * Refuses an input: thrown as {@link UnsupportedScenarioException}, or in a survey listed, the
-   * reading going on.
-   */
-  private void refuse(String feature, String input) {
-    if (refusals == null) {
-      throw new UnsupportedScenarioException(feature, input);
-    }
-    refusals.add(new Refusal(feature, input));
+    return context.survey(() -> translate(scenario));
   }
 
   /**
@@ -982,7 +955,7 @@ public final class ReplayScenario {
     List<Integer> choices = new ArrayList<>();
     for (JsonNode entry : required(battle, "hbd")) {
       if (!entry.toString().equals(NO_EMOTES)) {
-        refuse(
+        context.refuse(
             "a player's data other than one with no emotes listed, whose number of choices is not"
                 + " established",
             "battle.hbd=" + entry);
@@ -1024,13 +997,13 @@ public final class ReplayScenario {
       if (bestOf) known.add(PICKABLE_DECKS_FIELD);
       if (format.excludedEvolutions()) known.add(ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD);
       if (format.playerEvent()) known.addAll(ReplayFormat.PLAYER_EVENT_BLOCKS.keySet());
-      onlyFields(
+      context.onlyFields(
           entry, field, with(format.optionalPlayerPins().keySet(), known.toArray(String[]::new)));
       format
           .optionalPlayerPins()
           .forEach(
               (name, expected) -> {
-                if (entry.has(name)) pin(entry, name, expected, field + "." + name);
+                if (entry.has(name)) context.pin(entry, name, expected, field + "." + name);
               });
       if (format.excludedEvolutions()) {
         excludedEvolutions.add(excludedEvolutions(entry, field));
@@ -1044,19 +1017,20 @@ public final class ReplayScenario {
             JsonNode event = entry.get(name);
             if (event == null) return;
             String where = field + "." + name;
-            if (!event.isObject()) refuse("a player's event block that is not an object", where);
-            onlyFields(event, where, fields.toArray(String[]::new));
+            if (!event.isObject())
+              context.refuse("a player's event block that is not an object", where);
+            context.onlyFields(event, where, fields.toArray(String[]::new));
           });
       // The competitive league is carried, never looked up: only its shape is checked.
       JsonNode league = entry.get(ReplayFormat.COMPETITIVE_LEAGUE_FIELD);
       if (league != null && !league.isInt()) {
-        refuse(
+        context.refuse(
             "a competitive league reference that is not a signed data id",
             field + "." + ReplayFormat.COMPETITIVE_LEAGUE_FIELD);
       }
       JsonNode level = required(entry, ReplayFormat.KING_LEVEL_FIELD);
       if (!level.isInt() || level.asInt() < 1 || level.asInt() > levelCount) {
-        refuse(
+        context.refuse(
             "a king level outside the " + levelCount + " levels of the king's Common rarity",
             field + "." + ReplayFormat.KING_LEVEL_FIELD + "=" + level);
       }
@@ -1137,13 +1111,13 @@ public final class ReplayScenario {
     }
     String where = field + "." + ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD;
     if (!listed.isArray()) {
-      refuse("excluded evolutions that are not a list of data ids", where + "=" + listed);
+      context.refuse("excluded evolutions that are not a list of data ids", where + "=" + listed);
       return rows;
     }
     for (JsonNode id : listed) {
       Optional<GameRow> row = id.isInt() ? find(id.asInt()) : Optional.empty();
       if (row.isEmpty()) {
-        refuse("an excluded evolution of no row the tables hold", where + "=" + listed);
+        context.refuse("an excluded evolution of no row the tables hold", where + "=" + listed);
         continue;
       }
       rows.add(row.get().name());
@@ -1171,7 +1145,7 @@ public final class ReplayScenario {
       return 0;
     }
     if (!value.isInt() || (value.asInt() & ~MODELLED_SLOT_FLAGS) != 0) {
-      refuse(
+      context.refuse(
           "slot flags other than the evolution slot ("
               + MatchSide.EVOLUTION_SLOT
               + ") and the hero slot ("
@@ -1221,12 +1195,12 @@ public final class ReplayScenario {
     }
     EventMode eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
     if (eventMode == null) {
-      refuse("the game mode " + mode.name(), "battle.gamemode=" + battle.get("gamemode"));
+      context.refuse("the game mode " + mode.name(), "battle.gamemode=" + battle.get("gamemode"));
       // A survey reads on with the Ladder header.
       return LADDER_HEADER;
     }
     if (!format.ladderEvents() || !battle.has(ReplayFormat.EVENT_FIELD)) {
-      refuse(
+      context.refuse(
           "the game mode " + mode.name() + " without an event, whose header is not established",
           "battle.gamemode=" + battle.get("gamemode"));
     }
@@ -1235,7 +1209,7 @@ public final class ReplayScenario {
     sameAsLadder(mode, outside, battle);
     String adjustment = mode.string(CARD_LEVEL_ADJUSTMENT);
     if (!FRIENDLY.equals(adjustment)) {
-      refuse(
+      context.refuse(
           "the game mode "
               + mode.name()
               + " under the card level adjustment "
@@ -1259,7 +1233,7 @@ public final class ReplayScenario {
     columns.removeAll(outside);
     for (String column : columns) {
       if (!Objects.equals(ladder.value(column), mode.value(column))) {
-        refuse(
+        context.refuse(
             "the game mode "
                 + mode.name()
                 + ", whose "
@@ -1292,7 +1266,7 @@ public final class ReplayScenario {
     String selection = mode.string(DECK_SELECTION);
     clanWar = WAR_DECK_PICK.equals(selection);
     if (!QUAD_DECK_PICK.equals(selection) && !clanWar) {
-      refuse(
+      context.refuse(
           "the best-of game mode "
               + mode.name()
               + ", whose deck selection "
@@ -1308,7 +1282,7 @@ public final class ReplayScenario {
     sameAsLadder(mode, outside, battle);
     String adjustment = mode.string(CARD_LEVEL_ADJUSTMENT);
     if (!BEST_OF_LEVEL_ADJUSTMENTS.contains(adjustment)) {
-      refuse(
+      context.refuse(
           "the best-of game mode "
               + mode.name()
               + " under the card level adjustment "
@@ -1319,7 +1293,7 @@ public final class ReplayScenario {
       friendlyLevel = friendlyLevel();
     }
     if (format.ladderEvents() && battle.has(ReplayFormat.EVENT_FIELD)) {
-      refuse("the best-of game mode " + mode.name() + " under an event", input);
+      context.refuse("the best-of game mode " + mode.name() + " under an event", input);
     }
     mapping.put(
         "battle.gamemode",
@@ -1353,11 +1327,11 @@ public final class ReplayScenario {
     }
     String where = field + "." + PICKABLE_DECKS_FIELD + "=" + list;
     if (!list.isArray()) {
-      refuse("a list of the decks a player may pick that is not a list", where);
+      context.refuse("a list of the decks a player may pick that is not a list", where);
       return BestOfMatch.ALL_DECKS;
     }
     if (!clanWar) {
-      refuse(
+      context.refuse(
           "the decks a player may pick in a best-of Duel other than a clan war Duel, which no"
               + " recorded battle holds",
           where);
@@ -1366,17 +1340,17 @@ public final class ReplayScenario {
     List<Integer> decks = new ArrayList<>();
     for (JsonNode index : list) {
       if (!index.isInt() || index.asInt() < 0 || index.asInt() >= BestOfMatch.DECKS) {
-        refuse("a deck a player may pick that is not one of its four decks", where);
+        context.refuse("a deck a player may pick that is not one of its four decks", where);
         return BestOfMatch.ALL_DECKS;
       }
       if (decks.contains(index.asInt())) {
-        refuse("a deck listed twice among those a player may pick", where);
+        context.refuse("a deck listed twice among those a player may pick", where);
         return BestOfMatch.ALL_DECKS;
       }
       decks.add(index.asInt());
     }
     if (decks.size() < BestOfMatch.ROUNDS) {
-      refuse(
+      context.refuse(
           "fewer decks a player may pick than a series' "
               + BestOfMatch.ROUNDS
               + " rounds, which no recorded battle holds",
@@ -1399,7 +1373,7 @@ public final class ReplayScenario {
       }
       String where = "battle." + name + "=" + value;
       if (!clanWar) {
-        refuse(
+        context.refuse(
             "the clan war field "
                 + name
                 + " on a game mode other than a clan war Duel, which no recorded battle holds",
@@ -1407,14 +1381,16 @@ public final class ReplayScenario {
       } else if (name.equals("cw")
           ? !value.isObject() || !value.path("prep").isBoolean() || value.size() != 1
           : !value.isInt()) {
-        refuse("the clan war field " + name + " in a shape no recorded clan war Duel holds", where);
+        context.refuse(
+            "the clan war field " + name + " in a shape no recorded clan war Duel holds", where);
       } else if (name.equals("wmap") && !CLAN_WAR_MAP_IDS.contains(value.asInt())) {
-        refuse("a clan war Duel's map id other than " + new TreeSet<>(CLAN_WAR_MAP_IDS), where);
+        context.refuse(
+            "a clan war Duel's map id other than " + new TreeSet<>(CLAN_WAR_MAP_IDS), where);
       } else if (!name.equals("cw")
           && !name.equals("wmap")
           && (value.asInt() / IDS_PER_TABLE != CLAN_WAR_LEAGUE_TABLE
               || value.asInt() % IDS_PER_TABLE >= CLAN_WAR_LEAGUES)) {
-        refuse(
+        context.refuse(
             "a clan war Duel's "
                 + name
                 + " other than one of the first "
@@ -1466,7 +1442,7 @@ public final class ReplayScenario {
       JsonNode entry = cards.get(i);
       GameRow card = cardRow(required(entry, "d").asInt(), field);
       if (names.contains(card.name())) {
-        refuse(
+        context.refuse(
             "the card "
                 + card.name()
                 + " twice among a best-of Duel's four decks, whose plays name no deck",
@@ -1509,8 +1485,8 @@ public final class ReplayScenario {
   private ScenarioPlan.Pick pick(JsonNode command, int index, List<int[]> accounts) {
     String field = "cmd[" + index + "]";
     JsonNode body = required(command, "c");
-    onlyFields(command, field, "ct", "c");
-    onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "didx");
+    context.onlyFields(command, field, "ct", "c");
+    context.onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "didx");
     JsonNode deck = required(body, "didx");
     if (!deck.isInt()) {
       throw new IllegalArgumentException(field + ".c.didx must be an integer");
@@ -1576,13 +1552,13 @@ public final class ReplayScenario {
     GameRow mode = row(required(battle, "gamemode").asInt(), "battle.gamemode");
     EventMode eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
     if (!mode.name().equals(LadderMatch.GAME_MODE) && eventMode == null) {
-      refuse(
+      context.refuse(
           "the game mode " + mode.name() + " under an event, whose header there is not established",
           "battle.gamemode=" + battle.get("gamemode"));
     }
     String deckSelection = mode.string(DECK_SELECTION);
     if (!COLLECTION.equals(deckSelection) && !EVENT_DECK.equals(deckSelection)) {
-      refuse(
+      context.refuse(
           "an event on a game mode whose deck selection is "
               + deckSelection
               + ", whose draft reads the event",
@@ -1590,7 +1566,7 @@ public final class ReplayScenario {
     }
     JsonNode id = event.get("id");
     if (!event.isObject() || id == null || !id.isInt()) {
-      refuse("an event with no id", "battle." + ReplayFormat.EVENT_FIELD + "=" + event);
+      context.refuse("an event with no id", "battle." + ReplayFormat.EVENT_FIELD + "=" + event);
     }
     mapping.put("battle." + ReplayFormat.EVENT_FIELD, EVENT_CARRIED);
     Map<String, String> header = new LinkedHashMap<>(LADDER_HEADER);
@@ -1623,14 +1599,14 @@ public final class ReplayScenario {
     String input = ReplayFormat.CARD_LEVEL_MIN_FIELD + "=" + minimum;
     mapping.put(ReplayFormat.CARD_LEVEL_MIN_FIELD, CARD_LEVEL_MIN_READ);
     if (!minimum.isInt() || minimum.asInt() < 0) {
-      refuse("a card level minimum that is not a level", input);
+      context.refuse("a card level minimum that is not a level", input);
       return 0;
     }
     for (String table : List.of(RARITIES, SUPPORT_RARITIES)) {
       for (GameRow rarity : tables.table(table).rows()) {
         int top = rarity.intValue("LevelCount") + rarity.intValue("RelativeLevel");
         if (minimum.asInt() > top) {
-          refuse(
+          context.refuse(
               "a card level minimum above level "
                   + top
                   + ", the top level of the rarity "
@@ -1651,7 +1627,7 @@ public final class ReplayScenario {
     GameRow location = row(required(battle, "location").asInt(), "battle.location");
     String tileMap = location.string("TileDataFileName");
     if (!STANDARD_TILE_MAP.equals(tileMap)) {
-      refuse(
+      context.refuse(
           "the map " + tileMap + " of location " + location.name(),
           "battle.location=" + battle.get("location"));
     }
@@ -1677,7 +1653,7 @@ public final class ReplayScenario {
     }
     for (int i = 1; i < selections.size(); i++) {
       if (!selections.get(i).equals(selections.get(0))) {
-        refuse(
+        context.refuse(
             "a best-of Duel's tower selections that differ from deck to deck, whose pick no"
                 + " recorded Duel holds",
             field + "[" + i + "]=" + selections.get(i));
@@ -1717,20 +1693,20 @@ public final class ReplayScenario {
     }
     GameRow card = row(id, field + "[0].d");
     if (bestOf && !BEST_OF_TOWER_SELECTION.equals(card.name())) {
-      refuse(
+      context.refuse(
           "the tower selection " + card.name() + " in a best-of Duel, which no recorded Duel holds",
           field + "[0].d=" + id);
     }
     if (!BUILT_TOWER_SELECTIONS.contains(card.name())) {
-      refuse(
+      context.refuse(
           "the tower selection "
               + card.name()
               + ", "
               + UNBUILT_TOWER_SELECTIONS.getOrDefault(card.name(), "which is not modelled"),
           field + "[0].d=" + id);
     }
-    format.selectionPins().forEach((name, value) -> pin(selection, name, value));
-    onlyFields(
+    format.selectionPins().forEach((name, value) -> context.pin(selection, name, value));
+    context.onlyFields(
         selection,
         field + "[0]",
         with(format.selectionCarried(), with(format.selectionPins().keySet(), "d", "l")));
@@ -1748,7 +1724,7 @@ public final class ReplayScenario {
     // it the game stands them at the side's own level instead, and from LevelCount on they pass
     // the rarity's levels; neither is modelled.
     if (levelIndex < -relativeLevel || levelIndex >= levelCount) {
-      refuse(
+      context.refuse(
           "a tower level index outside "
               + -relativeLevel
               + " to "
@@ -1805,9 +1781,9 @@ public final class ReplayScenario {
     // production input. A generated case's king does not follow the exp level
     // (GENERATED_KING_LEVEL). A format whose king level is in the player data has no exp level
     // pinned.
-    format.avatarPins().forEach((name, value) -> pin(avatar, name, value));
+    format.avatarPins().forEach((name, value) -> context.pin(avatar, name, value));
     arenas.add(arena(required(avatar, "arena").asInt(), field + ".arena"));
-    onlyFields(
+    context.onlyFields(
         avatar,
         field,
         with(
@@ -1854,9 +1830,10 @@ public final class ReplayScenario {
       List<int[]> accounts) {
     String field = "cmd[" + index + "]";
     JsonNode body = required(command, "c");
-    onlyFields(command, field, "ct", "c");
+    context.onlyFields(command, field, "ct", "c");
     if (GameVersions.CLIENT_17_456_DATA.contains(tables.version())) {
-      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel", "drag");
+      context.onlyFields(
+          body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel", "drag");
       // 17.456 command 153 writes this optional input-style flag, but its battle
       // executor does not read it. It does not change a card's play: the game played 200 of its
       // 17.456.261206 replays to the same trace with every drag turned.
@@ -1864,12 +1841,12 @@ public final class ReplayScenario {
         throw new IllegalArgumentException(field + ".c.drag must be a boolean");
       }
     } else {
-      onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
+      context.onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "px", "py", "sid", "sel");
     }
-    pin(body, "sid", "-1");
+    context.pin(body, "sid", "-1");
     int side = side(body, field, accounts);
     JsonNode item = required(body, "sel");
-    onlyFields(item, field + ".c.sel", "os", "fs", "pd");
+    context.onlyFields(item, field + ".c.sel", "os", "fs", "pd");
     GameRow card = cardRow(required(item, "os").asInt(), field + ".c.sel.os");
     int deckIndex = decks.get(side).indexOf(card.name());
     if (deckIndex < 0) {
@@ -2148,8 +2125,8 @@ public final class ReplayScenario {
   private ScenarioPlan.Ability ability(JsonNode command, int index, List<int[]> accounts) {
     String field = "cmd[" + index + "]";
     JsonNode body = required(command, "c");
-    onlyFields(command, field, "ct", "c");
-    onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "cgid");
+    context.onlyFields(command, field, "ct", "c");
+    context.onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "cgid");
     return new ScenarioPlan.Ability(
         index,
         givenTick(body, index),
@@ -2212,7 +2189,7 @@ public final class ReplayScenario {
    */
   private String arena(int id, String field) {
     if (!tables.tableNames().contains(ScenarioWriter.ARENAS)) {
-      refuse(
+      context.refuse(
           "a player's arena, which the tables of data version "
               + tables.version()
               + " cannot name: they hold no "
@@ -2229,7 +2206,7 @@ public final class ReplayScenario {
         }
       }
     }
-    refuse(
+    context.refuse(
         "a player's arena that is no row of the " + ScenarioWriter.ARENAS + " table",
         field + "=" + id);
     return null;
@@ -2251,7 +2228,7 @@ public final class ReplayScenario {
     GameRow row = row(id, field);
     int tableId = id / IDS_PER_TABLE;
     if (tableId != 26 && tableId != 27 && tableId != 28) {
-      refuse("a deck card of table " + tableId + " (" + row.name() + ")", field + "=" + id);
+      context.refuse("a deck card of table " + tableId + " (" + row.name() + ")", field + "=" + id);
     }
     return row;
   }
@@ -2305,21 +2282,21 @@ public final class ReplayScenario {
             + " version, data version, content sha, capture time); its content sha and data version"
             + " must be the tables', and it is no battle input");
     if (!block.isObject()) {
-      refuse("a capture block that is not an object", ReplayCapture.FIELD + "=" + block);
+      context.refuse("a capture block that is not an object", ReplayCapture.FIELD + "=" + block);
       return;
     }
-    onlyFields(block, ReplayCapture.FIELD, ReplayCapture.FIELDS.toArray(String[]::new));
+    context.onlyFields(block, ReplayCapture.FIELD, ReplayCapture.FIELDS.toArray(String[]::new));
     for (String field : ReplayCapture.FIELDS) {
       JsonNode value = block.get(field);
       if (value != null && !value.isTextual()) {
-        refuse(
+        context.refuse(
             "a capture block field that is not a string",
             ReplayCapture.FIELD + "." + field + "=" + value);
       }
     }
     for (String field : List.of(ReplayCapture.CLIENT_VERSION, ReplayCapture.CONTENT_SHA)) {
       if (block.get(field) == null) {
-        refuse("a capture block that names no " + field, ReplayCapture.FIELD + "." + field);
+        context.refuse("a capture block that names no " + field, ReplayCapture.FIELD + "." + field);
       }
     }
     Optional<ReplayCapture> named = ReplayCapture.of(scenario);
@@ -2336,7 +2313,7 @@ public final class ReplayScenario {
     } else {
       return;
     }
-    refuse(
+    context.refuse(
         "a replay recorded on "
             + capture.recordedOn()
             + ", read against the game tables of data version "
@@ -2347,7 +2324,6 @@ public final class ReplayScenario {
         ReplayCapture.FIELD + "." + input);
   }
 
-  /** Accepts only the value the mapping was established on. */
   /**
    * Reads the client 17 input summary, when the replay carries one: a list with at most one entry
    * per side, each naming the side's account ({@code idHi}, {@code idLo}) and, optionally, whether
@@ -2367,7 +2343,7 @@ public final class ReplayScenario {
       return;
     }
     if (!summary.isArray()) {
-      refuse("an input summary that is not a list", INPUT_SUMMARY + "=" + summary);
+      context.refuse("an input summary that is not a list", INPUT_SUMMARY + "=" + summary);
       return;
     }
     boolean[] named = new boolean[2];
@@ -2375,23 +2351,23 @@ public final class ReplayScenario {
       String field = INPUT_SUMMARY + "[" + i + "]";
       JsonNode entry = summary.get(i);
       if (!entry.isObject() || !entry.has("idHi") || !entry.has("idLo")) {
-        refuse("an input summary entry that names no account", field + "=" + entry);
+        context.refuse("an input summary entry that names no account", field + "=" + entry);
         continue;
       }
-      onlyFields(entry, field, "idHi", "idLo", "had_any_drags");
+      context.onlyFields(entry, field, "idHi", "idLo", "had_any_drags");
       if (entry.has("had_any_drags") && !entry.get("had_any_drags").isBoolean()) {
-        refuse(
+        context.refuse(
             "an input summary entry whose had_any_drags is no boolean", field + ".had_any_drags");
       }
       int side;
       try {
         side = side(entry, field, accounts);
       } catch (IllegalArgumentException e) {
-        refuse("an input summary entry naming neither side's account", field);
+        context.refuse("an input summary entry naming neither side's account", field);
         continue;
       }
       if (named[side]) {
-        refuse("two input summary entries of one side", field);
+        context.refuse("two input summary entries of one side", field);
       }
       named[side] = true;
     }
@@ -2399,20 +2375,6 @@ public final class ReplayScenario {
         INPUT_SUMMARY,
         "carried: each player's account and had_any_drags, at most one entry per side; how the"
             + " player gave input, no battle input");
-  }
-
-  private void pin(JsonNode node, String field, String expected) {
-    pin(node, field, expected, field);
-  }
-
-  private void pin(JsonNode node, String field, String expected, String where) {
-    JsonNode value = required(node, field);
-    if (!value.toString().equals(expected)) {
-      refuse(
-          "a value of " + where + " other than " + expected + ", which has no production input",
-          where + "=" + value);
-    }
-    mapping.put(where, "pinned: " + expected);
   }
 
   /**
@@ -2424,10 +2386,10 @@ public final class ReplayScenario {
     int index = 0;
     for (JsonNode event : required(scenario, "evt")) {
       String field = "evt[" + index + "]";
-      onlyFields(event, field, ReplayFormat.EVENT_FIELDS.toArray(String[]::new));
+      context.onlyFields(event, field, ReplayFormat.EVENT_FIELDS.toArray(String[]::new));
       JsonNode type = required(event, "type");
       if (!type.isInt() || !ReplayFormat.EVENT_TYPES.contains(type.asInt())) {
-        refuse(
+        context.refuse(
             "an event of a type other than "
                 + ReplayFormat.EVENT_TYPES.stream().sorted().toList()
                 + ", whose effect on the battle is not established",
@@ -2442,31 +2404,5 @@ public final class ReplayScenario {
             + " with the fields "
             + ReplayFormat.EVENT_FIELDS.stream().sorted().toList()
             + "; no battle input, any other type unsupported");
-  }
-
-  /** Known field names: some named in a collection and more. */
-  private static String[] with(Collection<String> names, String... more) {
-    List<String> all = new ArrayList<>(List.of(more));
-    all.addAll(names);
-    return all.toArray(String[]::new);
-  }
-
-  /** Refuses a field the mapping does not know. */
-  private void onlyFields(JsonNode node, String where, String... known) {
-    List<String> names = List.of(known);
-    for (Iterator<String> it = node.fieldNames(); it.hasNext(); ) {
-      String name = it.next();
-      if (!names.contains(name)) {
-        refuse("the field " + name + ", which has no mapping", where + "." + name);
-      }
-    }
-  }
-
-  private static JsonNode required(JsonNode node, String field) {
-    JsonNode value = node.get(field);
-    if (value == null) {
-      throw new IllegalArgumentException("the scenario has no " + field);
-    }
-    return value;
   }
 }
