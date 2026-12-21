@@ -364,9 +364,8 @@ public final class ReplaySmokeRun {
     List<String> unchecked = new ArrayList<>();
     for (ScenarioPlan.Play play : plan.plays()) {
       boolean ran = battle.getPlays().stream().anyMatch(p -> p.name().equals("cmd" + play.index()));
-      int deckIndex = plan.decks().get(play.side()).indexOf(play.card());
       if (!ran
-          && ReplayScenario.dependsOnBattle(play, plan.slotFlags().get(play.side())[deckIndex])) {
+          && ReplayScenario.dependsOnBattle(play, plan.slotFlagsOf(play.side(), play.card()))) {
         unchecked.add("cmd[" + play.index() + "]");
       }
     }

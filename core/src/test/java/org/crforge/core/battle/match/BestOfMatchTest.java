@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.BattleRandom;
 import org.crforge.core.battle.GameData;
@@ -22,10 +23,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A best-of Duel up to its first round's decision: the setup with the kings only, the deck pick by
- * its timeout with no entity tick, its end with the hands dealt again from the first decks and the
- * princess towers placed, the round's timeline counted from that step, and the round's decision
- * refused.
+ * A best-of Duel through its rounds: the setup with the kings only, the deck pick by its timeout
+ * with no entity tick, its end with the hands dealt again from the first decks and the princess
+ * towers placed, the round's timeline counted from that step; the round's close, the arena built
+ * again and the next round's pick; and the refusals of the tiebreaker and the series' end.
  */
 class BestOfMatchTest {
 
@@ -35,10 +36,14 @@ class BestOfMatchTest {
 
   private static final int WORD1 = 5;
 
-  /** A player's four decks, deck after deck: Knights in the first, Archers in the others. */
+  /**
+   * A player's four decks, deck after deck: Arrows in the first, Fireballs in the second, Archers
+   * in the others.
+   */
   private static List<String> fourDecks() {
-    List<String> cards = new ArrayList<>(Collections.nCopies(BestOfMatch.DECK_SIZE, "Knight"));
-    cards.addAll(Collections.nCopies(3 * BestOfMatch.DECK_SIZE, "Archer"));
+    List<String> cards = new ArrayList<>(Collections.nCopies(BestOfMatch.DECK_SIZE, "Arrows"));
+    cards.addAll(Collections.nCopies(BestOfMatch.DECK_SIZE, "Fireball"));
+    cards.addAll(Collections.nCopies(2 * BestOfMatch.DECK_SIZE, "Archer"));
     return cards;
   }
 
@@ -186,19 +191,174 @@ class BestOfMatchTest {
         .isEqualTo(ladder.getMatch().side(0).getElixir());
   }
 
+  private static BestOfMatch mode(Standard1v1Battle battle) {
+    return (BestOfMatch) battle.getBattle().getMode();
+  }
+
+  /**
+   * Plays the round's pick to its end, leaves a side's king one hit point and gives the other
+   * side's spell of the round on it at the first tick a play may run: the step it hits decides.
+   */
+  private static void fellKingAfterThePick(Standard1v1Battle duel, int side) {
+    while (!mode(duel).isPicked() || mode(duel).isRoundOver()) {
+      duel.getBattle().step();
+    }
+    TowerEntity king = duel.getWorld().kingTower(side);
+    king.getHitPoints().setHitPoints(1);
+    int run = mode(duel).getPickEndTick() + Standard1v1Battle.PLAY_DELAY_TICKS + 1;
+    String spell = duel.getMatch().side(1 - side).deck().get(0).name();
+    duel.play(run, GameData.card(spell), LEVEL, 1 - side, king.x(), king.y(), "volley");
+  }
+
+  /**
+   * Steps until the round is over and returns the deciding step's tick: the battle's tick after it
+   * is the next step's.
+   */
+  private static int stepToTheDecision(Standard1v1Battle duel) {
+    while (!mode(duel).isRoundOver()) {
+      duel.getBattle().step();
+    }
+    return duel.getBattle().getTick() - 1;
+  }
+
+  /** Steps until the step at the given tick is the next to run. */
+  private static void stepTo(Standard1v1Battle duel, int tick) {
+    steps(duel, tick - duel.getBattle().getTick());
+  }
+
   @Test
   @DisplayName(
-      "a step that decides the round is refused: its end and the next round are not modelled")
-  void aDecidedRoundIsRefused() {
-    GameTables tables = GameData.tables();
-    Standard1v1Battle duel = duel(tables);
-    steps(duel, BestOfMatch.pickEndTick(duel.getWorld().getRecords()) + 1);
-    duel.getWorld().kingTower(1).getHitPoints().setHitPoints(0);
+      "the step that decides a round records it for the side with more crowns, marks it over and"
+          + " goes on: no end timer, no winner on the match")
+  void theDecidingStepRecordsTheRound() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
 
-    assertThatThrownBy(() -> duel.getBattle().step())
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("best-of Duel's round");
+    stepToTheDecision(duel);
+
+    BestOfMatch mode = mode(duel);
+    assertThat(mode.isRoundOver()).isTrue();
+    assertThat(mode.roundWinners()).containsExactly(0);
+    assertThat(mode.wins(0)).isEqualTo(1);
+    assertThat(mode.roundCrowns(0, 0)).isGreaterThan(mode.roundCrowns(0, 1));
+    assertThat(duel.getWorld().isRoundOver()).isTrue();
     assertThat(duel.getMatch().isEnded()).isFalse();
+    assertThat(mode.getCloseMs()).isEqualTo(Battle.STEP_MS);
+  }
+
+  @Test
+  @DisplayName(
+      "from 50 steps after the decision each king's elixir is the starting elixir, and 80 steps"
+          + " after it the arena is built again: the kings only, from the first ids, at full hit"
+          + " points, the hands dealt from the deck just played")
+  void theGapRestartsAndBuildsTheArenaAgain() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    int starting = duel.getMatch().side(0).getElixir();
+    List<Integer> kingIds = towers(duel).stream().map(BattleEntity::getId).toList();
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+
+    // The step 50 after the decision still regenerates; the next sets the starting elixir.
+    stepTo(duel, decision + 51);
+    assertThat(duel.getMatch().side(0).getElixir()).isNotEqualTo(starting);
+    assertThat(mode(duel).getRebuildCountdownMs()).isNegative();
+    steps(duel, 1);
+    assertThat(duel.getMatch().side(0).getElixir()).isEqualTo(starting);
+    assertThat(duel.getMatch().side(1).getElixir()).isEqualTo(starting);
+    assertThat(mode(duel).getRebuildCountdownMs()).isPositive();
+
+    stepTo(duel, decision + 80);
+    assertThat(mode(duel).isRoundOver()).isTrue();
+    LadderMatch closed = duel.getMatch();
+    steps(duel, 1);
+
+    BestOfMatch mode = mode(duel);
+    assertThat(mode.isRoundOver()).isFalse();
+    assertThat(mode.isPicked()).isFalse();
+    assertThat(mode.getRound()).isNotSameAs(closed).isSameAs(duel.getMatch());
+    assertThat(duel.getWorld().isRoundOver()).isFalse();
+    assertThat(towers(duel)).allMatch(tower -> tower.getData().king()).hasSize(2);
+    assertThat(towers(duel)).extracting(BattleEntity::getId).isEqualTo(kingIds);
+    assertThat(towers(duel))
+        .allMatch(
+            tower -> tower.getHitPoints().getHitPoints() == tower.getHitPoints().getMaximum());
+    assertThat(duel.getBattle().getHolder().entities()).hasSize(2);
+    for (int side = 0; side < 2; side++) {
+      assertThat(duel.getMatch().side(side).deck())
+          .extracting(MatchCard::name)
+          .containsOnly("Arrows");
+      assertThat(duel.getMatch().side(side).getElixir()).isEqualTo(starting);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "the next round's pick ends by its timeout 300 steps after the arena is built, dealing each"
+          + " side's second deck and placing the princess towers")
+  void theNextPickDealsTheSecondDeck() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+    int pickLength = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, decision + 80 + pickLength);
+    assertThat(mode(duel).isPicked()).isFalse();
+    assertThat(towers(duel)).hasSize(2);
+
+    steps(duel, 1);
+
+    BestOfMatch mode = mode(duel);
+    assertThat(mode.isPicked()).isTrue();
+    assertThat(mode.getPickEndTick()).isEqualTo(decision + 80 + pickLength);
+    assertThat(towers(duel)).hasSize(6);
+    for (int side = 0; side < 2; side++) {
+      assertThat(duel.getMatch().side(side).deck())
+          .extracting(MatchCard::name)
+          .containsOnly("Fireball");
+    }
+  }
+
+  @Test
+  @DisplayName("a round that gives a side its second win ends the series, which is refused")
+  void theSeriesEndIsRefused() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
+    stepToTheDecision(duel);
+    fellKingAfterThePick(duel, 1);
+
+    assertThatThrownBy(() -> stepToTheDecision(duel))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("series");
+  }
+
+  @Test
+  @DisplayName("a round decided with equal crowns goes to the best-of tiebreaker, which is refused")
+  void theTiebreakerIsRefused() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    steps(duel, BestOfMatch.pickEndTick(duel.getWorld().getRecords()) + 1);
+
+    assertThatThrownBy(
+            () -> {
+              while (true) {
+                duel.getBattle().step();
+              }
+            })
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("tiebreaker");
+    assertThat(duel.getMatch().crowns(0)).isEqualTo(duel.getMatch().crowns(1));
+  }
+
+  @Test
+  @DisplayName("a command run while a round closes is refused")
+  void aCommandWhileTheRoundClosesIsRefused() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+    TowerEntity king = duel.getWorld().kingTower(1);
+    duel.play(decision + 10, GameData.card("Arrows"), LEVEL, 0, king.x(), king.y(), "late");
+
+    assertThatThrownBy(() -> steps(duel, 10))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("while a round closes or a deck pick runs");
   }
 
   @Test

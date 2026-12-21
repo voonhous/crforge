@@ -154,9 +154,8 @@ public final class ReplayBattle {
         ReplayScenario.checkVariantItem(given, play.variant());
         continue;
       }
-      int deckIndex = plan.decks().get(given.side()).indexOf(given.card());
       ReplayScenario.checkItem(
-          given, plan.slotFlags().get(given.side())[deckIndex], play.evolution());
+          given, plan.slotFlagsOf(given.side(), given.card()), play.evolution());
     }
     return run.size();
   }

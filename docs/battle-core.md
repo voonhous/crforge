@@ -87,7 +87,7 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | Class | What it is |
 | --- | --- |
 | `LadderMatch` | a Ladder match as the battle's mode: the setup, the update's advance, the kings' visits, a play's gates and spend, the crowns |
-| `BestOfMatch` | a best-of Duel up to its first round's decision: the deck pick by its timeout, then the round played by a `LadderMatch` |
+| `BestOfMatch` | a best-of Duel up to the series' end: each round's deck pick by its timeout, the round played by a `LadderMatch`, its close and the arena built again for the next round |
 | `Timeline` | the battle's clock: sections, the elixir rate and the next-card cooldown |
 | `BattleTimeline` | a battle timeline row, as the game mode names it |
 | `MatchSide` | one player: the elixir in ten-thousandths, the deck and the hand, each deck card's slot flags and the count per deck index |
@@ -703,15 +703,18 @@ A unit whose row pushes it back asks for that pushback after each projectile it 
 
 Nothing moves a unit off the river otherwise. A formation played into the pocket of a fallen princess tower creates two Barbarians on the water, and they walk off it.
 
-### A best-of Duel's deck pick and first round
+### A best-of Duel
 
-A best-of Duel (game modes Duel_1v1_Party and Duel_1v1_Friendly) is played on one battle up to its first round's decision (`BestOfMatch`). Each player brings four decks of eight cards.
+A best-of Duel (game modes Duel_1v1_Party and Duel_1v1_Friendly) is played on one battle up to the step that would end the series (`BestOfMatch`). Each player brings four decks of eight cards. The battle's tick counter and its random source run on from round to round.
 
 - The battle starts with the two kings only. Each side's hand is dealt from its first deck, side 0 first, one draw each, as a Ladder match deals.
 - The deck pick runs for the global DECK_PICK_TOTAL_TIME_SECONDS (15 seconds, 300 steps) when nobody picks. While it runs the tick counter counts and nothing else moves: no entity is ticked, no elixir is made and nothing is drawn.
-- The step that ends the pick gives each side its first unused deck, its first deck for round 1, and deals its hand again from it, side 0 first, one draw each. Then the princess towers are placed after the kings, and the round's first update runs in the same step.
+- The step that ends the pick gives each side its first unused deck (its first for round 1, its second for round 2, its third for round 3) and deals its hand again from it, side 0 first, one draw each. Then the princess towers are placed after the kings, and the round's first update runs in the same step.
 - The round is played as a Ladder match. Its timeline counts from the step that ends the pick, so the faster elixir comes two minutes after it. The start cooldown is counted on the battle's tick counter, so a play may run from the first step after the pick.
-- Refused: the step that decides the round (a king's fall, the time up or the end of the overtime), since a round ends differently from a Ladder match and the next rounds are not modelled; a deck picked by a player's command; and a pick of any deck but the first.
+- A round is decided as a Ladder match is: a king falls, overtime sees a crown, or the time is up. It does not end as a Ladder match ends (no end timer, no winner on the match). The step that decides it records the round for the side with more crowns and marks it over: from then every ordinary hit on a crown tower is refused. In that step the field is cleared as a Ladder tiebreaker clears it, and since the clearing killed or removed something, the update runs once more: the killed units still act in it (a Princess's volley due in the next step is fired, a Tombstone's death spawns appear) and leave at its cleanup. The clearing runs again at the head and the tail of the next steps, about ten in all, and takes what is left. A fallen king's circle runs as in a Ladder match and kills its side's princess towers.
+- From the 51st step after the decision each king's elixir is set to the mode's starting elixir, and stays there.
+- 80 steps after the decision the arena is built again: every object leaves, the id counts start again from the first id of each kind, the kings stand at full hit points, and each hand is dealt from the deck the side just played, side 0 first, one draw each. The next deck pick then runs as the first one does, and the round is played. A fallen king's circle keeps the time it has grown: a king that falls in a later round wipes its side at once.
+- Refused: a round decided with equal crowns (the best-of tiebreaker), a round that gives a side its second win (the series' end, refused at the step that decides it), any command that would run from the step after a decision until the next round's first play may run (a deck picked by a player's command, a play while a round closes or a pick runs), a play of a card that is not in the round's deck, a Mirror played after the first round, a card held in two of a player's decks, and a field or hand the close meets in a state no recorded battle holds: anything but the crown towers on the field once the clearing has stopped, or a hand not full, a refill under way or a king's elixir production stopped when the elixir is set.
 
 ### Tests and reference battles
 

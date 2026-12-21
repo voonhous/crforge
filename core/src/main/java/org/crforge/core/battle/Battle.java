@@ -140,6 +140,19 @@ public class Battle {
   }
 
   /**
+   * Whether a queued command is due at the battle's tick, so that {@link #runCommands()} would run
+   * it now. Changes nothing.
+   */
+  public boolean hasDueCommands() {
+    for (BattleCommand command : commands) {
+      if (command.tick() <= tick) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Runs the mode update and then the entity tick, or only the holder's cleanup when the update
    * says the entities are not ticked this step.
    *

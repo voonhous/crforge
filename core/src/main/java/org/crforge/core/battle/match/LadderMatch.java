@@ -669,7 +669,7 @@ public final class LadderMatch implements BattleMode {
    *
    * @return how many it removed or killed
    */
-  private int clearField() {
+  int clearField() {
     List<BattleEntity> live = world.getHolder().entities();
     int count = 0;
     int index = 0;
@@ -806,7 +806,7 @@ public final class LadderMatch implements BattleMode {
   }
 
   /** The tail of the update: the crowns-equal byte again, after an entity tick. */
-  private void afterUpdate(boolean ticked) {
+  void afterUpdate(boolean ticked) {
     lastTicked = ticked;
     if (ticked) {
       timeline.setCrownsEqual(crowns(0) == crowns(1));
@@ -891,6 +891,24 @@ public final class LadderMatch implements BattleMode {
    * its princess towers after this deal ({@link BestOfMatch}).
    */
   void dealAgain() {
+    dealAgain(List.of(deckNames(0), deckNames(1)));
+  }
+
+  /**
+   * Deals each side's deck again from another deck of as many cards, side 0 first, as a best-of
+   * round's deck pick ends on the deck it takes: each side holds that deck from now on, and its
+   * hand is dealt from it with one draw of the battle's random source, as {@link #dealAgain()}.
+   *
+   * @param decks each side's deck from now on, by card row name
+   */
+  void dealAgain(List<List<String>> decks) {
+    for (int side = 0; side < 2; side++) {
+      List<MatchCard> deck = new ArrayList<>();
+      for (String name : decks.get(side)) {
+        deck.add(world.getRecords().matchCard(name));
+      }
+      sides.get(side).replaceDeck(deck);
+    }
     for (int side = 0; side < 2; side++) {
       MatchSide matchSide = sides.get(side);
       int draw = world.getRandom().next(SHUFFLE_BOUND);
@@ -910,6 +928,86 @@ public final class LadderMatch implements BattleMode {
    */
   void startRound(int tick) {
     roundStartTick = tick;
+  }
+
+  /** A side's deck, by card row name. */
+  List<String> deckNames(int side) {
+    List<String> names = new ArrayList<>();
+    for (MatchCard card : sides.get(side).deck()) {
+      names.add(card.name());
+    }
+    return names;
+  }
+
+  /**
+   * The restart of a best-of round's sides, which the round's close runs on each of its steps from
+   * 50 steps after the round's decision until the arena is built for the next round: each king's
+   * elixir set to the timeline's starting elixir ({@link BestOfMatch}).
+   */
+  void restartElixir() {
+    for (MatchSide side : sides) {
+      side.restartElixir(timeline.row().startingElixir());
+    }
+  }
+
+  /**
+   * Whether the field holds nothing but crown towers: every object in the holder's live list is a
+   * tower, and none waits to be admitted.
+   */
+  boolean onlyTowersStand() {
+    if (!world.getHolder().queued().isEmpty()) {
+      return false;
+    }
+    for (BattleEntity entity : world.getHolder().entities()) {
+      if (!(entity instanceof TowerEntity)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Whether every hand is full with no refill under way and no king's elixir production is stopped:
+   * a best-of round's restart sets the elixir and the hand's refill cooldown, and only a restart
+   * that finds them so is held by a recorded battle ({@link BestOfMatch}).
+   */
+  boolean handsSettled() {
+    for (MatchSide side : sides) {
+      if (side.getHand().getCooldownMs() != 0 || side.getProductionStopMs() != 0) {
+        return false;
+      }
+      for (int slot : side.getHand().slots()) {
+        if (slot == Hand.EMPTY) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /** How long a fallen king's circle has grown, in milliseconds, over the battle so far. */
+  int circleMs() {
+    return circleMs;
+  }
+
+  /**
+   * Carries the circle's time from a best-of Duel's earlier round: the game keeps one circle time
+   * for the battle, which a round's arena built again does not set back ({@link BestOfMatch}).
+   *
+   * @param circleMs the time the earlier rounds' circles have grown
+   */
+  void carryCircle(int circleMs) {
+    this.circleMs = circleMs;
+  }
+
+  /**
+   * Marks a best-of round over, or no longer over: while it is, every ordinary hit on a crown tower
+   * is refused ({@link BestOfMatch}).
+   *
+   * @param over whether the round is over
+   */
+  void markRoundOver(boolean over) {
+    world.setRoundOver(over);
   }
 
   /** The end timer: 0 until the match ends, then 1 and 50 more each update. */
@@ -1022,6 +1120,21 @@ public final class LadderMatch implements BattleMode {
       return true;
     }
     return timeline.timeUp();
+  }
+
+  /**
+   * Whether a side's deck holds a card.
+   *
+   * @param side the side
+   * @param card the card row's name
+   */
+  public boolean holds(int side, String card) {
+    for (MatchCard deckCard : sides.get(side).deck()) {
+      if (deckCard.name().equals(card)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

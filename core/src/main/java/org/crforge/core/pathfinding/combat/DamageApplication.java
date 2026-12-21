@@ -347,9 +347,10 @@ public final class DamageApplication {
       DamageQueries queries,
       boolean ignoreHolds,
       boolean piercesImmunity) {
-    if (!ignoreHolds && queries.battleEnded()) {
+    if (!ignoreHolds && (queries.battleEnded() || queries.roundOverTower())) {
       // Nothing is taken and nothing the subtraction runs follows, but the bookkeeping that called
-      // it accepts the event all the same: the drain applies a hit's buffs after the end.
+      // it accepts the event all the same: the drain applies a hit's buffs after the end. A crown
+      // tower of a best-of round that is over is refused at the same place, with the same answer.
       return DamageResult.ENDED;
     }
     if (hitPoints.getHitPoints() < 1) {

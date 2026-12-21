@@ -63,6 +63,15 @@ public interface DamageQueries {
     return false;
   }
 
+  /**
+   * True while the target is a crown tower and a best-of round is over, which the subtraction
+   * refuses to run under as it does once the battle is over: from the step that decides the round
+   * until the next round's arena is built. A kill passes it.
+   */
+  default boolean roundOverTower() {
+    return false;
+  }
+
   /** True when the target carries the buff component that may change the damage it takes. */
   default boolean targetHasBuffComponent() {
     return true;

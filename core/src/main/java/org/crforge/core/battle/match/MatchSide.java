@@ -213,8 +213,19 @@ public final class MatchSide {
   }
 
   /**
+   * Sets the elixir to a starting elixir, as a best-of round's restart does ({@link
+   * LadderMatch#restartElixir()}).
+   *
+   * @param startingElixir the elixir, in whole elixir
+   */
+  void restartElixir(int startingElixir) {
+    elixir = startingElixir * SCALE;
+  }
+
+  /**
    * Holds another deck from now on, of as many cards, the slot flags and every count kept by deck
-   * index: a fork's deal of cards its side has never played ({@link LadderMatch#replaceDeck}).
+   * index: a fork's deal of cards its side has never played ({@link LadderMatch#replaceDeck}), or
+   * the deck a best-of round's pick takes ({@link LadderMatch#dealAgain(List)}).
    *
    * @param replaced the deck, by index
    */
