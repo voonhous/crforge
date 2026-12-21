@@ -100,10 +100,10 @@ class ReplayBattleTest {
         new ReplayScenario(tables)
             .translate(ScenarioItems.fitted(Scenarios.mergeMaidenMounted(), tables));
     // The reader refuses a variant item whose option, deck index or cost is not one its deck card
-    // can carry, and the battle builds the item from the same deck and the same option rows, so
-    // no replay the reader accepts reaches the run's check. The plan is given here as the run
-    // takes it: the maiden's play with its deck index field one past its deck card's, its option
-    // kept, so the battle plays it as read and builds the item the reader accepted.
+    // can carry, so a replay does not bring the item of this test to the run's check. The plan is
+    // given here as the run takes it: the maiden's play with its deck index field one past its
+    // deck card's, its option kept, so the battle plays it as read and builds the item the reader
+    // accepted.
     ScenarioPlan.Play given = read.plays().get(0);
     assertThat(given.option()).isNotNull();
     PackedItem packed = new PackedItem(given.item());
