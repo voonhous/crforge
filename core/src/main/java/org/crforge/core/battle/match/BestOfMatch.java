@@ -9,6 +9,7 @@ package org.crforge.core.battle.match;
 import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import lombok.Getter;
 import org.crforge.core.battle.Battle;
@@ -41,10 +42,19 @@ import org.crforge.core.fidelity.FidelityStatus;
  * for the first round, its second for the second, its third for the third, when it picked none.
  * Ending a side's pick deals its hand again from its deck with one draw and places its princess
  * towers after what stands in the holder; the picks of one update end side 0 first. Once both
- * sides' picks have ended, the round's play starts in that same update, as the first step of a
- * Ladder match: the timeline counts from this step, the entities are ticked and the kings
- * regenerate their elixir. Until then the update ticks nothing. From then on the round is played as
- * a Ladder match plays, every play gated on the battle's tick counter as Ladder's.
+ * sides' picks have ended, each king's deck pass over its champion slots runs again over the deck
+ * its side was dealt, side 0 first - both slots emptied, then given the deck's champions - and the
+ * round's play starts in that same update, as the first step of a Ladder match: the timeline counts
+ * from this step, the entities are ticked and the kings regenerate their elixir. Until then the
+ * update ticks nothing. From then on the round is played as a Ladder match plays, every play gated
+ * on the battle's tick counter as Ladder's.
+ *
+ * <p>Each deck comes with its own slot flags: a round plays the evolution and hero slots and the
+ * champion cards of the deck it dealt as a Ladder match plays its deck's. A play's item is built
+ * from the count for its deck index, which starts at 0 with every round, since the arena built
+ * again sets the round up anew and nothing is played between that build and the pick's end; for the
+ * same reason a Mirror repeats only a card played in its own round, and it is never the first play
+ * of a round, being left out of the opening hand.
  *
  * <p>A round is decided as a Ladder match is: a king has fallen, overtime has seen a crown, or the
  * time is up. A round whose time is up with equal crowns goes to the best-of tiebreaker: the step
@@ -156,14 +166,24 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " the second and third rounds, the timeout giving the first deck not yet played;"
             + " the picks the game does not take: a second pick of a side, an index outside the"
             + " four decks, a deck already played, a pick in the round's play, while the round"
-            + " closes up to its restart and in the step that builds the arena again. Not"
+            + " closes up to its restart and in the step that builds the arena again. Held by"
+            + " battles recorded for it on Duel_1v1_Party and Duel_1v1_Friendly"
+            + " (duel-deck-contents-v1): each deck's evolution and hero slots and champion cards"
+            + " played in the round that deals it; the deck pass over the king's champion slots"
+            + " run again over the dealt deck at the pick's end, by a command pick and by the"
+            + " timeout, a champion of a later deck and a hero and a champion of the next round's"
+            + " deck using their abilities; a champion alive at a round's end cleared with the"
+            + " field; a Mirror of a later deck repeating a play of its round; an evolution slot's"
+            + " card of round 2 played unevolved, then evolved on its next play. Not"
             + " modelled, and refused: a deck pick run from the round's restart until the step"
             + " before the arena is built, which the game takes, or after the series' end, a play"
             + " run while a round closes, a tiebreaker runs or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"
             + " the close meets in a state no recorded battle holds. Not held by a recorded"
             + " battle: whether the entities are ticked between the restart and the build of the"
             + " arena, and when the tiebreaker's hold ends before the arena is built again, since"
-            + " nothing but the crown towers stands then; the series' winner, which the game"
+            + " nothing but the crown towers stands then; how the player's client counts an"
+            + " evolution slot's plays from round to round, since the battle casts a play's item"
+            + " as the client gives it; the series' winner, which the game"
             + " takes from the rounds won and which is always the side with more crowns in the"
             + " last round.")
 public final class BestOfMatch implements BattleMode {
@@ -212,14 +232,23 @@ public final class BestOfMatch implements BattleMode {
     void placePrincessTowers(int side);
 
     /**
+     * Makes the king's deck pass over its champion slots again, over the deck the side holds now:
+     * both slots cleared, then each given a champion of the deck, as the match's setup gives them.
+     *
+     * @param side 0 or 1
+     */
+    void championDeckPass(int side);
+
+    /**
      * Builds the arena for the next round: every object leaves, every kind's id count starts again,
      * each side's king is placed at full hit points, and a round is set up on the given decks, each
      * side's hand dealt from its deck, side 0 first, one draw each.
      *
      * @param decks each side's deck, by card row name
+     * @param flags each deck's slot flags, by deck index
      * @return the next round
      */
-    LadderMatch rebuild(List<List<String>> decks);
+    LadderMatch rebuild(List<List<String>> decks, List<int[]> flags);
   }
 
   /** The round in play, or closing: played as a Ladder match plays from its deck pick's end. */
@@ -227,6 +256,9 @@ public final class BestOfMatch implements BattleMode {
 
   /** Each side's four decks of eight cards, by card row name, deck after deck. */
   private final List<List<String>> pickDecks;
+
+  /** Each side's slot flags over its four decks, by the card's index among the 32. */
+  private final List<int[]> pickFlags;
 
   /** What the battle does as a pick ends and as the arena is built again. */
   private final Arena arena;
@@ -283,18 +315,33 @@ public final class BestOfMatch implements BattleMode {
    * @param records the battle's records, whose global gives the pick's length
    * @param round the first round, set up on each side's first deck
    * @param pickDecks each side's four decks of eight cards, by card row name, deck after deck
+   * @param pickFlags each side's slot flags over its four decks, by the card's index among them
    * @param arena what the battle does as a pick ends and as the arena is built again
    */
   public BestOfMatch(
-      BattleRecords records, LadderMatch round, List<List<String>> pickDecks, Arena arena) {
-    checkArgument(pickDecks.size() == 2, () -> "a best-of match has two players' decks");
-    for (List<String> decks : pickDecks) {
+      BattleRecords records,
+      LadderMatch round,
+      List<List<String>> pickDecks,
+      List<int[]> pickFlags,
+      Arena arena) {
+    checkArgument(
+        pickDecks.size() == 2 && pickFlags.size() == 2, () -> "a best-of match has two players");
+    for (int side = 0; side < 2; side++) {
+      int cards = pickDecks.get(side).size();
+      int flags = pickFlags.get(side).length;
       checkArgument(
-          decks.size() == DECKS * DECK_SIZE,
-          () -> "a best-of player brings " + DECKS * DECK_SIZE + " cards, not " + decks.size());
+          cards == DECKS * DECK_SIZE && flags == cards,
+          () ->
+              "a best-of player brings "
+                  + DECKS * DECK_SIZE
+                  + " cards with their slot flags, not "
+                  + cards
+                  + " with "
+                  + flags);
     }
     this.round = round;
     this.pickDecks = List.of(List.copyOf(pickDecks.get(0)), List.copyOf(pickDecks.get(1)));
+    this.pickFlags = List.of(pickFlags.get(0).clone(), pickFlags.get(1).clone());
     this.arena = arena;
     this.pickLengthMs = records.globalNumber(DECK_PICK_TOTAL_TIME_SECONDS) * 1000;
     checkArgument(pickLengthMs >= 1, () -> "a deck pick of " + pickLengthMs + " ms");
@@ -435,6 +482,11 @@ public final class BestOfMatch implements BattleMode {
       }
       picked = true;
       pickEndTick = battle.getTick();
+      // Each king's deck pass is made again over the deck its side's pick dealt, side 0 first,
+      // before any play of the round.
+      for (int side = 0; side < 2; side++) {
+        arena.championDeckPass(side);
+      }
       round.startRound(battle.getTick());
     }
     return round.update(battle);
@@ -456,7 +508,7 @@ public final class BestOfMatch implements BattleMode {
     taken[side][index] = true;
     held[side] = index;
     sidePicked[side] = true;
-    round.dealAgain(side, deck(side, index));
+    round.dealAgain(side, deck(side, index), flags(side, index));
     arena.placePrincessTowers(side);
   }
 
@@ -521,6 +573,11 @@ public final class BestOfMatch implements BattleMode {
   /** One of a side's four decks, by card row name. */
   private List<String> deck(int side, int index) {
     return pickDecks.get(side).subList(index * DECK_SIZE, (index + 1) * DECK_SIZE);
+  }
+
+  /** The slot flags of one of a side's four decks, by deck index. */
+  private int[] flags(int side, int index) {
+    return Arrays.copyOfRange(pickFlags.get(side), index * DECK_SIZE, (index + 1) * DECK_SIZE);
   }
 
   /**
@@ -600,7 +657,10 @@ public final class BestOfMatch implements BattleMode {
    */
   private void rebuild() {
     int circleMs = round.circleMs();
-    round = arena.rebuild(List.of(deck(0, held[0]), deck(1, held[1])));
+    round =
+        arena.rebuild(
+            List.of(deck(0, held[0]), deck(1, held[1])),
+            List.of(flags(0, held[0]), flags(1, held[1])));
     round.carryCircle(circleMs);
     closeMs = 0;
     rebuildCountdownMs = NO_COUNTDOWN;

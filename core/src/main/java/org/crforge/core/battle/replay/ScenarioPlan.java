@@ -47,6 +47,9 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  * @param pickDecks for a best-of Duel, each side's four decks of eight cards, by card row name,
  *     deck after deck, as the scenario gives them; {@link #decks} is then each side's first deck,
  *     the one the battle is set up with. Empty for a Ladder match
+ * @param pickSlotFlags for a best-of Duel, each side's slot flags over its four decks, by the
+ *     card's index in {@link #pickDecks}: each deck comes with its own evolution and hero slots;
+ *     {@link #slotFlags} is then its first deck's. Empty for a Ladder match
  * @param picks for a best-of Duel, the deck picks, in the scenario's order; with the plays and the
  *     ability commands they run in the scenario's order within a tick. Empty for a Ladder match
  */
@@ -64,6 +67,7 @@ public record ScenarioPlan(
     int cardLevelMinimum,
     List<List<String>> excludedEvolutions,
     List<List<String>> pickDecks,
+    List<int[]> pickSlotFlags,
     List<Pick> picks) {
 
   /** Two sides that list no excluded evolution, as a replay that does not read them gives. */
@@ -79,6 +83,11 @@ public record ScenarioPlan(
     checkArgument(
         pickSides == 0 || pickSides == 2, () -> "pick decks of " + pickSides + " sides, not two");
     pickDecks = pickDecks.stream().map(List::copyOf).toList();
+    int flagSides = pickSlotFlags.size();
+    checkArgument(
+        flagSides == pickSides,
+        () -> "pick slot flags of " + flagSides + " sides for pick decks of " + pickSides);
+    pickSlotFlags = pickSlotFlags.stream().map(int[]::clone).toList();
     picks = List.copyOf(picks);
     checkArgument(
         picks.isEmpty() || !pickDecks.isEmpty(), () -> "deck picks in a plan with no pick decks");
@@ -112,6 +121,7 @@ public record ScenarioPlan(
         cardLevelMinimum,
         excludedEvolutions,
         List.of(),
+        List.of(),
         List.of());
   }
 
@@ -121,15 +131,17 @@ public record ScenarioPlan(
   }
 
   /**
-   * The slot flags of a side's deck card a play names: its flags in the battle's deck, or none in a
-   * best-of Duel, whose decks carry no slot flags as its scenario is read and whose later rounds
-   * play cards the battle's deck, its first, does not hold.
+   * The slot flags of a side's deck card a play names: its flags in the battle's deck, or in a
+   * best-of Duel in the one of the side's four decks that holds it, whose later rounds play cards
+   * the battle's deck, its first, does not hold.
    *
    * @param side the playing side
    * @param card the card row's name
    */
   public int slotFlagsOf(int side, String card) {
-    return bestOf() ? 0 : slotFlags.get(side)[decks.get(side).indexOf(card)];
+    return bestOf()
+        ? pickSlotFlags.get(side)[pickDecks.get(side).indexOf(card)]
+        : slotFlags.get(side)[decks.get(side).indexOf(card)];
   }
 
   /**

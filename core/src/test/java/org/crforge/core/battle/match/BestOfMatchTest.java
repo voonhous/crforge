@@ -16,7 +16,10 @@ import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.BattleRandom;
 import org.crforge.core.battle.GameData;
+import org.crforge.core.battle.data.BattleRecords;
+import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.unit.ChampionController;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.crforge.core.battle.unit.TowerEntity;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +40,9 @@ class BestOfMatchTest {
   private static final int WORD0 = 3;
 
   private static final int WORD1 = 5;
+
+  /** The table of the character cards. */
+  private static final String CHARACTER_CARDS = "spells_characters";
 
   /**
    * A player's four decks, deck after deck: Arrows in the first, Fireballs in the second, Archers
@@ -713,5 +719,110 @@ class BestOfMatchTest {
     assertThatThrownBy(() -> steps(duel, 1))
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessageContaining("after its round's restart and before the arena is built again");
+  }
+
+  /**
+   * The first card of the tables' character cards whose play summons a champion: a deck holding it
+   * gives the king's champion slots a champion to follow.
+   */
+  private static String championCard(GameTables tables) {
+    BattleRecords records = new BattleRecords(tables);
+    for (GameRow row : tables.table(CHARACTER_CARDS).rows()) {
+      if (records.cardChampion(row.name()) != null) {
+        return row.name();
+      }
+    }
+    throw new IllegalStateException("the tables hold no champion card");
+  }
+
+  @Test
+  @DisplayName(
+      "the step that ends both picks gives each king's champion slots again over the deck its"
+          + " side's pick dealt: a champion card of a later deck is followed from the round's"
+          + " start, and a deck of none leaves both slots empty")
+  void thePickEndGivesTheChampionSlotsOverTheDealtDeck() {
+    GameTables tables = GameData.tables();
+    String champion = championCard(tables);
+    List<String> decks = fourDistinctDecks();
+    decks.set(BestOfMatch.DECK_SIZE + 3, champion);
+    Standard1v1Battle.Towers towers =
+        new Standard1v1Battle.Towers(Standard1v1Battle.PRINCESS_TOWERS, LEVEL, LEVEL);
+    Standard1v1Battle duel = new Standard1v1Battle(tables, List.of(towers, towers), true, true);
+    duel.getWorld().seed(1);
+    duel.startBestOfMatch(decks, fourDistinctDecks(), WORD0, WORD1);
+    // The setup's pass went over each side's first deck, which holds no champion card.
+    assertThat(duel.getWorld().kingTower(0).championSlot(1).getChampion()).isNull();
+    pick(duel, 10, 0, 1);
+    int pickEnd = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, pickEnd);
+    assertThat(mode(duel).isPicked()).isFalse();
+    assertThat(duel.getWorld().kingTower(0).championSlot(1).getChampion()).isNull();
+
+    steps(duel, 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    ChampionController slot = duel.getWorld().kingTower(0).championSlot(1);
+    assertThat(slot.getChampion().name())
+        .isEqualTo(duel.getWorld().getRecords().cardChampion(champion).name());
+    assertThat(slot.getDeckIndex()).isEqualTo(3);
+    assertThat(duel.getWorld().kingTower(0).championSlot(2).getChampion()).isNull();
+    for (int number = 1; number <= 2; number++) {
+      assertThat(duel.getWorld().kingTower(1).championSlot(number).getChampion()).isNull();
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "each deck a pick deals comes with its own slot flags: before the pick's end the side holds"
+          + " its first deck's, after it the picked deck's")
+  void aPickedDeckComesWithItsOwnSlotFlags() {
+    GameTables tables = GameData.tables();
+    List<String> decks = fourDistinctDecks();
+    int[] flags = new int[decks.size()];
+    // The fourth deck: one Knight, in its evolution slot, and Fireballs.
+    int fourth = 3 * BestOfMatch.DECK_SIZE;
+    for (int index = fourth + 1; index < decks.size(); index++) {
+      decks.set(index, "Fireball");
+    }
+    flags[fourth] = MatchSide.EVOLUTION_SLOT;
+    Standard1v1Battle.Towers towers =
+        new Standard1v1Battle.Towers(Standard1v1Battle.PRINCESS_TOWERS, LEVEL, LEVEL);
+    Standard1v1Battle duel = new Standard1v1Battle(tables, List.of(towers, towers), true, true);
+    duel.getWorld().seed(1);
+    duel.startBestOfMatch(decks, fourDistinctDecks(), WORD0, WORD1, flags, new int[decks.size()]);
+    assertThat(duel.getMatch().side(0).slotFlags(0)).isZero();
+    pick(duel, 10, 0, 3);
+    stepTo(duel, 10 + Standard1v1Battle.PLAY_DELAY_TICKS);
+
+    steps(duel, 1);
+
+    assertThat(held(duel, 0)).isEqualTo("Knight");
+    assertThat(duel.getMatch().side(0).slotFlags(0)).isEqualTo(MatchSide.EVOLUTION_SLOT);
+    for (int index = 1; index < BestOfMatch.DECK_SIZE; index++) {
+      assertThat(duel.getMatch().side(0).slotFlags(index)).isZero();
+    }
+    assertThat(duel.getMatch().side(0).evolutionCount(0)).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "the arena built again for the next round sets the round up anew: every evolution count at"
+          + " 0 and no last played card, whatever the round before played")
+  void theArenaBuiltAgainStartsTheCountsAndTheLastCardAgain() {
+    Standard1v1Battle duel = distinctDuel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
+    LadderMatch first = duel.getMatch();
+    int decision = stepToTheDecision(duel);
+    // Side 0's spell that felled the king is its round's last played card.
+    assertThat(first.side(0).lastPlayed()).isNotNull();
+    stepTo(duel, decision + 81);
+
+    assertThat(duel.getMatch()).isNotSameAs(first);
+    for (int side = 0; side < 2; side++) {
+      assertThat(duel.getMatch().side(side).lastPlayed()).isNull();
+      for (int index = 0; index < BestOfMatch.DECK_SIZE; index++) {
+        assertThat(duel.getMatch().side(side).evolutionCount(index)).isZero();
+      }
+    }
   }
 }

@@ -234,6 +234,27 @@ public final class MatchSide {
     deck = List.copyOf(replaced);
   }
 
+  /**
+   * Holds another deck from now on, of as many cards, with its own slot flags: the deck a best-of
+   * round's pick takes ({@link LadderMatch#dealAgain(int, List, int[])}). The pick takes it before
+   * any play of the round, so every count is still at 0, as at the start, and stays so.
+   *
+   * @param replaced the deck, by index
+   * @param flags the deck's slot flags, by deck index
+   * @throws IllegalStateException when a count has moved or is not established
+   */
+  void replaceDeck(List<MatchCard> replaced, int[] flags) {
+    checkArgument(flags.length == replaced.size(), () -> "a deck's slot flags are one each card");
+    for (int index = 0; index < evolutionCounts.length; index++) {
+      if (evolutionCounts[index] != 0 || countsUnknown[index]) {
+        throw new IllegalStateException(
+            "a deck taken by a pick after a play of the round has moved a count");
+      }
+    }
+    replaceDeck(replaced);
+    System.arraycopy(flags, 0, slotFlags, 0, slotFlags.length);
+  }
+
   /** The last card played that was not the Mirror, or null before any. */
   public MatchCard lastPlayed() {
     return lastPlayed;
