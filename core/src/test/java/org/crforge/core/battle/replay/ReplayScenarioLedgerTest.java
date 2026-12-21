@@ -550,8 +550,8 @@ class ReplayScenarioLedgerTest {
             .putBefore(
                 "battle.location",
                 "battle.wmap",
-                "carried (clan war Duel only): one of the ids [111000005, 111000018], or none; no"
-                    + " battle input")
+                "carried (clan war Duel only): the id of one of the 25 map items with rewards"
+                    + " (ReplayScenario.CLAN_WAR_MAP_IDS), or none; no battle input")
             .putBefore("battle.location", "battle.cwl", league)
             .putBefore("battle.location", "battle.cwl2", league)
             .replace("gmt", "pinned: " + BestOfMatch.CLAN_WAR_GAME_MODE_TYPE)
