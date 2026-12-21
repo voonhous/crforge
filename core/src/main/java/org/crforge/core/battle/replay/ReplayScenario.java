@@ -22,7 +22,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameRow;
-import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.match.BestOfMatch;
@@ -456,6 +455,9 @@ public final class ReplayScenario {
   /** The context's ledger ({@link ReadingContext#mapping}): the very same live map. */
   private final Map<String, String> mapping = context.mapping();
 
+  /** The rows the scenario's data ids name ({@link ReplayRows}). */
+  private final ReplayRows replayRows;
+
   /** The command types of the tables' data version, or null when they are not established. */
   private final CommandTypes commandTypes;
 
@@ -547,6 +549,7 @@ public final class ReplayScenario {
    */
   public ReplayScenario(GameTables tables, CommandTypes commandTypes, ScenarioShape shape) {
     this.tables = tables;
+    this.replayRows = new ReplayRows(tables, context);
     this.records = new BattleRecords(tables);
     this.commandTypes = commandTypes;
     this.shape = shape;
@@ -682,7 +685,8 @@ public final class ReplayScenario {
       List<Integer> levels = new ArrayList<>();
       List<Integer> slots = new ArrayList<>();
       for (JsonNode entry : required(deck, "sp")) {
-        GameRow card = cardRow(required(entry, "d").asInt(), "battle.deck" + side + ".sp");
+        GameRow card =
+            replayRows.cardRow(required(entry, "d").asInt(), "battle.deck" + side + ".sp");
         names.add(card.name());
         levels.add(
             level(friendlyLevel > 0 ? tournamentLevelIndex(card) : deckLevelIndex(entry), card));
@@ -1115,7 +1119,7 @@ public final class ReplayScenario {
       return rows;
     }
     for (JsonNode id : listed) {
-      Optional<GameRow> row = id.isInt() ? find(id.asInt()) : Optional.empty();
+      Optional<GameRow> row = id.isInt() ? replayRows.find(id.asInt()) : Optional.empty();
       if (row.isEmpty()) {
         context.refuse("an excluded evolution of no row the tables hold", where + "=" + listed);
         continue;
@@ -1171,7 +1175,7 @@ public final class ReplayScenario {
     friendlyLevel = 0;
     bestOf = false;
     clanWar = false;
-    GameRow mode = row(required(battle, "gamemode").asInt(), "battle.gamemode");
+    GameRow mode = replayRows.row(required(battle, "gamemode").asInt(), "battle.gamemode");
     mapping.put(
         "battle.gamemode",
         "consumed: the game mode row, "
@@ -1440,7 +1444,7 @@ public final class ReplayScenario {
     List<String> names = new ArrayList<>();
     for (int i = 0; i < cards.size(); i++) {
       JsonNode entry = cards.get(i);
-      GameRow card = cardRow(required(entry, "d").asInt(), field);
+      GameRow card = replayRows.cardRow(required(entry, "d").asInt(), field);
       if (names.contains(card.name())) {
         context.refuse(
             "the card "
@@ -1549,7 +1553,7 @@ public final class ReplayScenario {
    * @return the header fields pinned for the battle, by field
    */
   private Map<String, String> eventHeader(JsonNode battle, JsonNode event) {
-    GameRow mode = row(required(battle, "gamemode").asInt(), "battle.gamemode");
+    GameRow mode = replayRows.row(required(battle, "gamemode").asInt(), "battle.gamemode");
     EventMode eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
     if (!mode.name().equals(LadderMatch.GAME_MODE) && eventMode == null) {
       context.refuse(
@@ -1624,7 +1628,7 @@ public final class ReplayScenario {
 
   /** The location: only one on the standard map is built. */
   private void location(JsonNode battle) {
-    GameRow location = row(required(battle, "location").asInt(), "battle.location");
+    GameRow location = replayRows.row(required(battle, "location").asInt(), "battle.location");
     String tileMap = location.string("TileDataFileName");
     if (!STANDARD_TILE_MAP.equals(tileMap)) {
       context.refuse(
@@ -1691,7 +1695,7 @@ public final class ReplayScenario {
       throw new UnsupportedScenarioException(
           "a tower selection of table " + id / IDS_PER_TABLE, field + "[0].d=" + id);
     }
-    GameRow card = row(id, field + "[0].d");
+    GameRow card = replayRows.row(id, field + "[0].d");
     if (bestOf && !BEST_OF_TOWER_SELECTION.equals(card.name())) {
       context.refuse(
           "the tower selection " + card.name() + " in a best-of Duel, which no recorded Duel holds",
@@ -1782,7 +1786,7 @@ public final class ReplayScenario {
     // (GENERATED_KING_LEVEL). A format whose king level is in the player data has no exp level
     // pinned.
     format.avatarPins().forEach((name, value) -> context.pin(avatar, name, value));
-    arenas.add(arena(required(avatar, "arena").asInt(), field + ".arena"));
+    arenas.add(replayRows.arena(required(avatar, "arena").asInt(), field + ".arena"));
     context.onlyFields(
         avatar,
         field,
@@ -1847,7 +1851,7 @@ public final class ReplayScenario {
     int side = side(body, field, accounts);
     JsonNode item = required(body, "sel");
     context.onlyFields(item, field + ".c.sel", "os", "fs", "pd");
-    GameRow card = cardRow(required(item, "os").asInt(), field + ".c.sel.os");
+    GameRow card = replayRows.cardRow(required(item, "os").asInt(), field + ".c.sel.os");
     int deckIndex = decks.get(side).indexOf(card.name());
     if (deckIndex < 0) {
       throw new IllegalArgumentException(
@@ -2070,7 +2074,7 @@ public final class ReplayScenario {
           "a Mirror play whose item names no repeated card, which no reference holds",
           field + ".c.sel");
     }
-    GameRow repeated = row(repeats.asInt(), field + ".c.sel.fs");
+    GameRow repeated = replayRows.row(repeats.asInt(), field + ".c.sel.fs");
     PackedItem packedItem = new PackedItem(packed);
     int packedField = packedItem.evolutionField();
     int packedCount = packedItem.countField();
@@ -2181,37 +2185,6 @@ public final class ReplayScenario {
     return side;
   }
 
-  /**
-   * The arena an avatar names: the row of the arenas table its data id names, by name; refused when
-   * it names no row of that table, or the tables hold none.
-   *
-   * @return the row's name, or null when refused in a survey
-   */
-  private String arena(int id, String field) {
-    if (!tables.tableNames().contains(ScenarioWriter.ARENAS)) {
-      context.refuse(
-          "a player's arena, which the tables of data version "
-              + tables.version()
-              + " cannot name: they hold no "
-              + ScenarioWriter.ARENAS
-              + " table",
-          field + "=" + id);
-      return null;
-    }
-    GameTable arenas = tables.table(ScenarioWriter.ARENAS);
-    if (Integer.toString(id / IDS_PER_TABLE).equals(arenas.id())) {
-      for (GameRow row : arenas.rows()) {
-        if (row.index() == id % IDS_PER_TABLE) {
-          return row.name();
-        }
-      }
-    }
-    context.refuse(
-        "a player's arena that is no row of the " + ScenarioWriter.ARENAS + " table",
-        field + "=" + id);
-    return null;
-  }
-
   /** A card's level index under the {@value #FRIENDLY} adjustment: its rarity's tournament one. */
   private int tournamentLevelIndex(GameRow card) {
     return tables.table("rarities").row(card.string("Rarity")).intValue(TOURNAMENT_LEVEL_INDEX);
@@ -2223,46 +2196,9 @@ public final class ReplayScenario {
     return levelIndex + rarity.intValue("RelativeLevel") + 1;
   }
 
-  /** The card row of a data id, which must be of one of the three card tables. */
-  private GameRow cardRow(int id, String field) {
-    GameRow row = row(id, field);
-    int tableId = id / IDS_PER_TABLE;
-    if (tableId != 26 && tableId != 27 && tableId != 28) {
-      context.refuse("a deck card of table " + tableId + " (" + row.name() + ")", field + "=" + id);
-    }
-    return row;
-  }
-
   /** The row a replay data ID names, including retained and hashed location IDs. */
   public Optional<GameRow> find(int id) {
-    String tableId = Integer.toString(id / IDS_PER_TABLE);
-    for (String name : tables.tableNames()) {
-      GameTable table = tables.table(name);
-      if (table.id().equals(tableId) || name.equals("locations")) {
-        Optional<GameRow> found =
-            table.rows().stream().filter(row -> ReplayDataIds.of(table, row) == id).findFirst();
-        if (found.isPresent()) {
-          return found;
-        }
-      }
-    }
-    return Optional.empty();
-  }
-
-  /** The row of an identifier carried by a replay. */
-  private GameRow row(int id, String field) {
-    Optional<GameRow> found = find(id);
-    if (found.isPresent()) {
-      return found.get();
-    }
-    String tableId = Integer.toString(id / IDS_PER_TABLE);
-    for (String name : tables.tableNames()) {
-      if (tables.table(name).id().equals(tableId)) {
-        throw new IllegalArgumentException(field + "=" + id + " names no row of " + name);
-      }
-    }
-    throw new UnsupportedScenarioException(
-        "a row of table " + tableId + ", which the game tables do not hold", field + "=" + id);
+    return replayRows.find(id);
   }
 
   /**
