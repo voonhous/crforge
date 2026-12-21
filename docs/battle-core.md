@@ -225,6 +225,11 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `DeckReader` | the reader of a replay's decks, one per side: the cards with their levels and slot flags, the tower selection, and a best-of Duel's four decks; after both sides' decks and avatars, whether the card level minimum is read, the levels it raises and the deck cards' ledger lines |
 | `Deck` | a side's deck as its reader gives it back: the cards, their levels as given, their slot flags, the towers and, in a best-of Duel, the four decks as the deck pick reads them |
 | `AvatarReader` | the reader of a replay's avatars, one per side, right after its deck: the account id, the arena, the avatar pins and the carried fields |
+| `CommandReader` | the reader of a replay's commands: each command by its type, a card play, an ability command or a best-of Duel's deck pick, any other type refused; the given tick and the side every command reads; and the commands' ledger lines, in their order, after the last command |
+| `Decks` | both sides' decks as the commands read them: the cards, their levels as given and as the card level minimum raises them, their slot flags, the accounts and whether the mode is a best-of Duel |
+| `PlayReader` | the reader of a card play: a plain card, the Mirror or a variant card, its card found in its side's deck and the parts of its packed item the deck decides checked |
+| `AbilityReader` | the reader of an ability command: its side and the unit it names |
+| `PickReader` | the reader of a best-of Duel's deck pick: its side and the deck it picks |
 | `ScenarioPlan` | a replay translated into the battle's own inputs: the seed, towers, decks, levels and commands |
 | `ReplayBattle` | the battle a translated replay gives, and the check of each play's item as it runs; a conformance run and the replay viewer build it the same way |
 | `PackedItem` | a play's packed item, the word its player's client builds for it: the bit layout of its fields in one place, read by the reader, the run's item checks and the writer |

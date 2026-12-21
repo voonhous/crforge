@@ -6,9 +6,9 @@
 
 package org.crforge.core.battle.replay;
 
+import static org.crforge.core.battle.replay.CommandReader.side;
 import static org.crforge.core.battle.replay.ReadingContext.required;
 import static org.crforge.core.battle.replay.ReadingContext.with;
-import static org.crforge.core.battle.replay.ReplayScenario.side;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
