@@ -28,6 +28,7 @@ import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.LadderMatch;
+import org.crforge.core.battle.match.MatchSide;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -251,6 +252,66 @@ class ReplayScenarioBestOfTest {
     assertThat(plan.plays()).hasSize(1);
     assertThat(plan.plays().get(0).card()).isEqualTo(ScenarioItems.row(tables, card).name());
     assertThat(plan.decks().get(side)).doesNotContain(plan.plays().get(0).card());
+  }
+
+  @Test
+  @DisplayName(
+      "each of a player's four decks keeps its own slot flags: a later deck's evolution and hero"
+          + " slots are read, and the battle's deck carries the first deck's")
+  void readsEachDecksSlotFlags() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    ArrayNode cards = (ArrayNode) scenario.at("/battle/deck0/sp");
+    int evolution = BestOfMatch.DECK_SIZE + 2;
+    int hero = 3 * BestOfMatch.DECK_SIZE + 1;
+    ((ObjectNode) cards.get(evolution)).put("el", MatchSide.EVOLUTION_SLOT);
+    ((ObjectNode) cards.get(hero)).put("el", MatchSide.HERO_SLOT);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    int[] flags = plan.pickSlotFlags().get(0);
+    assertThat(flags).hasSize(BestOfMatch.DECKS * BestOfMatch.DECK_SIZE);
+    for (int index = 0; index < flags.length; index++) {
+      int expected =
+          index == evolution ? MatchSide.EVOLUTION_SLOT : index == hero ? MatchSide.HERO_SLOT : 0;
+      assertThat(flags[index]).as("deck card %d", index).isEqualTo(expected);
+    }
+    assertThat(plan.slotFlags().get(0)).containsOnly(0);
+    assertThat(plan.pickSlotFlags().get(1)).containsOnly(0);
+  }
+
+  @Test
+  @DisplayName(
+      "a champion card in a later deck is read: the round that deals that deck gives the king's"
+          + " champion slots over it")
+  void readsAChampionCardOfALaterDeck() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    BattleRecords records = new BattleRecords(tables);
+    ArrayNode cards = (ArrayNode) scenario.at("/battle/deck0/sp");
+    Set<Integer> held = new HashSet<>();
+    cards.forEach(entry -> held.add(entry.get("d").asInt()));
+    GameTable table = cardTable(tables, cards.get(0).get("d").asInt());
+    int champion = -1;
+    for (GameRow row : table.rows()) {
+      int id =
+          (cards.get(0).get("d").asInt() / ReplayScenario.IDS_PER_TABLE)
+                  * ReplayScenario.IDS_PER_TABLE
+              + row.index();
+      if (!held.contains(id) && records.cardChampion(row.name()) != null) {
+        champion = id;
+        break;
+      }
+    }
+    assertThat(champion).as("a champion card of the first card's table").isNotNegative();
+    ObjectNode entry = (ObjectNode) cards.get(2 * BestOfMatch.DECK_SIZE + 4);
+    entry.put("d", champion);
+    entry.put("l", 0);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    assertThat(plan.pickDecks().get(0).get(2 * BestOfMatch.DECK_SIZE + 4))
+        .isEqualTo(ScenarioItems.row(tables, champion).name());
   }
 
   @Test

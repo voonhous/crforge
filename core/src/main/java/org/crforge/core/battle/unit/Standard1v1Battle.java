@@ -723,6 +723,30 @@ public class Standard1v1Battle {
    */
   public LadderMatch startBestOfMatch(
       List<String> decks0, List<String> decks1, int playerWord0, int playerWord1) {
+    return startBestOfMatch(
+        decks0, decks1, playerWord0, playerWord1, new int[decks0.size()], new int[decks1.size()]);
+  }
+
+  /**
+   * Plays the battle as a best-of Duel whose decks mark their evolution and hero slots ({@link
+   * #startBestOfMatch(List, List, int, int)}): each deck a round deals comes with its own slot
+   * flags, which its plays' items and its king's champion slots read as a Ladder match's do.
+   *
+   * @param decks0 side 0's four decks, by card row name, deck after deck
+   * @param decks1 side 1's four decks, by card row name, deck after deck
+   * @param playerWord0 side 0's word, added to its shuffles' draws
+   * @param playerWord1 side 1's word, added to its shuffles' draws
+   * @param flags0 side 0's slot flags over its four decks, by the card's index among them
+   * @param flags1 side 1's slot flags over its four decks, by the card's index among them
+   * @return the round, the match the battle plays from the pick's end
+   */
+  public LadderMatch startBestOfMatch(
+      List<String> decks0,
+      List<String> decks1,
+      int playerWord0,
+      int playerWord1,
+      int[] flags0,
+      int[] flags1) {
     checkState(match == null, "the battle is already played as a match");
     checkState(
         world.getHolder().entities().stream()
@@ -737,6 +761,9 @@ public class Standard1v1Battle {
         bestOfRound(
             List.of(
                 decks0.subList(0, BestOfMatch.DECK_SIZE), decks1.subList(0, BestOfMatch.DECK_SIZE)),
+            List.of(
+                Arrays.copyOf(flags0, BestOfMatch.DECK_SIZE),
+                Arrays.copyOf(flags1, BestOfMatch.DECK_SIZE)),
             words);
     BestOfMatch.Arena arena =
         new BestOfMatch.Arena() {
@@ -748,27 +775,32 @@ public class Standard1v1Battle {
             battle.getHolder().cleanup();
           }
 
+          // The king's champion slots given again from the deck the side's pick dealt.
           @Override
-          public LadderMatch rebuild(List<List<String>> decks) {
-            return rebuildBestOfArena(decks, words);
+          public void championDeckPass(int side) {
+            world.kingTower(side).championDeckPass(deckChampions(side, match.side(side).deck()));
+          }
+
+          @Override
+          public LadderMatch rebuild(List<List<String>> decks, List<int[]> flags) {
+            return rebuildBestOfArena(decks, flags, words);
           }
         };
     return begin(
         round,
-        new BestOfMatch(world.getRecords(), round, List.of(decks0, decks1), arena),
+        new BestOfMatch(
+            world.getRecords(), round, List.of(decks0, decks1), List.of(flags0, flags1), arena),
         playerWord0,
         playerWord1);
   }
 
-  /** A best-of round set up on each side's deck, its hands dealt, side 0 first, one draw each. */
-  private LadderMatch bestOfRound(List<List<String>> decks, int[] words) {
+  /**
+   * A best-of round set up on each side's deck with its slot flags, its hands dealt, side 0 first,
+   * one draw each.
+   */
+  private LadderMatch bestOfRound(List<List<String>> decks, List<int[]> flags, int[] words) {
     return new LadderMatch(
-        world,
-        world.getRecords(),
-        decks,
-        words,
-        List.of(new int[decks.get(0).size()], new int[decks.get(1).size()]),
-        List.of(List.of(), List.of()));
+        world, world.getRecords(), decks, words, flags, List.of(List.of(), List.of()));
   }
 
   /**
@@ -778,10 +810,11 @@ public class Standard1v1Battle {
    * side's deck, its hands dealt, side 0 first, one draw each; the battle plays it from now on.
    *
    * @param decks each side's deck, by card row name
+   * @param flags each deck's slot flags, by deck index
    * @param words each side's word, added to its shuffles' draws
    * @return the next round
    */
-  private LadderMatch rebuildBestOfArena(List<List<String>> decks, int[] words) {
+  private LadderMatch rebuildBestOfArena(List<List<String>> decks, List<int[]> flags, int[] words) {
     EntityHolder holder = world.getHolder();
     checkState(holder.queued().isEmpty(), "the arena is built again with nothing waiting");
     for (BattleEntity entity : List.copyOf(holder.entities())) {
@@ -794,7 +827,7 @@ public class Standard1v1Battle {
       scheduleSupportAction(tables, towers.get(side).spawnGroup(), kings[side]);
     }
     holder.cleanup();
-    LadderMatch round = bestOfRound(decks, words);
+    LadderMatch round = bestOfRound(decks, flags, words);
     world.setRoundOver(false);
     // A round decided by its tiebreaker held every ordinary hit from the tiebreaker's first step;
     // the next round's do land. Only crown towers stand from the tiebreaker's end to this build.

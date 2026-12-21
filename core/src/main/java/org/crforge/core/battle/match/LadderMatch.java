@@ -993,12 +993,32 @@ public final class LadderMatch implements BattleMode {
    * @param deck the side's deck from now on, by card row name
    */
   void dealAgain(int side, List<String> deck) {
+    MatchSide matchSide = sides.get(side);
+    int[] flags = new int[matchSide.deck().size()];
+    for (int index = 0; index < flags.length; index++) {
+      flags[index] = matchSide.slotFlags(index);
+    }
+    dealAgain(side, deck, flags);
+  }
+
+  /**
+   * Deals one side's deck again from another deck of as many cards with its own slot flags, as a
+   * best-of round's deck pick ends for that side on the deck it takes ({@link #dealAgain(int,
+   * List)}): the deck's evolution and hero slots are its own, and the counts, which no play of the
+   * round has moved yet, stay at 0.
+   *
+   * @param side 0 or 1
+   * @param deck the side's deck from now on, by card row name
+   * @param flags the deck's slot flags, by deck index
+   */
+  void dealAgain(int side, List<String> deck, int[] flags) {
     List<MatchCard> cards = new ArrayList<>();
     for (String name : deck) {
       cards.add(world.getRecords().matchCard(name));
     }
+    checkSlots(side, cards, flags, world.getRecords());
     MatchSide matchSide = sides.get(side);
-    matchSide.replaceDeck(cards);
+    matchSide.replaceDeck(cards, flags);
     int draw = world.getRandom().next(SHUFFLE_BOUND);
     shuffleDraws[side] = draw;
     matchSide.getHand().deal(DeckShuffle.order(matchSide.deck(), draw + playerWords[side]));

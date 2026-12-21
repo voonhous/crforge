@@ -842,9 +842,12 @@ public final class ReplayScenario {
             + " against the card the simulator's Mirror repeats as the play runs, its side's last"
             + " card; the play runs as Standard1v1Battle.playMirror. On any other play it is"
             + " unsupported");
+    List<int[]> pickSlotFlags = new ArrayList<>();
     if (bestOf) {
-      // A best-of Duel's battle deck is each side's first deck, which its first round plays.
+      // A best-of Duel's battle deck is each side's first deck, which its first round plays; each
+      // of its four decks keeps its own slot flags.
       for (int side = 0; side < 2; side++) {
+        pickSlotFlags.add(slotFlags.get(side).clone());
         decks.set(side, List.copyOf(decks.get(side).subList(0, BestOfMatch.DECK_SIZE)));
         deckLevels.set(side, Arrays.copyOf(deckLevels.get(side), BestOfMatch.DECK_SIZE));
         slotFlags.set(side, Arrays.copyOf(slotFlags.get(side), BestOfMatch.DECK_SIZE));
@@ -864,6 +867,7 @@ public final class ReplayScenario {
         minimum,
         excludedEvolutions.isEmpty() ? ScenarioPlan.NONE_EXCLUDED : List.copyOf(excludedEvolutions),
         pickDecks,
+        pickSlotFlags,
         picks);
   }
 
@@ -1289,8 +1293,9 @@ public final class ReplayScenario {
   }
 
   /**
-   * A best-of Duel's deck: four decks of eight cards, deck after deck, with no slot flags and no
-   * champion card, which no recorded Duel holds.
+   * A best-of Duel's deck: four decks of eight cards, deck after deck, no card in two of them. Each
+   * card's slot flags and level are read as a Ladder deck's are; each deck comes with its own
+   * evolution and hero slots and champion cards, which the round that deals it plays.
    *
    * @return the deck's cards, by row name
    */
@@ -1314,28 +1319,12 @@ public final class ReplayScenario {
             field + "[" + i + "].d=" + entry.get("d"));
       }
       names.add(card.name());
-      JsonNode flags = entry.get("el");
-      if (flags != null && flags.asInt() != 0) {
-        refuse(
-            "slot flags in a best-of Duel's deck, which no recorded Duel holds",
-            field + "[" + i + "].el=" + flags);
-      }
-      // The Mirror and a variant card summon nothing of their own, as the deck pass asks them.
-      boolean summonsNone = card.bool(MIRROR_COLUMN) || !card.string(CUSTOM_CLASS_COLUMN).isEmpty();
-      if (!summonsNone && records.cardChampion(card.name()) != null) {
-        refuse(
-            "the champion card "
-                + card.name()
-                + " in a best-of Duel's deck, whose champion slots across the deck pick no"
-                + " recorded Duel holds",
-            field + "[" + i + "].d=" + entry.get("d"));
-      }
     }
     mapping.put(
         "battle.deckN.sp (best-of)",
-        "consumed: four decks of eight cards, deck after deck; each round plays the first deck"
-            + " not yet played, which the deck pick takes when it ends by its timeout, and a play"
-            + " is read against the deck that holds its card");
+        "consumed: four decks of eight cards, deck after deck, each card with its level and slot"
+            + " flags; each round plays the deck its side picks, or else the first deck not yet"
+            + " played, and a play is read against the deck that holds its card");
     return names;
   }
 
@@ -1748,12 +1737,6 @@ public final class ReplayScenario {
           field + ".c.sel.pd=" + packed);
     }
     if (card.bool(MIRROR_COLUMN)) {
-      if (bestOf && deckIndex >= BestOfMatch.DECK_SIZE) {
-        throw new UnsupportedScenarioException(
-            "a Mirror play from a best-of Duel's deck after the first, played in a round after the"
-                + " first, whose last card across a round's end no recorded Duel holds",
-            field + ".c.sel.os=" + item.get("os"));
-      }
       return mirrorPlay(body, item, index, side, card, deckIndex, level, slots, packed);
     }
     // Only a Mirror's item names a card it repeats.
