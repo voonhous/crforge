@@ -397,10 +397,13 @@ public record ReplayFormat(
     return GameVersions.CLIENT_17_456_DATA.contains(dataVersion);
   }
 
-  /** Client 17 player-data fields qualified only at the recorded startup sentinel. */
+  /**
+   * Client 17 player-data fields qualified only at the recorded startup sentinel, in the order they
+   * are checked.
+   */
   public Map<String, String> optionalPlayerPins() {
     return GameVersions.CLIENT_17_456_DATA.contains(dataVersion)
-        ? Map.of("rgptwhl", "-1", "rgptwhr", "-1")
+        ? ordered("rgptwhl", "-1", "rgptwhr", "-1")
         : Map.of();
   }
 
