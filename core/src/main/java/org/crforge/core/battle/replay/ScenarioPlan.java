@@ -147,17 +147,17 @@ public record ScenarioPlan(
   }
 
   /**
-   * The slot flags of a side's deck card a play names: its flags in the battle's deck, or in a
-   * best-of Duel in the one of the side's four decks that holds it, whose later rounds play cards
-   * the battle's deck, its first, does not hold.
+   * The slot flags of the deck card a play names: its flags in the battle's deck, or in a best-of
+   * Duel those its item carries, which the reading held to the play's deck card: a card may be in
+   * more than one of the side's four decks, each time with slot flags of its own, and the play's
+   * item names which.
    *
-   * @param side the playing side
-   * @param card the card row's name
+   * @param play the play as the scenario gives it
    */
-  public int slotFlagsOf(int side, String card) {
+  public int slotFlagsOf(Play play) {
     return bestOf()
-        ? pickSlotFlags.get(side)[pickDecks.get(side).indexOf(card)]
-        : slotFlags.get(side)[decks.get(side).indexOf(card)];
+        ? new PackedItem(play.item()).slotFlagsField()
+        : slotFlags.get(play.side())[decks.get(play.side()).indexOf(play.card())];
   }
 
   /**

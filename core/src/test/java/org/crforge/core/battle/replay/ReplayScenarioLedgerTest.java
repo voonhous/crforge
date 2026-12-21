@@ -382,7 +382,9 @@ class ReplayScenarioLedgerTest {
             "battle.deckN.sp (best-of)",
             "consumed: four decks of eight cards, deck after deck, each card with its level and"
                 + " slot flags; each round plays the deck its side picks, or else the first deck"
-                + " not yet played, and a play is read against the deck that holds its card")
+                + " not yet played; a card may be in more than one of the four, and a play is read"
+                + " against its card's entry at the deck index its item carries, where two decks"
+                + " hold the card there the one whose level and slot flags the item carries")
         .replace("cmd[i].ct", commandTypeRead(true))
         .putBefore(
             "cmd[i].c.t",

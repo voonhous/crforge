@@ -57,7 +57,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  * from the count for its deck index, which starts at 0 with every round, since the arena built
  * again sets the round up anew and nothing is played between that build and the pick's end; for the
  * same reason a Mirror repeats only a card played in its own round, and it is never the first play
- * of a round, being left out of the opening hand.
+ * of a round, being left out of the opening hand. A card may be in more than one of a player's
+ * decks, each time with its own level and slot flags: the round deals and plays only its own deck,
+ * so a play takes the round's entry, and nothing of the card is carried to the next round.
  *
  * <p>A round is decided as a Ladder match is: a king has fallen, overtime has seen a crown, or the
  * time is up. A round whose time is up with equal crowns goes to the best-of tiebreaker: the step
@@ -190,7 +192,14 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " series' end, in the step that ends it; the decks a player's data lists, a pick of"
             + " a deck it does not list not taken, a later pick of a listed deck in that pick"
             + " taken, and the timeout taking the first unused deck it lists, a list of all four in"
-            + " any order or none at all playing the same. Not"
+            + " any order or none at all playing the same. Held by battles recorded for it on"
+            + " Duel_1v1_Party, Duel_1v1_Friendly and CW_Duel_1v1 (duel-shared-card-v1): a card"
+            + " held in two of a player's decks, at another index and at the same index of another"
+            + " deck, at another level, in the evolution slot of one deck only, a champion in two"
+            + " decks, a card of a deck never played then in the deck picked for round 3 and"
+            + " repeated by a Mirror, on both sides at once and through the series' end, each"
+            + " round playing the entry its play's item names and nothing of the card carried to"
+            + " the next round. Not"
             + " modelled, and refused: a deck pick run from the round's restart until the step"
             + " before the arena is built, which the game takes, or after the series' end, a play"
             + " run while a round closes, a tiebreaker runs or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"

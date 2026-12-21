@@ -170,9 +170,55 @@ public final class ReplayBattle {
         checkVariantItem(given, play.variant());
         continue;
       }
-      checkItem(given, plan.slotFlagsOf(given.side(), given.card()), play.evolution());
+      EvolutionItem built = play.evolution();
+      checkItem(
+          given,
+          built == null ? plan.slotFlagsOf(given) : dealtSlotFlags(battle, given, built),
+          built);
     }
     return run.size();
+  }
+
+  /**
+   * The slot flags of the card a play ran as, in the deck its side was dealt for the round: the
+   * card at the item's deck index, which the item's slot flags must be. The game's play takes the
+   * card at its item's deck index in the round's deck and cycles that hand slot. A best-of Duel's
+   * player may hold a card in more than one of its four decks, each time at an index and with slot
+   * flags of its own, so a play's item is checked against the deck the round dealt: an item whose
+   * index names another card of it, whose hand slot the game would cycle while the simulator cycles
+   * the played card's, is not modelled. A Ladder deck holds each card once, at the index and with
+   * the slot flags its item carries, as the scenario was read.
+   *
+   * @param battle the battle the play ran in, its round's match the one it ran in
+   * @param play the play as the scenario gives it
+   * @param built the item the simulator built as the play ran
+   * @throws UnsupportedScenarioException for an item whose deck index or slot flags are not those
+   *     of the played card in the round's deck
+   */
+  static int dealtSlotFlags(Standard1v1Battle battle, ScenarioPlan.Play play, EvolutionItem built) {
+    PackedItem item = new PackedItem(play.item());
+    String field = "cmd[" + play.index() + "].c.sel.pd=" + play.item();
+    if (item.deckIndexField() != built.index() + 1) {
+      throw new UnsupportedScenarioException(
+          "a play whose item's deck index names another card of the deck dealt for the round than"
+              + " the one it plays: the game cycles the hand slot the index names, which is not"
+              + " modelled",
+          field
+              + " ("
+              + item.describe()
+              + ") for "
+              + play.card()
+              + " at deck index "
+              + built.index()
+              + " of the round's deck");
+    }
+    int flags = battle.getMatch().side(play.side()).slotFlags(built.index());
+    if (item.slotFlagsField() != flags) {
+      throw new UnsupportedScenarioException(
+          "a play whose item's slot flags are not its card's in the deck dealt for the round",
+          field + " (" + item.describe() + ") for " + play.card() + " with slot flags " + flags);
+    }
+    return flags;
   }
 
   /**

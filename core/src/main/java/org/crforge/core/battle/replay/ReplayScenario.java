@@ -795,9 +795,11 @@ public final class ReplayScenario {
   }
 
   /**
-   * A best-of Duel's deck: four decks of eight cards, deck after deck, no card in two of them. Each
-   * card's slot flags and level are read as a Ladder deck's are; each deck comes with its own
-   * evolution and hero slots and champion cards, which the round that deals it plays.
+   * A best-of Duel's deck: four decks of eight cards, deck after deck. Each card's slot flags and
+   * level are read as a Ladder deck's are; each deck comes with its own evolution and hero slots
+   * and champion cards, which the round that deals it plays. A card may be in more than one of the
+   * four decks, each time with its own level and slot flags: a play names its deck card by its
+   * item's deck index ({@link #deckIndex}).
    *
    * @return the deck's cards, by row name
    */
@@ -810,23 +812,16 @@ public final class ReplayScenario {
           "a best-of Duel's deck of " + cards.size() + " cards, not four decks of eight", field);
     }
     List<String> names = new ArrayList<>();
-    for (int i = 0; i < cards.size(); i++) {
-      JsonNode entry = cards.get(i);
-      GameRow card = replayRows.cardRow(required(entry, "d").asInt(), field);
-      if (names.contains(card.name())) {
-        context.refuse(
-            "the card "
-                + card.name()
-                + " twice among a best-of Duel's four decks, whose plays name no deck",
-            field + "[" + i + "].d=" + entry.get("d"));
-      }
-      names.add(card.name());
+    for (JsonNode entry : cards) {
+      names.add(replayRows.cardRow(required(entry, "d").asInt(), field).name());
     }
     mapping.put(
         "battle.deckN.sp (best-of)",
         "consumed: four decks of eight cards, deck after deck, each card with its level and slot"
             + " flags; each round plays the deck its side picks, or else the first deck not yet"
-            + " played, and a play is read against the deck that holds its card");
+            + " played; a card may be in more than one of the four, and a play is read against its"
+            + " card's entry at the deck index its item carries, where two decks hold the card"
+            + " there the one whose level and slot flags the item carries");
     return names;
   }
 
@@ -1081,7 +1076,14 @@ public final class ReplayScenario {
     JsonNode item = required(body, "sel");
     context.onlyFields(item, field + ".c.sel", "os", "fs", "pd");
     GameRow card = replayRows.cardRow(required(item, "os").asInt(), field + ".c.sel.os");
-    int deckIndex = decks.get(side).indexOf(card.name());
+    int deckIndex =
+        deckIndex(
+            decks.get(side),
+            deckLevels.get(side),
+            raisedLevels.get(side),
+            slotFlags.get(side),
+            card,
+            item);
     if (deckIndex < 0) {
       throw new IllegalArgumentException(
           field + " plays " + card.name() + ", which is not in side " + side + "'s deck");
@@ -1175,8 +1177,60 @@ public final class ReplayScenario {
   }
 
   /**
+   * The deck card a play names, by its index among the side's cards as the scenario lists them. A
+   * Ladder deck holds each card once. A best-of Duel's player may hold a card in more than one of
+   * its four decks, and the game's play takes the card at its item's deck index in the deck its
+   * side was dealt for the round: the entry is the card's at that index, and where two decks hold
+   * the card there, the one whose level and slot flags the item carries. An item that names no
+   * entry of its card, or none that fits, is read against the card's first entry, which the play's
+   * checks then refuse.
+   *
+   * @param deck the side's cards by row name
+   * @param levels the cards' levels as the scenario gives them
+   * @param raised the cards' levels raised by the card level minimum
+   * @param flags the cards' slot flags
+   * @param card the card the play names
+   * @param selection the play's {@code sel}, whose {@code pd} is its packed item
+   * @return the entry's index among the side's cards, or -1 when the side holds no such card
+   */
+  private int deckIndex(
+      List<String> deck,
+      int[] levels,
+      int[] raised,
+      int[] flags,
+      GameRow card,
+      JsonNode selection) {
+    int first = deck.indexOf(card.name());
+    if (!bestOf || first < 0) {
+      return first;
+    }
+    PackedItem item = new PackedItem(required(selection, "pd").asInt());
+    int named = item.deckIndexField() - 1;
+    if (named < 0 || named >= BestOfMatch.DECK_SIZE) {
+      return first;
+    }
+    // The card's first entry at the item's index, unless one there fits the item.
+    int atIndex = -1;
+    int level = item.levelField() + 1;
+    for (int index = named; index < deck.size(); index += BestOfMatch.DECK_SIZE) {
+      if (!deck.get(index).equals(card.name())) {
+        continue;
+      }
+      // A Mirror's item carries its level plus the level offset, which its run checks.
+      if (flags[index] == item.slotFlagsField()
+          && (card.bool(MIRROR_COLUMN) || levels[index] == level || raised[index] == level)) {
+        return index;
+      }
+      if (atIndex < 0) {
+        atIndex = index;
+      }
+    }
+    return atIndex >= 0 ? atIndex : first;
+  }
+
+  /**
    * The index a play's packed item carries for a deck card: its index in the battle's deck, or, in
-   * a best-of Duel, in the one of the player's four decks that holds it.
+   * a best-of Duel, in the one of the player's four decks the entry is in.
    *
    * @param deckIndex the card's index among the deck's cards as the scenario lists them
    */

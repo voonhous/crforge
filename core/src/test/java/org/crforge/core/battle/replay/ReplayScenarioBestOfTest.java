@@ -534,17 +534,249 @@ class ReplayScenarioBestOfTest {
         .isEqualTo(ScenarioItems.row(tables, champion).name());
   }
 
+  /** The side of the scenario's play, whose avatar holds the play's account. */
+  private static int playSide(ObjectNode scenario, JsonNode body) {
+    int accountLo = body.get("idLo").asInt();
+    return scenario.at("/battle/avatar1").path("accountID.lo").asInt() == accountLo ? 1 : 0;
+  }
+
+  /**
+   * Puts the card of the scenario's play into another of its side's decks as well: at a position
+   * among the 32 cards, at a level index and with slot flags of its own.
+   *
+   * @return the entry written
+   */
+  private static ObjectNode shareCard(
+      ObjectNode scenario, int position, int levelIndex, int slotFlags) {
+    JsonNode body = scenario.get("cmd").get(0).get("c");
+    int side = playSide(scenario, body);
+    ObjectNode entry = (ObjectNode) scenario.at("/battle/deck" + side + "/sp").get(position);
+    entry.put("d", body.at("/sel/os").asInt());
+    entry.put("l", levelIndex);
+    if (slotFlags != 0) {
+      entry.put("el", slotFlags);
+    }
+    return entry;
+  }
+
+  /** The deck index the scenario's play's item carries: the card's index in its deck. */
+  private static int playedIndex(ObjectNode scenario) {
+    return new PackedItem(scenario.at("/cmd/0/c/sel/pd").asInt()).deckIndexField() - 1;
+  }
+
+  /** The level index of the deck card the scenario's play names in its side's first deck. */
+  private static int playedLevelIndex(ObjectNode scenario) {
+    JsonNode body = scenario.get("cmd").get(0).get("c");
+    return scenario
+        .at("/battle/deck" + playSide(scenario, body) + "/sp")
+        .get(playedIndex(scenario))
+        .path("l")
+        .asInt();
+  }
+
+  /** Another level index of the same rarity: one below, or one above the lowest. */
+  private static int otherLevelIndex(int levelIndex) {
+    return levelIndex > 0 ? levelIndex - 1 : levelIndex + 1;
+  }
+
+  /** Replaces the scenario's play's item. */
+  private static void putItem(ObjectNode scenario, PackedItem item) {
+    ((ObjectNode) scenario.at("/cmd/0/c/sel")).put("pd", item.word());
+  }
+
+  /** The scenario's play's item as written. */
+  private static PackedItem item(ObjectNode scenario) {
+    return new PackedItem(scenario.at("/cmd/0/c/sel/pd").asInt());
+  }
+
+  /** Runs a translated scenario's battle to a tick, checking each play's item as it runs. */
+  private static Standard1v1Battle run(GameTables tables, ScenarioPlan plan, int ticks) {
+    Standard1v1Battle battle = ReplayBattle.build(tables, plan);
+    int checked = 0;
+    for (int tick = 0; tick < ticks; tick++) {
+      battle.getBattle().step();
+      checked = ReplayBattle.checkItems(battle, plan, checked);
+    }
+    return battle;
+  }
+
+  /** The tick by which the scenario's play has run: its run tick and a step more. */
+  private static int afterPlay(ObjectNode scenario) {
+    int last = 0;
+    for (JsonNode command : scenario.get("cmd")) {
+      last = Math.max(last, command.at("/c/t2").asInt());
+    }
+    return last + 2;
+  }
+
+  /**
+   * A deck index in the hand of the play's side when the play is given: the scenario's battle run
+   * to that tick, with a deck pick by the play's side first when one is given.
+   */
+  private static int inHandAtPlay(GameTables tables, ObjectNode scenario, int pickedDeck) {
+    ObjectNode copy = scenario.deepCopy();
+    JsonNode body = copy.get("cmd").get(0).get("c");
+    int side = playSide(copy, body);
+    int given = body.get("t").asInt();
+    if (pickedDeck >= 0) {
+      putPick(tables, copy, 5, pickedDeck);
+    }
+    Standard1v1Battle battle =
+        ReplayBattle.build(tables, new ReplayScenario(tables).translate(copy));
+    for (int tick = 0; tick < given; tick++) {
+      battle.getBattle().step();
+    }
+    return battle.getMatch().side(side).getHand().slots()[0];
+  }
+
+  /**
+   * Moves the card of the scenario's play to another index of its side's first deck, the card there
+   * taking its place, and gives the play's item that index.
+   */
+  private static void movePlayedCard(ObjectNode scenario, int index) {
+    JsonNode body = scenario.get("cmd").get(0).get("c");
+    ArrayNode cards = (ArrayNode) scenario.at("/battle/deck" + playSide(scenario, body) + "/sp");
+    int from = playedIndex(scenario);
+    JsonNode played = cards.get(from);
+    cards.set(from, cards.get(index));
+    cards.set(index, played);
+    putItem(scenario, item(scenario).withDeckIndexField(index + 1));
+  }
+
   @Test
-  @DisplayName("a card held in two of a player's decks is refused, its plays naming no deck")
-  void refusesACardInTwoDecks() throws IOException {
+  @DisplayName(
+      "a card held in two of a player's decks is read, and a play names its deck card by its"
+          + " item's deck index: the round's deck card at that index is played")
+  void readsACardHeldInTwoDecks() throws IOException {
     GameTables tables = withDuelRow(columns -> {});
     ObjectNode scenario = duel(tables);
-    ArrayNode cards = (ArrayNode) scenario.at("/battle/deck1/sp");
-    ((ObjectNode) cards.get(BestOfMatch.DECK_SIZE)).put("d", cards.get(0).get("d").asInt());
+    // The played card at an index its hand holds when the play is given.
+    int index = inHandAtPlay(tables, scenario, -1);
+    movePlayedCard(scenario, index);
+    // The same card at another index of the second deck, at the same level.
+    int other = (index + 1) % BestOfMatch.DECK_SIZE;
+    shareCard(scenario, BestOfMatch.DECK_SIZE + other, playedLevelIndex(scenario), 0);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+    Standard1v1Battle battle = run(tables, plan, afterPlay(scenario));
+
+    assertThat(battle.getPlays()).hasSize(1);
+    assertThat(battle.getPlays().get(0).matchCode()).isZero();
+    assertThat(battle.getPlays().get(0).evolution().index()).isEqualTo(index);
+  }
+
+  @Test
+  @DisplayName(
+      "of two decks holding a card at the same index, a play reads the one whose level its item"
+          + " carries, and runs at that level")
+  void readsTheEntryWhoseLevelTheItemCarries() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    // The played card at an index the hand dealt from the second deck holds, in both decks.
+    int index = inHandAtPlay(tables, scenario, 1);
+    movePlayedCard(scenario, index);
+    int levelIndex = otherLevelIndex(playedLevelIndex(scenario));
+    shareCard(scenario, BestOfMatch.DECK_SIZE + index, levelIndex, 0);
+    GameRow card = ScenarioItems.row(tables, scenario.at("/cmd/0/c/sel/os").asInt());
+    int levelField = ScenarioItems.levelField(tables, card, levelIndex);
+    putItem(scenario, item(scenario).withLevelField(levelField));
+    // The play's side picks its second deck, whose card the play names.
+    putPick(tables, scenario, 5, 1);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+    Standard1v1Battle battle = run(tables, plan, afterPlay(scenario));
+
+    assertThat(plan.plays().get(0).level()).isEqualTo(levelField + 1);
+    assertThat(battle.getPlays()).hasSize(1);
+    assertThat(battle.getPlays().get(0).matchCode()).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "of two decks holding a card at the same index, a play reads the one whose slot flags its"
+          + " item carries, and the run checks the item against the deck dealt for the round")
+  void readsTheEntryWhoseSlotFlagsTheItemCarries() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    int index = inHandAtPlay(tables, scenario, 1);
+    movePlayedCard(scenario, index);
+    // The same card at the same index and level of the second deck, in its evolution slot: its
+    // first play carries the count field 1.
+    shareCard(
+        scenario,
+        BestOfMatch.DECK_SIZE + index,
+        playedLevelIndex(scenario),
+        MatchSide.EVOLUTION_SLOT);
+    // The written item carries no slot flags and no count, which the builder adds to.
+    putItem(
+        scenario,
+        item(scenario).toBuilder().slotFlagsField(MatchSide.EVOLUTION_SLOT).countField(1).build());
+    putPick(tables, scenario, 5, 1);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+    Standard1v1Battle battle = run(tables, plan, afterPlay(scenario));
+
+    assertThat(battle.getPlays()).hasSize(1);
+    assertThat(battle.getPlays().get(0).matchCode()).isZero();
+    assertThat(battle.getMatch().side(plan.plays().get(0).side()).slotFlags(index))
+        .isEqualTo(MatchSide.EVOLUTION_SLOT);
+  }
+
+  @Test
+  @DisplayName(
+      "of two decks holding a card at the same index, an item whose level neither carries is"
+          + " refused")
+  void refusesAnItemNoEntryFits() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    int index = playedIndex(scenario);
+    int levelIndex = otherLevelIndex(playedLevelIndex(scenario));
+    shareCard(scenario, BestOfMatch.DECK_SIZE + index, levelIndex, 0);
+    GameRow card = ScenarioItems.row(tables, scenario.at("/cmd/0/c/sel/os").asInt());
+    // A level field one past the second deck's, away from the first deck's.
+    int levelField =
+        ScenarioItems.levelField(tables, card, levelIndex)
+            + (levelIndex < playedLevelIndex(scenario) ? -1 : 1);
+    putItem(scenario, item(scenario).withLevelField(levelField));
 
     assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
         .isInstanceOf(UnsupportedScenarioException.class)
-        .hasMessageContaining("twice among");
+        .hasMessageContaining("a play whose packed item is not one its deck card can carry");
+  }
+
+  @Test
+  @DisplayName(
+      "a play whose item's deck index names another card of the round's deck is refused as it"
+          + " runs: the game would cycle the hand slot the index names")
+  void refusesAnIndexNamingAnotherCardOfTheRoundsDeck() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    int index = playedIndex(scenario);
+    int other = (index + 1) % BestOfMatch.DECK_SIZE;
+    shareCard(scenario, BestOfMatch.DECK_SIZE + other, playedLevelIndex(scenario), 0);
+    // The first round plays the first deck, whose card at the item's index is another card.
+    putItem(scenario, item(scenario).withDeckIndexField(other + 1));
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    assertThatThrownBy(() -> run(tables, plan, afterPlay(scenario)))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("names another card of the deck dealt for the round");
+  }
+
+  @Test
+  @DisplayName(
+      "a Ladder play whose item's deck index is another card's is refused as it was read, before"
+          + " the battle runs")
+  void aLadderPlayIsReadAsBefore() {
+    GameTables tables = GameData.tables();
+    ObjectNode scenario = ScenarioItems.fitted(Scenarios.knight(), tables);
+    int index = playedIndex(scenario);
+    putItem(scenario, item(scenario).withDeckIndexField((index + 1) % BestOfMatch.DECK_SIZE + 1));
+
+    assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("a play whose packed item is not one its deck card can carry");
   }
 
   @Test
