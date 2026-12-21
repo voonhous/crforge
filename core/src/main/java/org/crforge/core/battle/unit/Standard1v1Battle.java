@@ -784,6 +784,9 @@ public class Standard1v1Battle {
     holder.cleanup();
     LadderMatch round = bestOfRound(decks, words);
     world.setRoundOver(false);
+    // A round decided by its tiebreaker held every ordinary hit from the tiebreaker's first step;
+    // the next round's do land. Only crown towers stand from the tiebreaker's end to this build.
+    world.setHitsHeld(false);
     world.setKingVisit(round::kingVisit);
     this.match = round;
     for (int side = 0; side < 2; side++) {

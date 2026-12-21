@@ -26,7 +26,9 @@ import org.junit.jupiter.api.Test;
  * A best-of Duel through its rounds: the setup with the kings only, the deck pick by its timeout
  * with no entity tick, its end with the hands dealt again from the first decks and the princess
  * towers placed, the round's timeline counted from that step; the round's close, the arena built
- * again and the next round's pick; and the refusals of the tiebreaker and the series' end.
+ * again and the next round's pick; the series' end after a second win and its stop; the best-of
+ * tiebreaker's drain with equal and with unequal towers; and the refusal of a command while the
+ * tiebreaker runs.
  */
 class BestOfMatchTest {
 
@@ -318,33 +320,167 @@ class BestOfMatchTest {
   }
 
   @Test
-  @DisplayName("a round that gives a side its second win ends the series, which is refused")
-  void theSeriesEndIsRefused() {
+  @DisplayName(
+      "a round that gives a side its second win is closed as any round, and 51 steps after its"
+          + " decision the series ends: the match ended for the side with two wins, its end timer"
+          + " started, the elixir not set back and no next arena")
+  void theSecondWinEndsTheSeries() {
     Standard1v1Battle duel = duel(GameData.tables());
     fellKingAfterThePick(duel, 1);
     stepToTheDecision(duel);
     fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
 
-    assertThatThrownBy(() -> stepToTheDecision(duel))
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("series");
+    BestOfMatch mode = mode(duel);
+    assertThat(mode.roundWinners()).containsExactly(0, 0);
+    assertThat(mode.wins(0)).isEqualTo(BestOfMatch.WINS);
+    assertThat(duel.getWorld().isRoundOver()).isTrue();
+    stepTo(duel, decision + 51);
+    assertThat(duel.getMatch().isEnded()).isFalse();
+    assertThat(mode.isSeriesOver()).isFalse();
+    int elixir = duel.getMatch().side(1).getElixir();
+
+    steps(duel, 1);
+
+    assertThat(mode.isSeriesOver()).isTrue();
+    assertThat(duel.getMatch().isEnded()).isTrue();
+    assertThat(duel.getMatch().getWinner()).isZero();
+    // Started at 1 at the step's head, 50 more in its update.
+    assertThat(duel.getMatch().getEndTimerMs()).isEqualTo(1 + Battle.STEP_MS);
+    assertThat(duel.getMatch().side(1).getElixir()).isGreaterThanOrEqualTo(elixir);
+    assertThat(duel.getWorld().isMatchEnded()).isTrue();
+    assertThat(mode.getRebuildCountdownMs()).isNegative();
+    assertThat(mode.isOver()).isFalse();
   }
 
   @Test
-  @DisplayName("a round decided with equal crowns goes to the best-of tiebreaker, which is refused")
-  void theTiebreakerIsRefused() {
+  @DisplayName(
+      "the series' end stops the battle once its end timer reaches the best-of stop delay, the"
+          + " update that reaches it ticking nothing")
+  void theSeriesEndStopsAfterItsDelay() {
     Standard1v1Battle duel = duel(GameData.tables());
-    steps(duel, BestOfMatch.pickEndTick(duel.getWorld().getRecords()) + 1);
+    fellKingAfterThePick(duel, 1);
+    stepToTheDecision(duel);
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+    int delay =
+        Math.min(duel.getWorld().getRecords().endScreenDelayMs(), BestOfMatch.STOP_DELAY_MS);
+    // The end timer is 51 after step decision + 51 (1 at its head, 50 more in its update), then 50
+    // more an update: the last step runs the update that takes it to the delay.
+    int first = 1 + Battle.STEP_MS;
+    int stop = decision + 51 + (delay - first + Battle.STEP_MS - 1) / Battle.STEP_MS;
+    stepTo(duel, stop);
+    assertThat(mode(duel).isOver()).isFalse();
+    int elixir = duel.getMatch().side(1).getElixir();
 
-    assertThatThrownBy(
-            () -> {
-              while (true) {
-                duel.getBattle().step();
-              }
-            })
+    steps(duel, 1);
+
+    assertThat(mode(duel).isOver()).isTrue();
+    assertThat(duel.getMatch().getEndTimerMs()).isGreaterThanOrEqualTo(delay);
+    assertThat(duel.getMatch().isLastTicked()).isFalse();
+    assertThat(duel.getMatch().side(1).getElixir()).isEqualTo(elixir);
+    int tick = duel.getBattle().getTick();
+    steps(duel, 5);
+    assertThat(duel.getBattle().getTick()).isEqualTo(tick);
+  }
+
+  /** Plays the round's pick to its end and then steps until the round is decided. */
+  private static int stepToTheTimeUp(Standard1v1Battle duel) {
+    while (!mode(duel).isPicked() || !duel.getMatch().isDecided()) {
+      duel.getBattle().step();
+    }
+    return duel.getBattle().getTick() - 1;
+  }
+
+  /** Every princess tower's hit points, side 0's then side 1's. */
+  private static List<Integer> princessHitPoints(Standard1v1Battle duel) {
+    return towers(duel).stream()
+        .filter(tower -> !tower.getData().king())
+        .map(tower -> tower.getHitPoints().getHitPoints())
+        .toList();
+  }
+
+  @Test
+  @DisplayName(
+      "a round whose time is up with equal crowns and equal towers goes to the best-of"
+          + " tiebreaker: both sides drained alike past the tie, a wait of 50 steps once the"
+          + " lowest tower is at 1, then one draw of two that drains the drawn side alone, and"
+          + " the round recorded for the other side at the next step's head")
+  void theTiebreakerDrawsTheSideThatFallsWhenTheTowersAreEqual() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    stepToTheTimeUp(duel);
+    assertThat(duel.getMatch().crowns(0)).isEqualTo(duel.getMatch().crowns(1));
+    while (princessHitPoints(duel).get(0) > 1) {
+      duel.getBattle().step();
+      List<Integer> hitPoints = princessHitPoints(duel);
+      assertThat(hitPoints).containsOnly(hitPoints.get(0));
+    }
+    assertThat(mode(duel).isRoundOver()).isFalse();
+    int state = duel.getWorld().getRandom().getState();
+    steps(duel, 50);
+    assertThat(princessHitPoints(duel)).containsOnly(1);
+    assertThat(duel.getWorld().getRandom().getState()).isEqualTo(state);
+    BattleRandom expected = new BattleRandom(state);
+    int drawn = expected.next(2);
+
+    steps(duel, 1);
+
+    assertThat(duel.getWorld().getRandom().getState()).isEqualTo(expected.getState());
+    assertThat(duel.getWorld().princessTowerCount(drawn)).isZero();
+    assertThat(duel.getWorld().princessTowerCount(1 - drawn)).isEqualTo(2);
+    assertThat(mode(duel).isRoundOver()).isFalse();
+
+    steps(duel, 1);
+
+    assertThat(mode(duel).isRoundOver()).isTrue();
+    assertThat(mode(duel).roundWinners()).containsExactly(1 - drawn);
+    assertThat(mode(duel).roundCrowns(0, 1 - drawn)).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName(
+      "with unequal towers the best-of tiebreaker drains both sides until a tower falls, with no"
+          + " draw, and the next round's pick follows its close")
+  void theTiebreakerDrainsUntilATowerFalls() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    TowerEntity weak = null;
+    while (!mode(duel).isPicked()) {
+      duel.getBattle().step();
+    }
+    for (TowerEntity tower : towers(duel)) {
+      if (!tower.getData().king() && tower.side() == 1) {
+        weak = tower;
+      }
+    }
+    weak.getHitPoints().setHitPoints(weak.getHitPoints().getHitPoints() - 100);
+    int timeUp = stepToTheTimeUp(duel);
+    int state = duel.getWorld().getRandom().getState();
+    while (!mode(duel).isRoundOver()) {
+      duel.getBattle().step();
+    }
+
+    int recorded = duel.getBattle().getTick() - 1;
+    assertThat(duel.getWorld().getRandom().getState()).isEqualTo(state);
+    assertThat(mode(duel).roundWinners()).containsExactly(0);
+    assertThat(duel.getWorld().princessTowerCount(1)).isEqualTo(1);
+    assertThat(recorded).isGreaterThan(timeUp + 65);
+
+    stepTo(duel, recorded + 80 + BestOfMatch.pickEndTick(duel.getWorld().getRecords()) + 1);
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(towers(duel)).hasSize(6);
+  }
+
+  @Test
+  @DisplayName("a command run while the best-of tiebreaker runs is refused")
+  void aCommandWhileTheTiebreakerRunsIsRefused() {
+    Standard1v1Battle duel = duel(GameData.tables());
+    int timeUp = stepToTheTimeUp(duel);
+    TowerEntity king = duel.getWorld().kingTower(1);
+    duel.play(timeUp + 10, GameData.card("Arrows"), LEVEL, 0, king.x(), king.y(), "late");
+
+    assertThatThrownBy(() -> steps(duel, 10))
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessageContaining("tiebreaker");
-    assertThat(duel.getMatch().crowns(0)).isEqualTo(duel.getMatch().crowns(1));
   }
 
   @Test
