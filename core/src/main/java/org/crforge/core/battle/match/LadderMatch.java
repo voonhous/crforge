@@ -101,7 +101,8 @@ import org.crforge.core.pathfinding.grid.TileMap;
  * drains every tower of both sides by one step the lowest tower's hit points pick: 1 below 21, 10
  * below 200, 20 below 500, 40 below 1000, else 50. When a tower reaches 0, or the two sides' lowest
  * towers are equal, the holder is cleaned up, and the next step ends the match by crowns: equal
- * lowest towers end it a draw.
+ * lowest towers end it a draw. A best-of round's tiebreaker runs these steps with a drain of its
+ * own ({@link BestOfMatch}).
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -232,6 +233,12 @@ public final class LadderMatch implements BattleMode {
   /** The tiebreaker drains the towers from the step whose time before it is this. */
   private static final int DRAIN_FROM_MS = 3250;
 
+  /**
+   * A best-of tiebreaker with both sides' lowest towers tied at 1 hit point waits while its wait's
+   * time before the step is at most this, and then draws the side it drains.
+   */
+  private static final int TIED_WAIT_UNTIL_MS = 2499;
+
   private final BattleWorld world;
 
   @Getter private final Timeline timeline;
@@ -259,8 +266,14 @@ public final class LadderMatch implements BattleMode {
   /** The battle-source draw each side's shuffle was seeded with, before the player's word. */
   private final int[] shuffleDraws = new int[2];
 
-  /** How long the battle goes on after its end: the end screen's delay, in milliseconds. */
+  /** The end screen's delay, in milliseconds: how long a fallen king's circle grows over twice. */
   private final int endDelayMs;
+
+  /**
+   * How long the battle goes on after its end, in milliseconds: the end screen's delay, or for a
+   * best-of series' end the best-of stop delay when that is shorter ({@link #endSeries(int)}).
+   */
+  private int stopDelayMs;
 
   /** The arena's length in game units, which a fallen king's circle grows to. */
   private final int arenaLength;
@@ -285,6 +298,12 @@ public final class LadderMatch implements BattleMode {
 
   /** Whether the tiebreaker has decided the match, which the next step ends by crowns. */
   private boolean tiebreakDone;
+
+  /**
+   * A best-of tiebreaker's wait once both sides' lowest towers are tied at 1 hit point: 0 until
+   * then, 50 more each step of the wait ({@link #bestOfDrain()}).
+   */
+  private int tiedWaitMs;
 
   /** Each side's king tower once {@link #king(int)} has found it. */
   private final TowerEntity[] kings = new TowerEntity[2];
@@ -372,6 +391,7 @@ public final class LadderMatch implements BattleMode {
     this.mirrorLevelOffset = records.globalNumber(MIRROR_LEVEL_OFFSET);
     this.startCooldownTicks = records.battleStartCooldownMs(GAME_MODE) / Battle.STEP_MS;
     this.endDelayMs = records.endScreenDelayMs();
+    this.stopDelayMs = endDelayMs;
     this.arenaLength = world.getTileMap().height() * TileMap.CELL_UNITS;
     this.playerWords = playerWords.clone();
     for (int side = 0; side < 2; side++) {
@@ -595,11 +615,12 @@ public final class LadderMatch implements BattleMode {
 
   /**
    * Whether the battle has stopped: the match is decided and its end timer has reached the end
-   * screen's delay. A stopped battle runs no step at all.
+   * screen's delay, or the best-of stop delay after a best-of series' end. A stopped battle runs no
+   * step at all.
    */
   @Override
   public boolean isOver() {
-    return decided() && endTimerMs >= endDelayMs;
+    return decided() && endTimerMs >= stopDelayMs;
   }
 
   /**
@@ -624,11 +645,24 @@ public final class LadderMatch implements BattleMode {
   }
 
   /**
+   * One step of a best-of round's tiebreaker ({@link BestOfMatch}): a Ladder tiebreaker's step,
+   * with the best-of drain in place of Ladder's.
+   */
+  void bestOfTiebreakStep(Battle battle) {
+    tiebreakStep(battle, true);
+  }
+
+  /**
    * One step of the tiebreaker: 50 more on its time, which holds every ordinary hit; then, by its
    * time before the step, the clearing and an update when it killed something, or nothing, or the
-   * drain; then, on every step, the damage drain and the holder's cleanup; the commands last.
+   * drain, Ladder's or a best-of round's; then, on every step, the damage drain and the holder's
+   * cleanup; the commands last.
    */
   private void tiebreakStep(Battle battle) {
+    tiebreakStep(battle, false);
+  }
+
+  private void tiebreakStep(Battle battle, boolean bestOf) {
     int before = tiebreakMs;
     tiebreakMs += 50;
     world.setHitsHeld(true);
@@ -638,8 +672,14 @@ public final class LadderMatch implements BattleMode {
         afterUpdate(battle.runUpdate());
       }
     } else if (before >= DRAIN_FROM_MS) {
-      drain();
-      if (lowestTower() < 1 || lowestTied()) {
+      boolean done;
+      if (bestOf) {
+        done = bestOfDrain();
+      } else {
+        drain();
+        done = lowestTower() < 1 || lowestTied();
+      }
+      if (done) {
         // A dead princess tower leaves the holder here, and its crown counts from now.
         world.getHolder().cleanup();
         tiebreakDone = true;
@@ -717,13 +757,48 @@ public final class LadderMatch implements BattleMode {
    * the step the lowest tower's hit points pick.
    */
   private void drain() {
-    int step = drainStep(lowestTower());
-    for (int side = 0; side < 2; side++) {
+    drainSides(drainStep(lowestTower()), 0, 2);
+  }
+
+  /** The drain of some sides in turn, from a first: each side's princess towers, then its king. */
+  private void drainSides(int step, int first, int count) {
+    for (int side = first; side < first + count; side++) {
       for (TowerEntity tower : princessTowers(side)) {
         world.getHits().drain(tower, step);
       }
       world.getHits().drain(king(side), step);
     }
+  }
+
+  /**
+   * A best-of round's tiebreaker drain, which a tie of the two sides' lowest towers does not end:
+   * every tower of both sides loses the step the lowest tower's hit points pick, as Ladder's drain
+   * takes it, until a tower has fallen. Once both sides' lowest towers are tied at 1 hit point, the
+   * drain waits 50 steps, nothing lost; the next step draws a side from the battle's random source,
+   * a draw of two, and drains that side alone, whose lowest tower falls.
+   *
+   * <p>A king fallen before the step's drain is refused: the tiebreaker of equal crowns then has
+   * both kings down, a branch of its own that no recorded battle holds.
+   *
+   * @return whether a tower has fallen, which ends the tiebreaker
+   */
+  private boolean bestOfDrain() {
+    if (!kingAlive(0) || !kingAlive(1)) {
+      throw new UnsupportedOperationException(
+          "a best-of tiebreaker with a king fallen as it drains, which no recorded battle holds");
+    }
+    int lowest = lowestTower();
+    boolean tied = lowestTied();
+    if (tied && lowest == 1) {
+      if (tiedWaitMs <= TIED_WAIT_UNTIL_MS) {
+        tiedWaitMs += 50;
+        return false;
+      }
+      drainSides(drainStep(lowest), world.getRandom().next(2), 1);
+    } else {
+      drainSides(drainStep(lowest), 0, 2);
+    }
+    return lowestTower() < 1;
   }
 
   /** The drain's step for the lowest tower's hit points. */
@@ -789,7 +864,7 @@ public final class LadderMatch implements BattleMode {
     }
     if (endTimerMs >= 1) {
       endTimerMs += 50;
-      if (decided() && endTimerMs >= endDelayMs) {
+      if (decided() && endTimerMs >= stopDelayMs) {
         return false;
       }
     }
@@ -835,7 +910,7 @@ public final class LadderMatch implements BattleMode {
    * Whether a decided match goes to the tiebreaker rather than its end: the crowns are equal - the
    * mode allows no draws - the tiebreaker has not decided it, and the match has not ended.
    */
-  private boolean tiebreakerArmed() {
+  boolean tiebreakerArmed() {
     return crowns(0) == crowns(1) && !tiebreakDone && !ended;
   }
 
@@ -1008,6 +1083,21 @@ public final class LadderMatch implements BattleMode {
    */
   void markRoundOver(boolean over) {
     world.setRoundOver(over);
+  }
+
+  /**
+   * The end of a best-of series, at the close of the round that gave a side its second win ({@link
+   * BestOfMatch}): the end handler of a Ladder match - the match ended, which holds the attack
+   * timers and refuses the hits, its timeline frozen, the end timer started at 1 - with the winner
+   * the side that won the series, and the battle stopped once the end timer reaches the best-of
+   * stop delay, or the end screen's delay when that is shorter.
+   *
+   * @param seriesWinner the side with two round wins
+   */
+  void endSeries(int seriesWinner) {
+    end();
+    winner = seriesWinner;
+    stopDelayMs = Math.min(endDelayMs, BestOfMatch.STOP_DELAY_MS);
   }
 
   /** The end timer: 0 until the match ends, then 1 and 50 more each update. */

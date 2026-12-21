@@ -366,7 +366,7 @@ A best-of Duel (a game mode row with `BestOfGame` and the deck selection `QuadDe
 - a command given at or before the step that ends the deck pick (300, the global DECK_PICK_TOTAL_TIME_SECONDS), and any command type but a play and an ability command, as a deck picked by a player's command is not modelled
 - an event block
 
-A command of a later round is read as any play; one that would run while a round closes or a deck pick runs is refused as the battle runs. No replay of a Duel is established: its header is read as a Ladder battle's.
+A command of a later round is read as any play; one that would run while a round closes, a round's tiebreaker runs or a deck pick runs is refused as the battle runs. No replay of a Duel is established: its header is read as a Ladder battle's.
 
 The header switch `seb`, true in a challenge's replays, is carried in client 16.635.1's replays: the game never reads it in a battle. See [the battle core's known assumptions](battle-core-assumptions.md).
 
@@ -502,5 +502,5 @@ Workspace buttons and keyboard bindings dispatch `WorkspaceAction` commands to t
 
 ## Known Gaps
 
-- **Two modes.** The battle core plays a Ladder 1v1 match on the standard arena (`LadderMatch`, a `BattleMode`); a Path of Legends replay (Ranked1v1_NewArena or Ranked1v1_NewArena2), a Ladder battle under an event, a challenge (Challenge_AllCards_EventDeck_NoSet, under its event) and a classic 1v1 battle of an event (Showdown_Friendly, under its event) are played as one, each header pinned to the values its replays write. A best-of Duel (Duel_1v1_Party or Duel_1v1_Friendly, `BestOfMatch`, the other `BattleMode`) is played up to the series' end: each deck pick by its timeout, each round as a Ladder match, its close and the arena built again; the best-of tiebreaker, the series' end and a deck picked by a player are refused. 2v2, the other game modes and event maps are not modelled.
+- **Two modes.** The battle core plays a Ladder 1v1 match on the standard arena (`LadderMatch`, a `BattleMode`); a Path of Legends replay (Ranked1v1_NewArena or Ranked1v1_NewArena2), a Ladder battle under an event, a challenge (Challenge_AllCards_EventDeck_NoSet, under its event) and a classic 1v1 battle of an event (Showdown_Friendly, under its event) are played as one, each header pinned to the values its replays write. A best-of Duel (Duel_1v1_Party or Duel_1v1_Friendly, `BestOfMatch`, the other `BattleMode`) is played to the series' end and its stop: each deck pick by its timeout, each round as a Ladder match, the best-of tiebreaker, the round's close and the arena built again; a deck picked by a player is refused. 2v2, the other game modes and event maps are not modelled.
 - **What is not modelled yet is refused, never guessed.** A row, column, action class or replay field the battle core does not model refuses the battle, with the reason. What is covered and what is still partial are listed in [The Battle Core](battle-core.md), and the assumptions carried in [Battle Core Assumptions](battle-core-assumptions.md); `./gradlew :core:fidelityReport` reports each class's fidelity status and note.

@@ -21,8 +21,8 @@ import org.crforge.core.fidelity.FidelityStatus;
 
 /**
  * A best-of Duel: the deck pick that opens each round, the round played as a Ladder match plays,
- * the round's close and the arena built again for the next round, until a side would win its second
- * round.
+ * the best-of tiebreaker of a round whose time is up with equal crowns, the round's close and the
+ * arena built again for the next round, until a side has won its second round and the series ends.
  *
  * <p>The game plays every round of a best-of game on one battle: the battle's tick counter and its
  * random source run on from round to round. Each player brings four decks of eight cards and,
@@ -43,20 +43,34 @@ import org.crforge.core.fidelity.FidelityStatus;
  * gated on the battle's tick counter as Ladder's.
  *
  * <p>A round is decided as a Ladder match is: a king has fallen, overtime has seen a crown, or the
- * time is up. A best-of round does not end as a Ladder match ends - no end timer, no held attacks,
- * no winner on the match - but is closed by the step's close, which runs at the step's tail on the
- * step that decides the round, and from then at the head and the tail of every step while the round
- * stays decided. Its first run records the round in the series, the side with more crowns winning
- * it, and marks the round over: from then every ordinary hit on a crown tower is refused, as every
- * hit is once a Ladder match has ended. Each run adds 50 to the close's time; while that time is at
- * most 999 before the run, the run clears the field as a Ladder tiebreaker's clearing does and,
- * when the clearing removed or killed anything, runs the update again with its entity tick. So the
- * step that decides the round runs one more update after the clearing has queued its kills: the
- * killed units still act in it - a shot due in the next step is fired, a spawner's death spawns
- * appear - and leave at its cleanup. The clearing runs on the next steps too, about ten in all, and
- * takes what is left, the death spawns and the projectiles a removal skipped among them. The fallen
- * king's circle runs as in a Ladder match and kills its side's princess towers. Its time is the
- * battle's, not the round's: a king that falls in a later round wipes its side at once.
+ * time is up. A round whose time is up with equal crowns goes to the best-of tiebreaker: the step
+ * that finds it so runs no close, and from the next step the tiebreaker's step replaces the
+ * round's, as a Ladder match's tiebreaker does - 50 more on its time each step, every ordinary hit
+ * held from its first, the field cleared over its first 30 steps with an update on each step whose
+ * clearing removed or killed anything, then a wait until the step that begins at 3250 ms, every
+ * step ending with the damage drain and the cleanup - but with its own drain: every tower of both
+ * sides loses the step the lowest tower's hit points pick, as Ladder's drain takes it, and a tie of
+ * the two sides' lowest towers does not end it. It ends when a tower falls. Once both sides' lowest
+ * towers are tied at 1 hit point the drain waits 50 steps, nothing lost, and the next step draws a
+ * side from the battle's random source, a draw of two, and drains that side alone, so its lowest
+ * towers fall. The next step's head finds the round decided with the crowns differing and begins
+ * its close. The tiebreaker's hold ends with the arena built again; only crown towers stand from
+ * its end until then.
+ *
+ * <p>A best-of round does not end as a Ladder match ends - no end timer, no held attacks, no winner
+ * on the match - but is closed by the step's close, which runs at the step's tail on the step that
+ * decides the round, and from then at the head and the tail of every step while the round stays
+ * decided. Its first run records the round in the series, the side with more crowns winning it, and
+ * marks the round over: from then every ordinary hit on a crown tower is refused, as every hit is
+ * once a Ladder match has ended. Each run adds 50 to the close's time; while that time is at most
+ * 999 before the run, the run clears the field as a Ladder tiebreaker's clearing does and, when the
+ * clearing removed or killed anything, runs the update again with its entity tick. So the step that
+ * decides the round runs one more update after the clearing has queued its kills: the killed units
+ * still act in it - a shot due in the next step is fired, a spawner's death spawns appear - and
+ * leave at its cleanup. The clearing runs on the next steps too, about ten in all, and takes what
+ * is left, the death spawns and the projectiles a removal skipped among them. The fallen king's
+ * circle runs as in a Ladder match and kills its side's princess towers. Its time is the battle's,
+ * not the round's: a king that falls in a later round wipes its side at once.
  *
  * <p>From the run that finds the close's time past 5000, at the head of the 51st step after the
  * decision, every run restarts the round's sides - each king's elixir set to the starting elixir -
@@ -68,13 +82,22 @@ import org.crforge.core.fidelity.FidelityStatus;
  * over. The next round's deck pick then runs from that step's update, as the first round's runs,
  * and the round is played.
  *
- * <p>Refused: a round decided with equal crowns, which goes to the best-of tiebreaker; a round
- * whose record gives a side its second win, which ends the series; any command run from the step
- * after a round's decision until the next round's play has been open for the play delay, which
- * includes every command given while a deck pick runs; a field that holds anything but crown towers
- * once the clearing has stopped, and a restart that finds a hand not full, a refill under way or a
- * king's elixir production stopped, whose handling through the rest of the close no recorded battle
- * holds.
+ * <p>A round whose record gives a side its second win is closed as any round, until the run that
+ * finds the close's time past 5000: that run, in place of the restart, ends the series with the
+ * round's end handler - the match ended, which holds every attack timer and refuses every hit, its
+ * timeline frozen, its end timer started at 1, the winner the side with two wins - and from then
+ * the close runs no more. The elixir is not set back, and no arena is built again. Each update adds
+ * 50 to the end timer, and the update that takes it to the best-of stop delay of 1000 ms, or the
+ * end screen's delay when that is shorter, ticks no entity and stops the battle: from the next
+ * step, nothing runs, not even the tick counter.
+ *
+ * <p>Refused: any command run from the step after a round's decision, or from a tiebreaker's first
+ * step, until the next round's play has been open for the play delay, which includes every command
+ * given while a deck pick runs; a field that holds anything but crown towers once the clearing has
+ * stopped, and a restart that finds a hand not full, a refill under way or a king's elixir
+ * production stopped, whose handling through the rest of the close no recorded battle holds; a
+ * tiebreaker that drains with a king fallen, and a round recorded with equal crowns, which no
+ * recorded battle holds.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -103,14 +126,31 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " hands dealt from the deck just played, before the second and the third round; the"
             + " next pick by its timeout, the next deck dealt, the princess towers placed and the"
             + " round played, through a second and a third round; a fallen king's circle at its"
-            + " full radius at once in a later round. Held by battles recorded for it and"
-            + " refused: a round decided at the end of its overtime with equal crowns, and a"
-            + " side's second win. Not modelled, and refused: the best-of tiebreaker, the series'"
-            + " end, a deck picked by a player's command, a pick of any deck but the first unused"
-            + " one, a command run while a round closes or a pick runs, and a field or hand the"
-            + " close meets in a state no recorded battle holds. Not held by a recorded battle:"
-            + " whether the entities are ticked between the restart and the build of the arena,"
-            + " since nothing but the crown towers stands then.")
+            + " full radius at once in a later round. Held by battles recorded for it on"
+            + " Duel_1v1_Party and Duel_1v1_Friendly (duel-series-end-v1, and duel_series_end and"
+            + " duel_round_one_tiebreak of the earlier listings): the series' end after a second"
+            + " win in round 2 and in round 3, by a fallen king, by the time with the crowns"
+            + " differing and by a crown in overtime, the round closed as any round up to the"
+            + " restart's point, with troops, two spawners and a Princess's volley due the step"
+            + " before the decision, in it and the step after it; the match ended there for the"
+            + " side with two wins, its end timer from 1, the elixir not set back, no arena built"
+            + " again, and the stop once the end timer reaches 1000 ms, the update that reaches it"
+            + " ticking nothing; the best-of tiebreaker with unequal towers, a volley due at the"
+            + " time-up step and one due at the tiebreaker's first step, fired in its clearing's"
+            + " update; its wait with no regeneration and no refill; its drain past a tie of the"
+            + " lowest towers; with equal towers the wait of 50 steps at 1 hit point and the"
+            + " draw of two that drains one side, each side drawn once; the round recorded at the"
+            + " next step's head and the close counted from there, also when the tiebreaker gives"
+            + " a side its second win; the next round played with its hits landing. Not"
+            + " modelled, and refused: a deck picked by a player's command, a pick of any deck"
+            + " but the first unused one, a command run while a round closes, a tiebreaker runs"
+            + " or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"
+            + " the close meets in a state no recorded battle holds. Not held by a recorded"
+            + " battle: whether the entities are ticked between the restart and the build of the"
+            + " arena, and when the tiebreaker's hold ends before the arena is built again, since"
+            + " nothing but the crown towers stands then; the series' winner, which the game"
+            + " takes from the rounds won and which is always the side with more crowns in the"
+            + " last round.")
 public final class BestOfMatch implements BattleMode {
 
   /** The global that sets how long a deck pick lasts when nobody picks, in seconds. */
@@ -124,6 +164,9 @@ public final class BestOfMatch implements BattleMode {
 
   /** How many round wins end the series. */
   public static final int WINS = 2;
+
+  /** How long the battle goes on after the series' end, at most, in milliseconds. */
+  public static final int STOP_DELAY_MS = 1000;
 
   /** The close clears the field on a run whose time before it is at most this. */
   private static final int CLEARING_UNTIL_MS = 999;
@@ -196,6 +239,9 @@ public final class BestOfMatch implements BattleMode {
   /** The countdown to the arena built for the next round, 50 less each step. */
   @Getter private int rebuildCountdownMs = NO_COUNTDOWN;
 
+  /** Whether the series has ended, which the round's end handler marks on the round. */
+  private boolean seriesOver;
+
   /**
    * A best-of match on a battle whose kings stand and whose hands were dealt from each side's first
    * deck.
@@ -250,15 +296,23 @@ public final class BestOfMatch implements BattleMode {
     return roundCrowns.get(index)[side];
   }
 
+  /** Whether the series has ended: a side's second win, from the close's restart point on. */
+  public boolean isSeriesOver() {
+    return seriesOver;
+  }
+
   /** Whether the round in play is over: decided and closing until the arena is built again. */
   public boolean isRoundOver() {
     return closeMs > 0;
   }
 
-  /** The battle never stops: the series' end, the one stop, is refused. */
+  /**
+   * Whether the battle has stopped: the series has ended and the round's end timer has reached the
+   * best-of stop delay ({@link LadderMatch#endSeries(int)}).
+   */
   @Override
   public boolean isOver() {
-    return false;
+    return seriesOver && round.isOver();
   }
 
   /**
@@ -268,6 +322,17 @@ public final class BestOfMatch implements BattleMode {
    */
   @Override
   public boolean replacesStep(Battle battle) {
+    if (inTiebreaker()) {
+      if (battle.hasDueCommands()) {
+        throw new UnsupportedOperationException(
+            "a command run at battle tick "
+                + battle.getTick()
+                + " of a best-of Duel, while its round's tiebreaker runs: a play given then is not"
+                + " modelled");
+      }
+      round.bestOfTiebreakStep(battle);
+      return true;
+    }
     if (picked && round.isDecided()) {
       close(battle);
     }
@@ -288,11 +353,21 @@ public final class BestOfMatch implements BattleMode {
     boolean ticked = battle.runUpdate();
     if (picked) {
       round.afterUpdate(ticked);
-      if (round.isDecided()) {
+      if (round.isDecided() && !inTiebreaker()) {
         close(battle);
       }
     }
     return true;
+  }
+
+  /**
+   * Whether the round is in its tiebreaker: decided with equal crowns, before the tiebreaker has
+   * decided it and before the round is recorded. The step that finds the round decided so runs no
+   * close; every step after runs the tiebreaker's step in place of the round's, until the
+   * tiebreaker has decided the round, whose close then begins at the next step's head.
+   */
+  private boolean inTiebreaker() {
+    return picked && closeMs == 0 && round.isDecided() && round.tiebreakerArmed();
   }
 
   /**
@@ -332,12 +407,17 @@ public final class BestOfMatch implements BattleMode {
   }
 
   /**
-   * One run of the round's close: on the first, the round refused when its crowns are equal or its
-   * record ends the series, else recorded and marked over; while its time before the run is at most
-   * 999, the clearing and an update when it removed or killed anything; then 50 more on its time,
-   * or, once that is past 5000, the sides' restart and the countdown to the next arena set.
+   * One run of the round's close: on the first, the round refused when its crowns are equal, else
+   * recorded and marked over; while its time before the run is at most 999, the clearing and an
+   * update when it removed or killed anything; then 50 more on its time, or, once that is past
+   * 5000, the series' end when the round gave a side its second win, else the sides' restart and
+   * the countdown to the next arena set. Once the series has ended it runs nothing.
    */
   private void close(Battle battle) {
+    if (seriesOver) {
+      // From the series' end the close runs the end handler again, which changes nothing more.
+      return;
+    }
     if (closeMs == 0) {
       record(battle);
     }
@@ -356,6 +436,12 @@ public final class BestOfMatch implements BattleMode {
       closeMs += Battle.STEP_MS;
       return;
     }
+    int last = roundWinners.get(roundWinners.size() - 1);
+    if (wins[last] >= WINS) {
+      seriesOver = true;
+      round.endSeries(last);
+      return;
+    }
     if (!round.handsSettled()) {
       throw new UnsupportedOperationException(
           "a hand not full, a refill under way or a king's elixir production stopped at the"
@@ -369,25 +455,21 @@ public final class BestOfMatch implements BattleMode {
     }
   }
 
-  /** The round's record: refused for equal crowns or a second win, else recorded and over. */
+  /**
+   * The round's record, the side with more crowns winning it, and the round marked over. Equal
+   * crowns are refused: a round goes to its tiebreaker with them, which ends only once a tower has
+   * fallen, so only a battle no recorded battle holds reaches the record with them.
+   */
   private void record(Battle battle) {
     int crowns0 = round.crowns(0);
     int crowns1 = round.crowns(1);
     if (crowns0 == crowns1) {
       throw new UnsupportedOperationException(
-          "the best-of tiebreaker of a Duel's round, decided with equal crowns at battle tick "
+          "a best-of Duel's round recorded with equal crowns at battle tick "
               + battle.getTick()
-              + ": the tiebreaker and its close are not modelled");
+              + ", which no recorded battle holds");
     }
     int winner = crowns0 > crowns1 ? 0 : 1;
-    if (wins[winner] + 1 >= WINS) {
-      throw new UnsupportedOperationException(
-          "the end of a best-of Duel's series, side "
-              + winner
-              + "'s second round won at battle tick "
-              + battle.getTick()
-              + ": the series' end and its stop are not modelled");
-    }
     wins[winner]++;
     roundWinners.add(winner);
     roundCrowns.add(new int[] {crowns0, crowns1});
