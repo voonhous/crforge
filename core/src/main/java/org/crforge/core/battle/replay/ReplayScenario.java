@@ -330,6 +330,12 @@ public final class ReplayScenario {
    */
   private final BattleHeaderReader headerReader;
 
+  /**
+   * The reader of the players' data ({@link PlayerDataReader}): each side's entry, read right after
+   * the battle header.
+   */
+  private final PlayerDataReader playerDataReader;
+
   /** The command types of the tables' data version, or null when they are not established. */
   private final CommandTypes commandTypes;
 
@@ -345,21 +351,15 @@ public final class ReplayScenario {
 
   /**
    * Each side's king level, counted from 1, from its player data, in a format that gives it there;
-   * else empty.
+   * else empty. Set from the players' data as it was read ({@link PlayerData#kingLevels}).
    */
-  private final List<Integer> kingLevels = new ArrayList<>();
+  private List<Integer> kingLevels = List.of();
 
   /**
    * The level the scenario's kings and towers stand at under the {@value #FRIENDLY} card level
    * adjustment ({@link BattleHeaderReader#friendlyLevel()}), or 0 under any other.
    */
   private int friendlyLevel;
-
-  /**
-   * Each side's evolutions excluded from the battle, by row name in the order its player's data
-   * lists them, in a format that reads them ({@link ReplayFormat#excludedEvolutions}); else empty.
-   */
-  private final List<List<String>> excludedEvolutions = new ArrayList<>();
 
   /** Whether the scenario's game mode is a best-of Duel ({@link BattleHeaderReader#bestOfMode}). */
   private boolean bestOf;
@@ -368,12 +368,6 @@ public final class ReplayScenario {
    * Whether the scenario's game mode is a clan war Duel, a best-of Duel of {@value #WAR_DECK_PICK}.
    */
   private boolean clanWar;
-
-  /**
-   * In a best-of Duel, each side's decks it may pick, by index, as its player's data lists them
-   * ({@link #pickableDecks}); else empty.
-   */
-  private final List<List<Integer>> pickableDecks = new ArrayList<>();
 
   /**
    * One input a survey refused.
@@ -432,6 +426,7 @@ public final class ReplayScenario {
     // A null format is never read: translate refuses the scenario before it calls the readers.
     this.rootReader = new RootReader(tables, format, context);
     this.headerReader = new BattleHeaderReader(tables, records, format, replayRows, context);
+    this.playerDataReader = new PlayerDataReader(tables, format, replayRows, context);
   }
 
   /** What became of each scenario field, in the order they were read. */
@@ -458,17 +453,18 @@ public final class ReplayScenario {
     int seed = rootReader.read(scenario);
     JsonNode battle = required(scenario, "battle");
     BattleHeader header = headerReader.read(battle);
-    // The game mode's state, which the sides, the players' data and the commands still read from
-    // these fields, set from the header as it was read.
+    // The game mode's state, which the sides and the commands still read from these fields, set
+    // from the header as it was read.
     friendlyLevel = header.friendlyLevel();
     bestOf = header.bestOf();
     clanWar = header.clanWar();
-    pickableDecks.clear();
-    List<Integer> playerDataChoices = playerData(battle);
-    if (bestOf && pickableDecks.isEmpty()) {
-      // A format whose player data holds no list: every deck may be picked.
-      pickableDecks.addAll(List.of(BestOfMatch.ALL_DECKS, BestOfMatch.ALL_DECKS));
-    }
+    PlayerData playerData = playerDataReader.read(battle, header);
+    List<Integer> playerDataChoices = playerData.choices();
+    // The players' data as it was read: the towers still read the king levels from this field,
+    // the plan the other lists from these locals.
+    kingLevels = playerData.kingLevels();
+    List<List<String>> excludedEvolutions = playerData.excludedEvolutions();
+    List<List<Integer>> pickableDecks = playerData.pickableDecks();
 
     List<List<String>> decks = new ArrayList<>();
     List<int[]> deckLevels = new ArrayList<>();
@@ -750,189 +746,6 @@ public final class ReplayScenario {
   }
 
   /**
-   * The players' data, one entry each: only the entry with no emotes listed is known, whose data
-   * the game builds with one choice.
-   *
-   * @return how many choices each entry's data lists
-   */
-  private List<Integer> playerData(JsonNode battle) {
-    if (format.kingLevelFromPlayerData()) {
-      return playerDataWithKingLevels(battle);
-    }
-    List<Integer> choices = new ArrayList<>();
-    for (JsonNode entry : required(battle, "hbd")) {
-      if (!entry.toString().equals(NO_EMOTES)) {
-        context.refuse(
-            "a player's data other than one with no emotes listed, whose number of choices is not"
-                + " established",
-            "battle.hbd=" + entry);
-      }
-      choices.add(NO_EMOTES_CHOICES);
-    }
-    mapping.put(
-        "battle.hbd[i]",
-        "consumed: Standard1v1Battle.addPlayerData, one entry each in order; only "
-            + NO_EMOTES
-            + ", whose data lists "
-            + NO_EMOTES_CHOICES
-            + " choice");
-    return choices;
-  }
-
-  /**
-   * The players' data of a format that gives each side's king level there ({@link
-   * ReplayFormat#KING_LEVEL_FIELD}): one entry per side, each holding only the format's fields. The
-   * king level is kept for the side's towers; the other fields are carried, and each entry is
-   * handed over as data that lists one choice, as an entry with no emotes listed is.
-   *
-   * @return how many choices each entry's data lists
-   */
-  private List<Integer> playerDataWithKingLevels(JsonNode battle) {
-    kingLevels.clear();
-    excludedEvolutions.clear();
-    JsonNode entries = required(battle, "hbd");
-    if (entries.size() != 2) {
-      throw new UnsupportedScenarioException(
-          "players' data of " + entries.size() + " entries, not one per side", "battle.hbd");
-    }
-    List<Integer> choices = new ArrayList<>();
-    int levelCount = tables.table("rarities").row("Common").intValue("LevelCount");
-    for (int side = 0; side < 2; side++) {
-      JsonNode entry = entries.get(side);
-      String field = "battle.hbd[" + side + "]";
-      List<String> known = new ArrayList<>(format.playerData());
-      if (bestOf) known.add(PICKABLE_DECKS_FIELD);
-      if (format.excludedEvolutions()) known.add(ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD);
-      if (format.playerEvent()) known.addAll(ReplayFormat.PLAYER_EVENT_BLOCKS.keySet());
-      context.onlyFields(
-          entry, field, with(format.optionalPlayerPins().keySet(), known.toArray(String[]::new)));
-      format
-          .optionalPlayerPins()
-          .forEach(
-              (name, expected) -> {
-                if (entry.has(name)) context.pin(entry, name, expected, field + "." + name);
-              });
-      if (format.excludedEvolutions()) {
-        excludedEvolutions.add(excludedEvolutions(entry, field));
-      }
-      if (bestOf) {
-        pickableDecks.add(pickableDecks(entry, field));
-      }
-      // An event block is carried, never read: only its shape and its fields' names are checked.
-      ReplayFormat.PLAYER_EVENT_BLOCKS.forEach(
-          (name, fields) -> {
-            JsonNode event = entry.get(name);
-            if (event == null) return;
-            String where = field + "." + name;
-            if (!event.isObject())
-              context.refuse("a player's event block that is not an object", where);
-            context.onlyFields(event, where, fields.toArray(String[]::new));
-          });
-      // The competitive league is carried, never looked up: only its shape is checked.
-      JsonNode league = entry.get(ReplayFormat.COMPETITIVE_LEAGUE_FIELD);
-      if (league != null && !league.isInt()) {
-        context.refuse(
-            "a competitive league reference that is not a signed data id",
-            field + "." + ReplayFormat.COMPETITIVE_LEAGUE_FIELD);
-      }
-      JsonNode level = required(entry, ReplayFormat.KING_LEVEL_FIELD);
-      if (!level.isInt() || level.asInt() < 1 || level.asInt() > levelCount) {
-        context.refuse(
-            "a king level outside the " + levelCount + " levels of the king's Common rarity",
-            field + "." + ReplayFormat.KING_LEVEL_FIELD + "=" + level);
-      }
-      kingLevels.add(level.asInt());
-      choices.add(NO_EMOTES_CHOICES);
-    }
-    mapping.put(
-        "battle.hbd[i]",
-        "consumed: Standard1v1Battle.addPlayerData, one entry per side in order, each handed over"
-            + " as data that lists "
-            + NO_EMOTES_CHOICES
-            + " choice, as one with no emotes listed; the fields other than "
-            + ReplayFormat.KING_LEVEL_FIELD
-            + " are carried, the emotes, skins, banner and profile, no battle input");
-    mapping.put(
-        "battle.hbd[i]." + ReplayFormat.KING_LEVEL_FIELD,
-        "consumed: the side's king level, counted from 1, 1 to the Common rarity's LevelCount: the"
-            + " level its king row is created at");
-    if (format.playerData().contains(ReplayFormat.COMPETITIVE_LEAGUE_FIELD)) {
-      mapping.put(
-          "battle.hbd[i]." + ReplayFormat.COMPETITIVE_LEAGUE_FIELD,
-          "carried: the player's competitive league, a signed data id of a competitive leagues"
-              + " row (labels, rank and icons), profile presentation; it may be negative and sets"
-              + " no card or tower level");
-    }
-    if (format.playerEvent()) {
-      mapping.put(
-          "battle.hbd[i]." + ReplayFormat.PLAYER_EVENT_FIELD,
-          "carried: the player's state in a seasonal event whose gift pick follows the battle"
-              + " (counters, switches, the event's id, title key and end time), shown on the"
-              + " battle's end screens; no battle input");
-      mapping.put(
-          "battle.hbd[i]." + ReplayFormat.WIN_STREAK_FIELD,
-          "carried: the player's state in a win streak event (the event's id, its title and a"
-              + " second text, its button's file, counters and a switch); no battle input");
-    }
-    if (clanWar) {
-      mapping.put(
-          "battle.hbd[i]." + PICKABLE_DECKS_FIELD,
-          "consumed (clan war Duel only): the decks the player may pick, by index among its four,"
-              + " each once, at least "
-              + BestOfMatch.ROUNDS
-              + ", in any order; absent is all four (BestOfMatch: a pick of a deck not listed is"
-              + " not taken, the timeout takes the first unused deck listed)");
-    }
-    if (format.excludedEvolutions()) {
-      mapping.put(
-          "battle.hbd[i]." + ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD,
-          "consumed: the evolutions excluded from the battle, each a data id of a row the tables"
-              + " hold, carried per side into the match (ScenarioPlan.excludedEvolutions): an"
-              + " evolved Mirror repeats a card whose evolved row its side lists as the card"
-              + " itself, as a Mirror that is not evolved repeats it; no other play reads it, a"
-              + " card's own plays in an evolution slot, the Mirror's included, among them");
-    }
-    return choices;
-  }
-
-  /**
-   * Reads a player data entry's excluded evolutions ({@value
-   * ReplayFormat#EXCLUDED_EVOLUTIONS_FIELD}), when it lists any: each a data id of a row the tables
-   * hold.
-   *
-   * <p>The game's client reads the list in every game mode. Only a Mirror's item reads it in a
-   * Ladder match: an evolved Mirror repeats the last card in its evolved form unless that evolved
-   * row is listed for the Mirror's side, and then repeats the card itself, as a Mirror that is not
-   * evolved does. The list also narrows the cards a draft or pick mode deals, which a Ladder match
-   * does not run. A card's own plays are built as its evolution slot's count gives them whatever
-   * the list says, the Mirror's own too: the replays of client 16.635.1 list the Mirror's evolved
-   * row, and an evolved Mirror is still built evolved.
-   *
-   * @return the rows listed, by name in the order given; empty when the entry lists none
-   */
-  private List<String> excludedEvolutions(JsonNode entry, String field) {
-    JsonNode listed = entry.get(ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD);
-    List<String> rows = new ArrayList<>();
-    if (listed == null) {
-      return rows;
-    }
-    String where = field + "." + ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD;
-    if (!listed.isArray()) {
-      context.refuse("excluded evolutions that are not a list of data ids", where + "=" + listed);
-      return rows;
-    }
-    for (JsonNode id : listed) {
-      Optional<GameRow> row = id.isInt() ? replayRows.find(id.asInt()) : Optional.empty();
-      if (row.isEmpty()) {
-        context.refuse("an excluded evolution of no row the tables hold", where + "=" + listed);
-        continue;
-      }
-      rows.add(row.get().name());
-    }
-    return rows;
-  }
-
-  /**
    * A deck card's level index, its {@code l}, counted from 0 on its rarity's first level. A replay
    * may leave the field out when the index is 0 (the game's own writer skips an int field of value
    * 0), and the game reads a deck card without it at level index 0, the same as a written 0.
@@ -963,54 +776,6 @@ public final class ReplayScenario {
       return value.asInt() & MODELLED_SLOT_FLAGS;
     }
     return value.asInt();
-  }
-
-  /**
-   * The decks a best-of Duel's player may pick ({@value #PICKABLE_DECKS_FIELD}), by index among its
-   * four: all four when its data lists none. Only a clan war Duel's data may list them, each deck
-   * once and at least as many as a series has rounds: a shorter list, which leaves a later round no
-   * deck, and a list on another game mode are held by no recorded battle.
-   *
-   * @return the side's decks it may pick, by index, as listed
-   */
-  private List<Integer> pickableDecks(JsonNode entry, String field) {
-    JsonNode list = entry.get(PICKABLE_DECKS_FIELD);
-    if (list == null) {
-      return BestOfMatch.ALL_DECKS;
-    }
-    String where = field + "." + PICKABLE_DECKS_FIELD + "=" + list;
-    if (!list.isArray()) {
-      context.refuse("a list of the decks a player may pick that is not a list", where);
-      return BestOfMatch.ALL_DECKS;
-    }
-    if (!clanWar) {
-      context.refuse(
-          "the decks a player may pick in a best-of Duel other than a clan war Duel, which no"
-              + " recorded battle holds",
-          where);
-      return BestOfMatch.ALL_DECKS;
-    }
-    List<Integer> decks = new ArrayList<>();
-    for (JsonNode index : list) {
-      if (!index.isInt() || index.asInt() < 0 || index.asInt() >= BestOfMatch.DECKS) {
-        context.refuse("a deck a player may pick that is not one of its four decks", where);
-        return BestOfMatch.ALL_DECKS;
-      }
-      if (decks.contains(index.asInt())) {
-        context.refuse("a deck listed twice among those a player may pick", where);
-        return BestOfMatch.ALL_DECKS;
-      }
-      decks.add(index.asInt());
-    }
-    if (decks.size() < BestOfMatch.ROUNDS) {
-      context.refuse(
-          "fewer decks a player may pick than a series' "
-              + BestOfMatch.ROUNDS
-              + " rounds, which no recorded battle holds",
-          where);
-      return BestOfMatch.ALL_DECKS;
-    }
-    return List.copyOf(decks);
   }
 
   /**
