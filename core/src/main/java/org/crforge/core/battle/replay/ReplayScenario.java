@@ -213,10 +213,26 @@ public final class ReplayScenario {
   static final String WAR_DECK_PICK = "WarDeckPick";
 
   /**
-   * The ids a clan war Duel's {@code wmap} is read with, the two its recorded battles hold. Any
-   * other is refused: the game does not play every map id to the series' end.
+   * The ids a clan war Duel's {@code wmap} is read with: the 25 map items with rewards, rows 3 to
+   * 6, 8 to 14, 16 to 19, 21 to 29 and 31 of table 111. Each is held by a recorded clan war Duel,
+   * ended by a second win or through a tiebreaker, that plays step for step as on any other of
+   * them: the map id does not change the battle. The table is not among those crforge reads, so the
+   * ids are pinned here; a data version that changes the table needs them checked again.
    */
-  static final Set<Integer> CLAN_WAR_MAP_IDS = Set.of(111000005, 111000018);
+  static final Set<Integer> CLAN_WAR_MAP_IDS =
+      Set.of(
+          111000003, 111000004, 111000005, 111000006, 111000008, 111000009, 111000010, 111000011,
+          111000012, 111000013, 111000014, 111000016, 111000017, 111000018, 111000019, 111000021,
+          111000022, 111000023, 111000024, 111000025, 111000026, 111000027, 111000028, 111000029,
+          111000031);
+
+  /**
+   * The ids of the 7 map items with no rewards, rows 0, 1, 2, 7, 15, 20 and 30 of table 111. A clan
+   * war Duel's {@code wmap} naming one is refused: the game does not play such a Duel to the
+   * series' end.
+   */
+  static final Set<Integer> CLAN_WAR_MAP_IDS_WITHOUT_REWARDS =
+      Set.of(111000000, 111000001, 111000002, 111000007, 111000015, 111000020, 111000030);
 
   /** The table whose rows a clan war Duel's {@code cwl} and {@code cwl2} name. */
   static final int CLAN_WAR_LEAGUE_TABLE = 93;

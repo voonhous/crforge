@@ -15,6 +15,7 @@ import static org.crforge.core.battle.replay.ReplayScenario.BEST_OF_GAME;
 import static org.crforge.core.battle.replay.ReplayScenario.CARD_LEVEL_MIN_READ;
 import static org.crforge.core.battle.replay.ReplayScenario.CLAN_WAR_LEAGUE_TABLE;
 import static org.crforge.core.battle.replay.ReplayScenario.CLAN_WAR_MAP_IDS;
+import static org.crforge.core.battle.replay.ReplayScenario.CLAN_WAR_MAP_IDS_WITHOUT_REWARDS;
 import static org.crforge.core.battle.replay.ReplayScenario.COLLECTION;
 import static org.crforge.core.battle.replay.ReplayScenario.DECK_SELECTION;
 import static org.crforge.core.battle.replay.ReplayScenario.EVENT_CARRIED;
@@ -444,9 +445,18 @@ final class BattleHeaderReader {
           : !value.isInt()) {
         context.refuse(
             "the clan war field " + name + " in a shape no recorded clan war Duel holds", where);
+      } else if (name.equals("wmap") && CLAN_WAR_MAP_IDS_WITHOUT_REWARDS.contains(value.asInt())) {
+        // Refused apart from the ids below: the game itself does not play such a Duel to the
+        // series' end, while those name no map item at all.
+        context.refuse(
+            "a clan war Duel's map id of a map item with no rewards, which the game does not play"
+                + " to the series' end",
+            where);
       } else if (name.equals("wmap") && !CLAN_WAR_MAP_IDS.contains(value.asInt())) {
         context.refuse(
-            "a clan war Duel's map id other than " + new TreeSet<>(CLAN_WAR_MAP_IDS), where);
+            "a clan war Duel's map id other than a map item's, which no recorded clan war Duel"
+                + " holds",
+            where);
       } else if (!name.equals("cw")
           && !name.equals("wmap")
           && (value.asInt() / IDS_PER_TABLE != CLAN_WAR_LEAGUE_TABLE
@@ -468,9 +478,10 @@ final class BattleHeaderReader {
               + " no battle input");
       mapping.put(
           "battle.wmap",
-          "carried (clan war Duel only): one of the ids "
-              + new TreeSet<>(CLAN_WAR_MAP_IDS)
-              + ", or none; no battle input");
+          "carried (clan war Duel only): the id of one of the "
+              + CLAN_WAR_MAP_IDS.size()
+              + " map items with rewards (ReplayScenario.CLAN_WAR_MAP_IDS), or none; no battle"
+              + " input");
       for (String name : List.of("cwl", "cwl2")) {
         mapping.put(
             "battle." + name,

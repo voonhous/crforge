@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -335,6 +336,80 @@ class ReplayScenarioBestOfTest {
     assertThat(refusals(tables, scenario))
         .contains("a clan war Duel's map id other than")
         .contains("a clan war Duel's cwl2 other than");
+  }
+
+  /**
+   * The reader's ledger line of a clan war Duel's {@code wmap}. The map items' table is not among
+   * the tables crforge reads, so the tests below write its ids as the reader pins them.
+   */
+  private static final String CLAN_WAR_MAP_READ =
+      "carried (clan war Duel only): the id of one of the 25 map items with rewards"
+          + " (ReplayScenario.CLAN_WAR_MAP_IDS), or none; no battle input";
+
+  /** The clan war Duel of the reader's fixtures with its {@code wmap} set to the given id. */
+  private ObjectNode clanWarOnMap(GameTables tables, int mapId) {
+    ObjectNode scenario = ReaderFixtures.clanWar(tables);
+    ((ObjectNode) scenario.get("battle")).put("wmap", mapId);
+    return scenario;
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel on the map item with rewards of the first and of the last row that has them"
+          + " is read without a refusal, the map id carried with its ledger line")
+  void readsAClanWarDuelOnAnyMapItemWithRewards() throws IOException {
+    GameTables tables = ReaderFixtures.withDuelRow(folder, ReplayScenario.WAR_DECK_PICK);
+    for (int mapId : List.of(111000003, 111000031)) {
+      ObjectNode scenario = clanWarOnMap(tables, mapId);
+      ReplayScenario reader = new ReplayScenario(tables);
+
+      ScenarioPlan plan = reader.translate(scenario);
+
+      assertThat(plan.bestOf()).isTrue();
+      assertThat(reader.mapping()).containsEntry("battle.wmap", CLAN_WAR_MAP_READ);
+      assertThat(new ReplayScenario(tables).survey(scenario)).isEmpty();
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel on a map item with no rewards is refused, naming the reason: the game does"
+          + " not play it to the series' end")
+  void refusesAMapItemWithNoRewards() throws IOException {
+    GameTables tables = ReaderFixtures.withDuelRow(folder, ReplayScenario.WAR_DECK_PICK);
+    ObjectNode scenario = clanWarOnMap(tables, 111000001);
+    String reason =
+        "a clan war Duel's map id of a map item with no rewards, which the game does not play to"
+            + " the series' end";
+
+    assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+        .isInstanceOfSatisfying(
+            UnsupportedScenarioException.class,
+            e -> {
+              assertThat(e.feature()).isEqualTo(reason);
+              assertThat(e.input()).isEqualTo("battle.wmap=111000001");
+            });
+    assertThat(refusals(tables, scenario)).isEqualTo("; " + reason);
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel's map id past the map items' last row, or of another table, is refused,"
+          + " naming the reason: no recorded clan war Duel holds it")
+  void refusesAMapIdOutsideTheMapItems() throws IOException {
+    GameTables tables = ReaderFixtures.withDuelRow(folder, ReplayScenario.WAR_DECK_PICK);
+    int pastTheLastRow = Collections.max(ReplayScenario.CLAN_WAR_MAP_IDS) + 1;
+    int ofAnotherTable = ReplayScenario.CLAN_WAR_LEAGUE_TABLE * ReplayScenario.IDS_PER_TABLE;
+    String reason =
+        "a clan war Duel's map id other than a map item's, which no recorded clan war Duel holds";
+    for (int mapId : List.of(pastTheLastRow, ofAnotherTable)) {
+      ObjectNode scenario = clanWarOnMap(tables, mapId);
+
+      assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining(reason);
+      assertThat(refusals(tables, scenario)).isEqualTo("; " + reason);
+    }
   }
 
   @Test
