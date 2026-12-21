@@ -216,6 +216,7 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `ReplayScenario` | translates a replay into the battle's inputs: each of its fields consumed, pinned or carried |
 | `ReadingContext` | the reader's ledger of what became of each field, the refusals a survey lists, and the checks that feed them: a required field, a pinned value, an unknown field, a refusal |
 | `ReplayRows` | the row of the tables a replay's data id names: any row, a required row, a deck card's row and a player's arena |
+| `RootReader` | the reader of a replay's root, everything outside the battle and the commands: the capture block, the seed, the events, the root pins and known fields, and the input summary, read after both sides' accounts |
 | `ScenarioPlan` | a replay translated into the battle's own inputs: the seed, towers, decks, levels and commands |
 | `ReplayBattle` | the battle a translated replay gives, and the check of each play's item as it runs; a conformance run and the replay viewer build it the same way |
 | `PackedItem` | a play's packed item, the word its player's client builds for it: the bit layout of its fields in one place, read by the reader, the run's item checks and the writer |
