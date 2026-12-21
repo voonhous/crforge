@@ -365,7 +365,7 @@ final class BattleHeaderReader {
    * <p>A {@value ReplayScenario#QUAD_DECK_PICK} Duel's header is read as a Ladder battle's, which
    * is what its recorded battles were given; a clan war Duel's as {@link #CLAN_WAR_HEADER}, with
    * the clan war fields carried ({@link #clanWarFields}) and the decks each player's data lists
-   * ({@link ReplayScenario#pickableDecks}). An event block is refused.
+   * ({@link PlayerDataReader#pickableDecks}). An event block is refused.
    *
    * @param duel the row's kind, with its deck selection
    * @return the header fields pinned for the mode, by field
