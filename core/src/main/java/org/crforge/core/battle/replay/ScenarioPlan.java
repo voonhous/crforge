@@ -44,6 +44,10 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  *     ReplayFormat#EXCLUDED_EVOLUTIONS_FIELD}), by row name in the order its player's data lists
  *     them, empty where it lists none; an evolved Mirror repeats a card whose evolved row its side
  *     lists as the card itself
+ * @param pickDecks for a best-of Duel, each side's four decks of eight cards, by card row name,
+ *     deck after deck, as the scenario gives them; {@link #decks} is then each side's first deck,
+ *     the one its first round plays when the deck pick ends by its timeout. Empty for a Ladder
+ *     match
  */
 public record ScenarioPlan(
     int seed,
@@ -57,7 +61,8 @@ public record ScenarioPlan(
     List<Play> plays,
     List<Ability> abilities,
     int cardLevelMinimum,
-    List<List<String>> excludedEvolutions) {
+    List<List<String>> excludedEvolutions,
+    List<List<String>> pickDecks) {
 
   /** Two sides that list no excluded evolution, as a replay that does not read them gives. */
   public static final List<List<String>> NONE_EXCLUDED = List.of(List.of(), List.of());
@@ -68,6 +73,45 @@ public record ScenarioPlan(
     checkArgument(sides == 2, () -> "excluded evolutions of " + sides + " sides, not two");
     excludedEvolutions =
         List.of(List.copyOf(excludedEvolutions.get(0)), List.copyOf(excludedEvolutions.get(1)));
+    int pickSides = pickDecks.size();
+    checkArgument(
+        pickSides == 0 || pickSides == 2, () -> "pick decks of " + pickSides + " sides, not two");
+    pickDecks = pickDecks.stream().map(List::copyOf).toList();
+  }
+
+  /** A plan of a Ladder match: no pick decks. */
+  public ScenarioPlan(
+      int seed,
+      List<Standard1v1Battle.Towers> towers,
+      List<List<String>> decks,
+      List<int[]> deckLevels,
+      List<int[]> slotFlags,
+      List<int[]> accounts,
+      List<String> arenas,
+      List<Integer> playerDataChoices,
+      List<Play> plays,
+      List<Ability> abilities,
+      int cardLevelMinimum,
+      List<List<String>> excludedEvolutions) {
+    this(
+        seed,
+        towers,
+        decks,
+        deckLevels,
+        slotFlags,
+        accounts,
+        arenas,
+        playerDataChoices,
+        plays,
+        abilities,
+        cardLevelMinimum,
+        excludedEvolutions,
+        List.of());
+  }
+
+  /** Whether the scenario is a best-of Duel, whose players bring four decks each. */
+  public boolean bestOf() {
+    return !pickDecks.isEmpty();
   }
 
   /**
