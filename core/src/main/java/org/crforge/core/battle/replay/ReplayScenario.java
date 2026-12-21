@@ -302,6 +302,50 @@ public final class ReplayScenario {
   static final String QUAD_DECK_PICK = "QuadDeckPick";
 
   /**
+   * The deck selection of a clan war's best-of Duel, CW_Duel_1v1's, whose battle plays the pick as
+   * {@value #QUAD_DECK_PICK}'s, as the recorded clan war Duels hold.
+   */
+  static final String WAR_DECK_PICK = "WarDeckPick";
+
+  /**
+   * The battle header a clan war Duel is established on: game mode type {@value
+   * BestOfMatch#CLAN_WAR_GAME_MODE_TYPE}, whose battle draws twice at the series' end, level cap 0
+   * and trail -1.
+   */
+  private static final Map<String, String> CLAN_WAR_HEADER =
+      Map.of(
+          "gmt", String.valueOf(BestOfMatch.CLAN_WAR_GAME_MODE_TYPE), "lvlcap", "0", "trail", "-1");
+
+  /**
+   * The header fields only a clan war Duel holds: {@code cw}, a block with a prep switch, and
+   * {@code wmap}, {@code cwl} and {@code cwl2}, three data ids. Each is carried: the recorded clan
+   * war Duels play the same with the switch true or false, with other ids and with every one of
+   * them left out.
+   */
+  private static final List<String> CLAN_WAR_FIELDS = List.of("cw", "wmap", "cwl", "cwl2");
+
+  /**
+   * The ids a clan war Duel's {@code wmap} is read with, the two its recorded battles hold. Any
+   * other is refused: the game does not play every map id to the series' end.
+   */
+  static final Set<Integer> CLAN_WAR_MAP_IDS = Set.of(111000005, 111000018);
+
+  /** The table whose rows a clan war Duel's {@code cwl} and {@code cwl2} name. */
+  static final int CLAN_WAR_LEAGUE_TABLE = 93;
+
+  /**
+   * How many rows of {@link #CLAN_WAR_LEAGUE_TABLE} a clan war Duel's {@code cwl} and {@code cwl2}
+   * are read from, from index 0: the recorded battles hold the first and the last.
+   */
+  private static final int CLAN_WAR_LEAGUES = 12;
+
+  /**
+   * The player data field that lists, in a clan war Duel, the decks the player may pick, by index
+   * among its four.
+   */
+  static final String PICKABLE_DECKS_FIELD = "di";
+
+  /**
    * The columns a best-of Duel's row may set differently from the Ladder row beyond {@link
    * #OUTSIDE_THE_MATCH}: the best-of switch and the deck selection, which the Duel plays ({@link
    * BestOfMatch}); the icon, the text ids and whether trophies are shown, which are presentation;
@@ -481,6 +525,17 @@ public final class ReplayScenario {
   /** Whether the scenario's game mode is a best-of Duel ({@link #bestOfMode}). */
   private boolean bestOf;
 
+  /**
+   * Whether the scenario's game mode is a clan war Duel, a best-of Duel of {@value #WAR_DECK_PICK}.
+   */
+  private boolean clanWar;
+
+  /**
+   * In a best-of Duel, each side's decks it may pick, by index, as its player's data lists them
+   * ({@link #pickableDecks}); else empty.
+   */
+  private final List<List<Integer>> pickableDecks = new ArrayList<>();
+
   /** The refusals a survey has met, or null outside a survey, when a refusal is thrown. */
   private List<Refusal> refusals;
 
@@ -615,6 +670,7 @@ public final class ReplayScenario {
                 "location",
                 "hbd")));
     Map<String, String> modeHeader = gameMode(battle);
+    clanWarFields(battle);
     location(battle);
     JsonNode event = format.ladderEvents() ? battle.get(ReplayFormat.EVENT_FIELD) : null;
     if (event != null) {
@@ -641,7 +697,12 @@ public final class ReplayScenario {
     format
         .battleCarried()
         .forEach((field, what) -> mapping.put("battle." + field, "carried: " + what));
+    pickableDecks.clear();
     List<Integer> playerDataChoices = playerData(battle);
+    if (bestOf && pickableDecks.isEmpty()) {
+      // A format whose player data holds no list: every deck may be picked.
+      pickableDecks.addAll(List.of(BestOfMatch.ALL_DECKS, BestOfMatch.ALL_DECKS));
+    }
 
     List<List<String>> decks = new ArrayList<>();
     List<int[]> deckLevels = new ArrayList<>();
@@ -782,8 +843,8 @@ public final class ReplayScenario {
       mapping.put(
           "cmd[i].c.didx",
           "consumed (deck pick only): the index of the deck picked among the side's four,"
-              + " Standard1v1Battle.pickDeck's index, run as given: one outside the four is taken"
-              + " by nothing, as the game takes it");
+              + " Standard1v1Battle.pickDeck's index, run as given: one outside the four, or one"
+              + " its player's data does not list, is taken by nothing, as the game takes it");
     }
     mapping.put(
         "cmd[i].c.t",
@@ -868,7 +929,9 @@ public final class ReplayScenario {
         excludedEvolutions.isEmpty() ? ScenarioPlan.NONE_EXCLUDED : List.copyOf(excludedEvolutions),
         pickDecks,
         pickSlotFlags,
-        picks);
+        picks,
+        bestOf ? Integer.parseInt(modeHeader.get("gmt")) : BestOfMatch.LADDER_GAME_MODE_TYPE,
+        List.copyOf(pickableDecks));
   }
 
   /**
@@ -998,6 +1061,7 @@ public final class ReplayScenario {
       JsonNode entry = entries.get(side);
       String field = "battle.hbd[" + side + "]";
       List<String> known = new ArrayList<>(format.playerData());
+      if (bestOf) known.add(PICKABLE_DECKS_FIELD);
       if (format.excludedEvolutions()) known.add(ReplayFormat.EXCLUDED_EVOLUTIONS_FIELD);
       if (format.playerEvent()) known.addAll(ReplayFormat.PLAYER_EVENT_BLOCKS.keySet());
       onlyFields(
@@ -1010,6 +1074,9 @@ public final class ReplayScenario {
               });
       if (format.excludedEvolutions()) {
         excludedEvolutions.add(excludedEvolutions(entry, field));
+      }
+      if (bestOf) {
+        pickableDecks.add(pickableDecks(entry, field));
       }
       // An event block is carried, never read: only its shape and its fields' names are checked.
       ReplayFormat.PLAYER_EVENT_BLOCKS.forEach(
@@ -1065,6 +1132,15 @@ public final class ReplayScenario {
           "battle.hbd[i]." + ReplayFormat.WIN_STREAK_FIELD,
           "carried: the player's state in a win streak event (the event's id, its title and a"
               + " second text, its button's file, counters and a switch); no battle input");
+    }
+    if (clanWar) {
+      mapping.put(
+          "battle.hbd[i]." + PICKABLE_DECKS_FIELD,
+          "consumed (clan war Duel only): the decks the player may pick, by index among its four,"
+              + " each once, at least "
+              + BestOfMatch.ROUNDS
+              + ", in any order; absent is all four (BestOfMatch: a pick of a deck not listed is"
+              + " not taken, the timeout takes the first unused deck listed)");
     }
     if (format.excludedEvolutions()) {
       mapping.put(
@@ -1160,6 +1236,7 @@ public final class ReplayScenario {
   private Map<String, String> gameMode(JsonNode battle) {
     friendlyLevel = 0;
     bestOf = false;
+    clanWar = false;
     GameRow mode = row(required(battle, "gamemode").asInt(), "battle.gamemode");
     mapping.put(
         "battle.gamemode",
@@ -1237,28 +1314,33 @@ public final class ReplayScenario {
 
   /**
    * A best-of Duel's game mode ({@link BestOfMatch}): a row with {@value #BEST_OF_GAME} whose deck
-   * selection is {@value #QUAD_DECK_PICK}, and whose every other column is the Ladder row's but
-   * those of {@link #OUTSIDE_THE_MATCH} and {@link #BEST_OF_OUTSIDE_THE_MATCH}, under the Ladder
-   * row's card level adjustment or {@value #FRIENDLY}, which sets {@link #friendlyLevel}. A best-of
-   * row of another deck selection, such as a clan war's pick, is refused, and so is a column the
-   * Duel does not model.
+   * selection is {@value #QUAD_DECK_PICK} or a clan war's {@value #WAR_DECK_PICK}, which plays as
+   * it, and whose every other column is the Ladder row's but those of {@link #OUTSIDE_THE_MATCH}
+   * and {@link #BEST_OF_OUTSIDE_THE_MATCH}, under the Ladder row's card level adjustment or {@value
+   * #FRIENDLY}, which sets {@link #friendlyLevel}. A best-of row of another deck selection is
+   * refused, and so is a column the Duel does not model.
    *
-   * <p>No replay of a Duel is established: the battle header is read as a Ladder battle's, which is
-   * what the recorded Duels were given, and an event block is refused.
+   * <p>A {@value #QUAD_DECK_PICK} Duel's header is read as a Ladder battle's, which is what its
+   * recorded battles were given; a clan war Duel's as {@link #CLAN_WAR_HEADER}, with the clan war
+   * fields carried ({@link #clanWarFields}) and the decks each player's data lists ({@link
+   * #pickableDecks}). An event block is refused.
    *
    * @return the header fields pinned for the mode, by field
    */
   private Map<String, String> bestOfMode(GameRow mode, JsonNode battle) {
     String input = "battle.gamemode=" + battle.get("gamemode");
     String selection = mode.string(DECK_SELECTION);
-    if (!QUAD_DECK_PICK.equals(selection)) {
+    clanWar = WAR_DECK_PICK.equals(selection);
+    if (!QUAD_DECK_PICK.equals(selection) && !clanWar) {
       refuse(
           "the best-of game mode "
               + mode.name()
               + ", whose deck selection "
               + selection
               + " is not modelled: only "
-              + QUAD_DECK_PICK,
+              + QUAD_DECK_PICK
+              + " and "
+              + WAR_DECK_PICK,
           input);
     }
     Set<String> outside = new TreeSet<>(OUTSIDE_THE_MATCH);
@@ -1285,11 +1367,123 @@ public final class ReplayScenario {
             + BEST_OF_GAME
             + " with the deck selection "
             + QUAD_DECK_PICK
-            + ", the Ladder row's in every battle column, under the Ladder card level"
-            + " adjustment or "
+            + " or "
+            + WAR_DECK_PICK
+            + ", which plays as it, the Ladder row's in every battle column, under the Ladder card"
+            + " level adjustment or "
             + FRIENDLY
-            + "; the header read as a Ladder battle's, no Duel replay being established");
-    return LADDER_HEADER;
+            + "; the header read as a Ladder battle's, or a clan war Duel's as gmt "
+            + BestOfMatch.CLAN_WAR_GAME_MODE_TYPE
+            + ", lvlcap 0 and trail -1");
+    return clanWar ? CLAN_WAR_HEADER : LADDER_HEADER;
+  }
+
+  /**
+   * The decks a best-of Duel's player may pick ({@value #PICKABLE_DECKS_FIELD}), by index among its
+   * four: all four when its data lists none. Only a clan war Duel's data may list them, each deck
+   * once and at least as many as a series has rounds: a shorter list, which leaves a later round no
+   * deck, and a list on another game mode are held by no recorded battle.
+   *
+   * @return the side's decks it may pick, by index, as listed
+   */
+  private List<Integer> pickableDecks(JsonNode entry, String field) {
+    JsonNode list = entry.get(PICKABLE_DECKS_FIELD);
+    if (list == null) {
+      return BestOfMatch.ALL_DECKS;
+    }
+    String where = field + "." + PICKABLE_DECKS_FIELD + "=" + list;
+    if (!list.isArray()) {
+      refuse("a list of the decks a player may pick that is not a list", where);
+      return BestOfMatch.ALL_DECKS;
+    }
+    if (!clanWar) {
+      refuse(
+          "the decks a player may pick in a best-of Duel other than a clan war Duel, which no"
+              + " recorded battle holds",
+          where);
+      return BestOfMatch.ALL_DECKS;
+    }
+    List<Integer> decks = new ArrayList<>();
+    for (JsonNode index : list) {
+      if (!index.isInt() || index.asInt() < 0 || index.asInt() >= BestOfMatch.DECKS) {
+        refuse("a deck a player may pick that is not one of its four decks", where);
+        return BestOfMatch.ALL_DECKS;
+      }
+      if (decks.contains(index.asInt())) {
+        refuse("a deck listed twice among those a player may pick", where);
+        return BestOfMatch.ALL_DECKS;
+      }
+      decks.add(index.asInt());
+    }
+    if (decks.size() < BestOfMatch.ROUNDS) {
+      refuse(
+          "fewer decks a player may pick than a series' "
+              + BestOfMatch.ROUNDS
+              + " rounds, which no recorded battle holds",
+          where);
+      return BestOfMatch.ALL_DECKS;
+    }
+    return List.copyOf(decks);
+  }
+
+  /**
+   * The header fields only a clan war Duel holds ({@link #CLAN_WAR_FIELDS}): in a clan war Duel
+   * each is carried, present or not; on any other game mode each is refused, no recorded battle
+   * holding it there.
+   */
+  private void clanWarFields(JsonNode battle) {
+    for (String name : CLAN_WAR_FIELDS) {
+      JsonNode value = battle.get(name);
+      if (value == null) {
+        continue;
+      }
+      String where = "battle." + name + "=" + value;
+      if (!clanWar) {
+        refuse(
+            "the clan war field "
+                + name
+                + " on a game mode other than a clan war Duel, which no recorded battle holds",
+            where);
+      } else if (name.equals("cw")
+          ? !value.isObject() || !value.path("prep").isBoolean() || value.size() != 1
+          : !value.isInt()) {
+        refuse("the clan war field " + name + " in a shape no recorded clan war Duel holds", where);
+      } else if (name.equals("wmap") && !CLAN_WAR_MAP_IDS.contains(value.asInt())) {
+        refuse("a clan war Duel's map id other than " + new TreeSet<>(CLAN_WAR_MAP_IDS), where);
+      } else if (!name.equals("cw")
+          && !name.equals("wmap")
+          && (value.asInt() / IDS_PER_TABLE != CLAN_WAR_LEAGUE_TABLE
+              || value.asInt() % IDS_PER_TABLE >= CLAN_WAR_LEAGUES)) {
+        refuse(
+            "a clan war Duel's "
+                + name
+                + " other than one of the first "
+                + CLAN_WAR_LEAGUES
+                + " rows of table "
+                + CLAN_WAR_LEAGUE_TABLE,
+            where);
+      }
+    }
+    if (clanWar) {
+      mapping.put(
+          "battle.cw",
+          "carried (clan war Duel only): a block with its prep switch, true or false, or no block;"
+              + " no battle input");
+      mapping.put(
+          "battle.wmap",
+          "carried (clan war Duel only): one of the ids "
+              + new TreeSet<>(CLAN_WAR_MAP_IDS)
+              + ", or none; no battle input");
+      for (String name : List.of("cwl", "cwl2")) {
+        mapping.put(
+            "battle." + name,
+            "carried (clan war Duel only): a data id of one of the first "
+                + CLAN_WAR_LEAGUES
+                + " rows of table "
+                + CLAN_WAR_LEAGUE_TABLE
+                + ", or none; no battle input");
+      }
+    }
   }
 
   /**
@@ -1387,11 +1581,13 @@ public final class ReplayScenario {
   }
 
   /**
-   * The format's carried battle header fields, and the fields a format that reads Ladder battles
-   * under an event adds: the event block and the card level minimum.
+   * The format's carried battle header fields, the fields a format that reads Ladder battles under
+   * an event adds: the event block and the card level minimum, and the clan war fields, which only
+   * a clan war Duel may hold ({@link #clanWarFields}).
    */
   private List<String> battleFieldsBeyondThePins() {
     List<String> fields = new ArrayList<>(format.battleCarried().keySet());
+    fields.addAll(CLAN_WAR_FIELDS);
     if (format.ladderEvents()) {
       fields.add(ReplayFormat.EVENT_FIELD);
       fields.add(ReplayFormat.CARD_LEVEL_MIN_FIELD);

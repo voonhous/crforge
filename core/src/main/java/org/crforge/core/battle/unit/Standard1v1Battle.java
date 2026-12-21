@@ -747,6 +747,43 @@ public class Standard1v1Battle {
       int playerWord1,
       int[] flags0,
       int[] flags1) {
+    return startBestOfMatch(
+        decks0,
+        decks1,
+        playerWord0,
+        playerWord1,
+        flags0,
+        flags1,
+        BestOfMatch.LADDER_GAME_MODE_TYPE,
+        List.of(BestOfMatch.ALL_DECKS, BestOfMatch.ALL_DECKS));
+  }
+
+  /**
+   * Plays the battle as a best-of Duel whose decks mark their evolution and hero slots ({@link
+   * #startBestOfMatch(List, List, int, int, int[], int[])}), on a header's game mode type and with
+   * the decks each player's data lists as the ones it may pick, as a clan war Duel's do.
+   *
+   * @param decks0 side 0's four decks, by card row name, deck after deck
+   * @param decks1 side 1's four decks, by card row name, deck after deck
+   * @param playerWord0 side 0's word, added to its shuffles' draws
+   * @param playerWord1 side 1's word, added to its shuffles' draws
+   * @param flags0 side 0's slot flags over its four decks, by the card's index among them
+   * @param flags1 side 1's slot flags over its four decks, by the card's index among them
+   * @param gameModeType the game mode type of the battle's header ({@link
+   *     BestOfMatch#CLAN_WAR_GAME_MODE_TYPE})
+   * @param pickableDecks each side's decks it may pick, by index ({@link BestOfMatch#ALL_DECKS} for
+   *     all)
+   * @return the round, the match the battle plays from the pick's end
+   */
+  public LadderMatch startBestOfMatch(
+      List<String> decks0,
+      List<String> decks1,
+      int playerWord0,
+      int playerWord1,
+      int[] flags0,
+      int[] flags1,
+      int gameModeType,
+      List<List<Integer>> pickableDecks) {
     checkState(match == null, "the battle is already played as a match");
     checkState(
         world.getHolder().entities().stream()
@@ -789,7 +826,13 @@ public class Standard1v1Battle {
     return begin(
         round,
         new BestOfMatch(
-            world.getRecords(), round, List.of(decks0, decks1), List.of(flags0, flags1), arena),
+            world.getRecords(),
+            round,
+            List.of(decks0, decks1),
+            List.of(flags0, flags1),
+            gameModeType,
+            pickableDecks,
+            arena),
         playerWord0,
         playerWord1);
   }
@@ -2009,8 +2052,8 @@ public class Standard1v1Battle {
 
   /**
    * Refuses a play of a card its side's deck does not hold as the play runs: in a best-of Duel, a
-   * card of another of the player's decks than the one the round plays, which only a deck picked by
-   * a player's command would play. A Ladder match's plays are all of its deck.
+   * card of another of the player's decks than the one the round plays, which no recorded battle
+   * holds. A Ladder match's plays are all of its deck.
    */
   private void checkInRoundDeck(int side, String card, String name) {
     if (!match.holds(side, card)) {
@@ -2020,7 +2063,7 @@ public class Standard1v1Battle {
               + card
               + ", which is not in the deck side "
               + side
-              + " plays in this round: a deck picked by a player's command is not modelled");
+              + " plays in this round, which no recorded battle holds");
     }
   }
 

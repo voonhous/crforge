@@ -184,12 +184,157 @@ class ReplayScenarioBestOfTest {
   @Test
   @DisplayName("a best-of row of another deck selection is refused, naming it")
   void refusesAnotherDeckSelection() throws IOException {
-    GameTables tables =
-        withDuelRow(columns -> columns.put(ReplayScenario.DECK_SELECTION, "WarDeckPick"));
+    GameTables tables = withDuelRow(columns -> columns.put(ReplayScenario.DECK_SELECTION, "Pick"));
 
     assertThatThrownBy(() -> new ReplayScenario(tables).translate(duel(tables)))
         .isInstanceOf(UnsupportedScenarioException.class)
-        .hasMessageContaining("deck selection WarDeckPick");
+        .hasMessageContaining("deck selection Pick");
+  }
+
+  /** The tables with the written best-of row on a clan war's deck selection. */
+  private GameTables withClanWarRow() throws IOException {
+    return withDuelRow(
+        columns -> columns.put(ReplayScenario.DECK_SELECTION, ReplayScenario.WAR_DECK_PICK));
+  }
+
+  /**
+   * The Duel scenario with a clan war Duel's header: its game mode type, trail -1 and the clan war
+   * fields, a valid id in each.
+   */
+  private static ObjectNode clanWar(GameTables tables) {
+    ObjectNode scenario = duel(tables);
+    ObjectNode battle = (ObjectNode) scenario.get("battle");
+    battle.put("gmt", BestOfMatch.CLAN_WAR_GAME_MODE_TYPE);
+    battle.put("trail", -1);
+    battle.putObject("cw").put("prep", false);
+    battle.put("wmap", ReplayScenario.CLAN_WAR_MAP_IDS.iterator().next());
+    int league = ReplayScenario.CLAN_WAR_LEAGUE_TABLE * ReplayScenario.IDS_PER_TABLE;
+    battle.put("cwl", league);
+    battle.put("cwl2", league + 1);
+    return scenario;
+  }
+
+  /** Gives a side's player data the decks it may pick. */
+  private static void putPickable(ObjectNode scenario, int side, int... decks) {
+    ArrayNode list = ((ObjectNode) scenario.at("/battle/hbd/" + side)).putArray("di");
+    for (int deck : decks) {
+      list.add(deck);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel is read as a best-of Duel on its header's game mode type, with the clan war"
+          + " fields carried, or left out, and the decks each player's data lists as the ones it may"
+          + " pick, all four where it lists none")
+  void readsAClanWarDuel() throws IOException {
+    GameTables tables = withClanWarRow();
+    ObjectNode scenario = clanWar(tables);
+    putPickable(scenario, 0, 3, 0, 1);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    assertThat(plan.bestOf()).isTrue();
+    assertThat(plan.gameModeType()).isEqualTo(BestOfMatch.CLAN_WAR_GAME_MODE_TYPE);
+    assertThat(plan.pickableDecks()).containsExactly(List.of(3, 0, 1), BestOfMatch.ALL_DECKS);
+    assertThat(new ReplayScenario(tables).survey(scenario)).isEmpty();
+    for (String field : List.of("cw", "wmap", "cwl", "cwl2")) {
+      ((ObjectNode) scenario.get("battle")).remove(field);
+    }
+    assertThat(new ReplayScenario(tables).survey(scenario)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a Duel on the Ladder header is read on its game mode type with every deck pickable")
+  void readsTheHeadersGameModeType() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(duel(tables));
+
+    assertThat(plan.gameModeType()).isEqualTo(BestOfMatch.LADDER_GAME_MODE_TYPE);
+    assertThat(plan.pickableDecks()).containsExactly(BestOfMatch.ALL_DECKS, BestOfMatch.ALL_DECKS);
+  }
+
+  /** The refusals' features a survey of a scenario lists, joined. */
+  private static String refusals(GameTables tables, ObjectNode scenario) {
+    return new ReplayScenario(tables)
+        .survey(scenario).stream()
+            .map(ReplayScenario.Refusal::feature)
+            .reduce("", (a, b) -> a + "; " + b);
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel on the Ladder header's game mode type is refused, naming the type its row is"
+          + " established on")
+  void refusesAClanWarDuelOnTheLadderType() throws IOException {
+    GameTables tables = withClanWarRow();
+    ObjectNode scenario = clanWar(tables);
+    ((ObjectNode) scenario.get("battle")).put("gmt", BestOfMatch.LADDER_GAME_MODE_TYPE);
+
+    assertThat(refusals(tables, scenario))
+        .contains("gmt other than " + BestOfMatch.CLAN_WAR_GAME_MODE_TYPE);
+  }
+
+  @Test
+  @DisplayName(
+      "a Duel of the quad deck pick on the clan war Duel's game mode type is refused, naming the"
+          + " type its row is established on")
+  void refusesADuelOnTheClanWarType() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    ((ObjectNode) scenario.get("battle")).put("gmt", BestOfMatch.CLAN_WAR_GAME_MODE_TYPE);
+
+    assertThat(refusals(tables, scenario))
+        .contains("gmt other than " + BestOfMatch.LADDER_GAME_MODE_TYPE);
+  }
+
+  @Test
+  @DisplayName(
+      "the clan war fields and the decks a player may pick are refused on a Duel other than a"
+          + " clan war Duel, no recorded battle holding them there")
+  void refusesTheClanWarFieldsOnAnotherDuel() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    ((ObjectNode) scenario.get("battle")).putObject("cw").put("prep", false);
+    putPickable(scenario, 1, 0, 1, 2);
+
+    assertThat(refusals(tables, scenario))
+        .contains("the clan war field cw on a game mode other than a clan war Duel")
+        .contains("the decks a player may pick in a best-of Duel other than a clan war Duel");
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel's decks a player may pick are refused when they are fewer than a series'"
+          + " rounds, name a deck twice or one outside the four")
+  void refusesPickableDecksNoRecordingHolds() throws IOException {
+    GameTables tables = withClanWarRow();
+    for (int[] decks : List.of(new int[] {0, 1}, new int[] {0, 0, 1}, new int[] {0, 1, 4})) {
+      ObjectNode scenario = clanWar(tables);
+      putPickable(scenario, 1, decks);
+
+      assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+          .isInstanceOf(UnsupportedScenarioException.class)
+          .hasMessageContaining("a player may pick");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "a clan war Duel's map id other than those recorded, and a league id outside its table's"
+          + " recorded rows, are refused")
+  void refusesClanWarIdsNoRecordingHolds() throws IOException {
+    GameTables tables = withClanWarRow();
+    ObjectNode scenario = clanWar(tables);
+    ((ObjectNode) scenario.get("battle"))
+        .put("wmap", ReplayScenario.CLAN_WAR_MAP_IDS.iterator().next() + 1000);
+    ((ObjectNode) scenario.get("battle"))
+        .put("cwl2", (ReplayScenario.CLAN_WAR_LEAGUE_TABLE + 1) * ReplayScenario.IDS_PER_TABLE);
+
+    assertThat(refusals(tables, scenario))
+        .contains("a clan war Duel's map id other than")
+        .contains("a clan war Duel's cwl2 other than");
   }
 
   @Test

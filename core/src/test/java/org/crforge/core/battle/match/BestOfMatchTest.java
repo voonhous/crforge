@@ -825,4 +825,136 @@ class BestOfMatchTest {
       }
     }
   }
+
+  /** A Duel of {@link #fourDistinctDecks()} on a header's game mode type and pickable decks. */
+  private static Standard1v1Battle clanWarDuel(
+      GameTables tables, int gameModeType, List<Integer> pickable0, List<Integer> pickable1) {
+    Standard1v1Battle.Towers towers =
+        new Standard1v1Battle.Towers(Standard1v1Battle.PRINCESS_TOWERS, LEVEL, LEVEL);
+    Standard1v1Battle battle = new Standard1v1Battle(tables, List.of(towers, towers), true, true);
+    battle.getWorld().seed(1);
+    int cards = BestOfMatch.DECKS * BestOfMatch.DECK_SIZE;
+    battle.startBestOfMatch(
+        fourDistinctDecks(),
+        fourDistinctDecks(),
+        WORD0,
+        WORD1,
+        new int[cards],
+        new int[cards],
+        gameModeType,
+        List.of(pickable0, pickable1));
+    return battle;
+  }
+
+  /** Plays two rounds each won by side 0 by a fallen king; returns the second's deciding step. */
+  private static int secondWin(Standard1v1Battle duel) {
+    fellKingAfterThePick(duel, 1);
+    stepToTheDecision(duel);
+    fellKingAfterThePick(duel, 1);
+    return stepToTheDecision(duel);
+  }
+
+  @Test
+  @DisplayName(
+      "a battle on the clan war Duel's game mode type draws twice from the battle's random source"
+          + " in the step that ends the series, and nowhere else; on the Ladder header's game mode"
+          + " type it draws nothing there")
+  void theClanWarSeriesEndDrawsTwice() {
+    GameTables tables = GameData.tables();
+    Standard1v1Battle clanWar =
+        clanWarDuel(
+            tables,
+            BestOfMatch.CLAN_WAR_GAME_MODE_TYPE,
+            BestOfMatch.ALL_DECKS,
+            BestOfMatch.ALL_DECKS);
+    Standard1v1Battle party =
+        clanWarDuel(
+            tables,
+            BestOfMatch.LADDER_GAME_MODE_TYPE,
+            BestOfMatch.ALL_DECKS,
+            BestOfMatch.ALL_DECKS);
+    int decision = secondWin(clanWar);
+    assertThat(secondWin(party)).isEqualTo(decision);
+    stepTo(clanWar, decision + 51);
+    stepTo(party, decision + 51);
+    assertThat(clanWar.getWorld().getRandom().getState())
+        .isEqualTo(party.getWorld().getRandom().getState());
+    assertThat(mode(clanWar).isSeriesOver()).isFalse();
+
+    steps(clanWar, 1);
+    steps(party, 1);
+
+    assertThat(mode(clanWar).isSeriesOver()).isTrue();
+    assertThat(mode(party).isSeriesOver()).isTrue();
+    BattleRandom expected = new BattleRandom(party.getWorld().getRandom().getState());
+    expected.next(LadderMatch.FINISH_DRAW_RANGE);
+    expected.next(LadderMatch.FINISH_DRAW_RANGE);
+    assertThat(clanWar.getWorld().getRandom().getState()).isEqualTo(expected.getState());
+    int state = clanWar.getWorld().getRandom().getState();
+    steps(clanWar, 5);
+    assertThat(clanWar.getWorld().getRandom().getState()).isEqualTo(state);
+  }
+
+  @Test
+  @DisplayName(
+      "a side whose data lists the decks it may pick has a pick of another deck not taken, its"
+          + " pick running on to the timeout, which takes the side's first unused deck it lists,"
+          + " in this round and the next")
+  void aPickOutsideTheListedDecksIsNotTaken() {
+    Standard1v1Battle duel =
+        clanWarDuel(
+            GameData.tables(),
+            BestOfMatch.CLAN_WAR_GAME_MODE_TYPE,
+            List.of(3, 1, 2),
+            List.of(0, 2, 3));
+    pick(duel, 5, 0, 0);
+    stepTo(duel, 5 + Standard1v1Battle.PLAY_DELAY_TICKS + 1);
+    assertThat(towers(duel)).hasSize(2);
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+
+    int pickEnd = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, pickEnd + 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(mode(duel).getPickEndTick()).isEqualTo(pickEnd);
+    assertThat(held(duel, 0)).isEqualTo("Fireball");
+    assertThat(held(duel, 1)).isEqualTo("Arrows");
+
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+    pick(duel, decision + 81, 1, 1);
+    stepTo(duel, decision + 80 + pickEnd + 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(held(duel, 0)).isEqualTo("Archer");
+    assertThat(held(duel, 1)).isEqualTo("Archer");
+  }
+
+  @Test
+  @DisplayName(
+      "pickable decks that name a deck twice, one outside the four or fewer than a series' rounds"
+          + " are refused")
+  void refusesPickableDecksNoSeriesCanUse() {
+    for (List<Integer> pickable : List.of(List.of(0, 1), List.of(0, 0, 1), List.of(0, 1, 4))) {
+      Standard1v1Battle.Towers towers =
+          new Standard1v1Battle.Towers(Standard1v1Battle.PRINCESS_TOWERS, LEVEL, LEVEL);
+      Standard1v1Battle battle =
+          new Standard1v1Battle(GameData.tables(), List.of(towers, towers), true, true);
+      int cards = BestOfMatch.DECKS * BestOfMatch.DECK_SIZE;
+
+      assertThatThrownBy(
+              () ->
+                  battle.startBestOfMatch(
+                      fourDistinctDecks(),
+                      fourDistinctDecks(),
+                      WORD0,
+                      WORD1,
+                      new int[cards],
+                      new int[cards],
+                      BestOfMatch.CLAN_WAR_GAME_MODE_TYPE,
+                      List.of(BestOfMatch.ALL_DECKS, pickable)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("pickable decks");
+    }
+  }
 }
