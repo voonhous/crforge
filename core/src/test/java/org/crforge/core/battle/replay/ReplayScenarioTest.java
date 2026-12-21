@@ -9,6 +9,7 @@ package org.crforge.core.battle.replay;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -43,6 +44,63 @@ class ReplayScenarioTest {
           .isInstanceOf(UnsupportedScenarioException.class)
           .hasMessageContaining("battle.hbd[0]." + name);
     }
+  }
+
+  /**
+   * A knight whose side 0 player data holds the two client 17 sentinels at the given values,
+   * rgptwhr written first, so the order they are read in is the reader's, not the replay's.
+   */
+  private static ObjectNode withPlayerSentinels(int rgptwhl, int rgptwhr) {
+    ObjectNode scenario = fit(Scenarios.knight());
+    var entry = (ObjectNode) scenario.path("battle").path("hbd").get(0);
+    entry.put("rgptwhr", rgptwhr);
+    entry.put("rgptwhl", rgptwhl);
+    return scenario;
+  }
+
+  @Test
+  void readsTheTwoClient17PlayerSentinelsInNameOrder() {
+    assumeTrue(GameVersions.CLIENT_17_456_DATA.contains(tables.version()));
+    var mapping = new ReplayScenario(tables);
+    mapping.translate(withPlayerSentinels(-1, -1));
+
+    assertThat(mapping.mapping().keySet())
+        .filteredOn(key -> key.contains("rgptwh"))
+        .containsExactly("battle.hbd[0].rgptwhl", "battle.hbd[0].rgptwhr");
+  }
+
+  @Test
+  void refusesTheFirstClient17PlayerSentinelInNameOrderWhenBothAreWrong() {
+    assumeTrue(GameVersions.CLIENT_17_456_DATA.contains(tables.version()));
+    ObjectNode scenario = withPlayerSentinels(0, 0);
+
+    assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageEndingWith(": battle.hbd[0].rgptwhl=0");
+    assertThat(new ReplayScenario(tables).survey(scenario))
+        .extracting(ReplayScenario.Refusal::input)
+        .containsExactly("battle.hbd[0].rgptwhl=0", "battle.hbd[0].rgptwhr=0");
+  }
+
+  @Test
+  void keepsTheFirstClient17PlayerSentinelsLedgerLineWhenTheSecondIsRefused() {
+    assumeTrue(GameVersions.CLIENT_17_456_DATA.contains(tables.version()));
+    var mapping = new ReplayScenario(tables);
+
+    assertThatThrownBy(() -> mapping.translate(withPlayerSentinels(-1, 0)))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageEndingWith(": battle.hbd[0].rgptwhr=0");
+    assertThat(mapping.mapping()).containsEntry("battle.hbd[0].rgptwhl", "pinned: -1");
+  }
+
+  @Test
+  void listsTheModesPlayedAsLadderInNameOrderInTheGameModeLedger() {
+    var mapping = new ReplayScenario(tables);
+    mapping.translate(fit(Scenarios.knight()));
+
+    // The two Path of Legends rows the reader plays as Ladder, in name order.
+    assertThat(mapping.mapping().get("battle.gamemode"))
+        .contains("a mode played as it: Ranked1v1_NewArena, Ranked1v1_NewArena2, each pinning");
   }
 
   @Test

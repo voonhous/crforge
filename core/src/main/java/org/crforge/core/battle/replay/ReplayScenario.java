@@ -1243,7 +1243,7 @@ public final class ReplayScenario {
         "consumed: the game mode row, "
             + LadderMatch.GAME_MODE
             + " or a mode played as it: "
-            + String.join(", ", PLAYED_AS_LADDER.keySet())
+            + String.join(", ", new TreeSet<>(PLAYED_AS_LADDER.keySet()))
             + ", each pinning gmt, lvlcap and trail to its own values, or under an event "
             + String.join(", ", new TreeSet<>(PLAYED_UNDER_AN_EVENT.keySet()))
             + ", each pinning tps to its own value");
