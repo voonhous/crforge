@@ -978,22 +978,32 @@ public final class LadderMatch implements BattleMode {
    */
   void dealAgain(List<List<String>> decks) {
     for (int side = 0; side < 2; side++) {
-      List<MatchCard> deck = new ArrayList<>();
-      for (String name : decks.get(side)) {
-        deck.add(world.getRecords().matchCard(name));
-      }
-      sides.get(side).replaceDeck(deck);
+      dealAgain(side, decks.get(side));
     }
-    for (int side = 0; side < 2; side++) {
-      MatchSide matchSide = sides.get(side);
-      int draw = world.getRandom().next(SHUFFLE_BOUND);
-      shuffleDraws[side] = draw;
-      matchSide.getHand().deal(DeckShuffle.order(matchSide.deck(), draw + playerWords[side]));
+  }
+
+  /**
+   * Deals one side's deck again from another deck of as many cards, as a best-of round's deck pick
+   * ends for that side on the deck it takes: the side holds that deck from now on, and its hand is
+   * dealt from it with one draw of the battle's random source, as {@link #dealAgain()}. The side's
+   * towers are looked up again from then, since the round places its princess towers after this
+   * deal ({@link BestOfMatch}).
+   *
+   * @param side 0 or 1
+   * @param deck the side's deck from now on, by card row name
+   */
+  void dealAgain(int side, List<String> deck) {
+    List<MatchCard> cards = new ArrayList<>();
+    for (String name : deck) {
+      cards.add(world.getRecords().matchCard(name));
     }
-    kings[0] = null;
-    kings[1] = null;
-    listedPrincessTowers[0] = null;
-    listedPrincessTowers[1] = null;
+    MatchSide matchSide = sides.get(side);
+    matchSide.replaceDeck(cards);
+    int draw = world.getRandom().next(SHUFFLE_BOUND);
+    shuffleDraws[side] = draw;
+    matchSide.getHand().deal(DeckShuffle.order(matchSide.deck(), draw + playerWords[side]));
+    kings[side] = null;
+    listedPrincessTowers[side] = null;
   }
 
   /**

@@ -263,35 +263,47 @@ public class Standard1v1Battle {
    * @return each side's king, where placed
    */
   private TowerEntity[] placeTowers(GameTables tables, Predicate<UnitData> placed) {
-    TileMap tileMap = world.getTileMap();
     TowerEntity[] kings = new TowerEntity[2];
     for (int side : new int[] {WorldEntity.SIDE_BOTTOM, WorldEntity.SIDE_TOP}) {
-      Towers towers = this.towers.get(side);
-      List<SpawnObject> objects = spawnObjects(tables.table(SPAWN_GROUPS).row(towers.spawnGroup()));
-      for (int i = 0; i < objects.size(); i++) {
-        SpawnObject object = objects.get(i);
-        // Each tower is the game's own row: the king tower and the princess slots' row.
-        UnitData data = world.getRecords().unit(object.data());
-        if (!placed.test(data)) {
-          continue;
-        }
-        int x = object.x() * TileMap.CELL_UNITS;
-        int row = object.y();
-        // The top side is the bottom side mirrored along the arena's length.
-        int y = (side == WorldEntity.SIDE_TOP ? tileMap.height() - row : row) * TileMap.CELL_UNITS;
-        int level = data.king() ? towers.kingLevel() : towers.level();
-        TowerEntity tower =
-            new TowerEntity(world, data, data.name() + "_" + side + "_" + i, side, x, y, level);
-        if (!towersAttack) {
-          tower.holdFire();
-        }
-        battle.getHolder().add(tower);
-        if (data.king()) {
-          kings[side] = tower;
-        }
-      }
+      kings[side] = placeTowers(tables, side, placed);
     }
     return kings;
+  }
+
+  /**
+   * Places the towers of one side's spawn group that a filter takes, in the group's order, as
+   * {@link #placeTowers(GameTables, Predicate)} places each side's.
+   *
+   * @return the side's king, where placed, else null
+   */
+  private TowerEntity placeTowers(GameTables tables, int side, Predicate<UnitData> placed) {
+    TileMap tileMap = world.getTileMap();
+    TowerEntity king = null;
+    Towers towers = this.towers.get(side);
+    List<SpawnObject> objects = spawnObjects(tables.table(SPAWN_GROUPS).row(towers.spawnGroup()));
+    for (int i = 0; i < objects.size(); i++) {
+      SpawnObject object = objects.get(i);
+      // Each tower is the game's own row: the king tower and the princess slots' row.
+      UnitData data = world.getRecords().unit(object.data());
+      if (!placed.test(data)) {
+        continue;
+      }
+      int x = object.x() * TileMap.CELL_UNITS;
+      int row = object.y();
+      // The top side is the bottom side mirrored along the arena's length.
+      int y = (side == WorldEntity.SIDE_TOP ? tileMap.height() - row : row) * TileMap.CELL_UNITS;
+      int level = data.king() ? towers.kingLevel() : towers.level();
+      TowerEntity tower =
+          new TowerEntity(world, data, data.name() + "_" + side + "_" + i, side, x, y, level);
+      if (!towersAttack) {
+        tower.holdFire();
+      }
+      battle.getHolder().add(tower);
+      if (data.king()) {
+        king = tower;
+      }
+    }
+    return king;
   }
 
   /**
@@ -728,11 +740,11 @@ public class Standard1v1Battle {
             words);
     BestOfMatch.Arena arena =
         new BestOfMatch.Arena() {
-          // The princess towers, placed as a pick ends: straight into the live list, after the
-          // kings.
+          // A side's princess towers, placed as its pick ends: straight into the live list, after
+          // what stands.
           @Override
-          public void placePrincessTowers() {
-            placeTowers(tables, data -> !data.king());
+          public void placePrincessTowers(int side) {
+            placeTowers(tables, side, data -> !data.king());
             battle.getHolder().cleanup();
           }
 
@@ -1095,6 +1107,28 @@ public class Standard1v1Battle {
                     name, side, unit, target.getTick(), AbilityCommand.run(world, side, objectId)));
           }
         });
+  }
+
+  /**
+   * Queues a player's deck pick in a best-of Duel, as a replay's command gives it: the index of one
+   * of the side's four decks, run {@link #PLAY_DELAY_TICKS} ticks after its giving ({@link
+   * #checkDelay}). At its run it selects the deck for the side's pick, which ends in that step's
+   * update ({@link BestOfMatch#pickDeck}). It is not among {@link #getCommands()}, which holds the
+   * plays and ability commands a replay of a Ladder match writes.
+   *
+   * @param given the tick the command was given on
+   * @param tick the tick the command runs on
+   * @param side the picking side
+   * @param index the deck's index among the side's four, as given
+   * @param name the command's name
+   */
+  public void pickDeck(int given, int tick, int side, int index, String name) {
+    checkDelay(given, tick, name);
+    if (!(battle.getMode() instanceof BestOfMatch)) {
+      throw new UnsupportedOperationException(
+          name + ": a deck picked by a player's command outside a best-of Duel");
+    }
+    queue(name, new BestOfMatch.DeckPick(tick, side, index));
   }
 
   /** The unit a card play run so far made under a name, or null. */

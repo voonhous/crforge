@@ -46,8 +46,9 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  *     lists as the card itself
  * @param pickDecks for a best-of Duel, each side's four decks of eight cards, by card row name,
  *     deck after deck, as the scenario gives them; {@link #decks} is then each side's first deck,
- *     the one its first round plays when the deck pick ends by its timeout. Empty for a Ladder
- *     match
+ *     the one the battle is set up with. Empty for a Ladder match
+ * @param picks for a best-of Duel, the deck picks, in the scenario's order; with the plays and the
+ *     ability commands they run in the scenario's order within a tick. Empty for a Ladder match
  */
 public record ScenarioPlan(
     int seed,
@@ -62,7 +63,8 @@ public record ScenarioPlan(
     List<Ability> abilities,
     int cardLevelMinimum,
     List<List<String>> excludedEvolutions,
-    List<List<String>> pickDecks) {
+    List<List<String>> pickDecks,
+    List<Pick> picks) {
 
   /** Two sides that list no excluded evolution, as a replay that does not read them gives. */
   public static final List<List<String>> NONE_EXCLUDED = List.of(List.of(), List.of());
@@ -77,6 +79,9 @@ public record ScenarioPlan(
     checkArgument(
         pickSides == 0 || pickSides == 2, () -> "pick decks of " + pickSides + " sides, not two");
     pickDecks = pickDecks.stream().map(List::copyOf).toList();
+    picks = List.copyOf(picks);
+    checkArgument(
+        picks.isEmpty() || !pickDecks.isEmpty(), () -> "deck picks in a plan with no pick decks");
   }
 
   /** A plan of a Ladder match: no pick decks. */
@@ -106,6 +111,7 @@ public record ScenarioPlan(
         abilities,
         cardLevelMinimum,
         excludedEvolutions,
+        List.of(),
         List.of());
   }
 
@@ -237,4 +243,16 @@ public record ScenarioPlan(
    * @param objectId the game object id of the unit it names
    */
   public record Ability(int index, int givenTick, int runTick, int side, int objectId) {}
+
+  /**
+   * One deck pick of a best-of Duel: a side's pick of one of its four decks for the round's deck
+   * pick ({@code BestOfMatch}).
+   *
+   * @param index the command's index in the scenario
+   * @param givenTick the tick the command was given on
+   * @param runTick the tick the command runs on
+   * @param side the picking side
+   * @param deck the deck's index among the side's four, as given
+   */
+  public record Pick(int index, int givenTick, int runTick, int side, int deck) {}
 }
