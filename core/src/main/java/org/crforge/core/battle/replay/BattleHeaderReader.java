@@ -64,9 +64,9 @@ import org.crforge.core.battle.replay.GameModeRule.Unmodelled;
  * <p>It is called at two points of {@link ReplayScenario#translate}: {@link #read} first, right
  * after the root, and {@link #cardLevelMinimum} later, after both sides' decks and avatars are
  * read, so that the minimum's ledger line and refusals come after the sides', as they always have.
- * The translation decides when each runs, and whether the minimum is read at all: not under the
- * {@value ReplayScenario#FRIENDLY} adjustment, which pins it, and only in a format that reads
- * Ladder battles under an event.
+ * The translation decides when each runs, and the deck reader ({@link DeckReader#minimum}) whether
+ * the minimum is read at all: not under the {@value ReplayScenario#FRIENDLY} adjustment, which pins
+ * it, and only in a format that reads Ladder battles under an event.
  */
 final class BattleHeaderReader {
 
