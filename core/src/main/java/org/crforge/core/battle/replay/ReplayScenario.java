@@ -39,20 +39,9 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  * rarity's first level; the simulator counts levels from 1 across all rarities, so a level is the
  * index plus the rarity's RelativeLevel plus 1.
  *
- * <p>A play's packed item ({@code pd}) is the word the player's client builds for it: the evolution
- * field in bits 0..3 (1 evolved, 2 the hero form), the option plus 1 in bits 4..6, the count plus 1
- * in bits 7..9 for a card in the deck's evolution slot, the level in bits 10..16, a cosmetic value
- * in bits 17..18, the deck card's slot flags in bits 19..21, the deck index plus 1 in bits 22..27
- * and the cost from bit 28. The parts the deck alone decides are checked as the scenario is read;
- * the evolution field, the count and the cost of a play whose item depends on the battle are
- * checked as the play runs, against the item the simulator builds ({@link ReplayBattle#checkItem}).
- * A Mirror's item also names the card it repeats ({@code fs}); that card, the level field and the
- * cost depend on the battle, and are checked against the Mirror item the simulator builds ({@link
- * ReplayBattle#checkMirrorItem}). A variant card's item names the option it is played as in the
- * option field and carries that option's cost; the player's client picks the option from an elixir
- * reading the replay does not time, and the play runs as the option the item names, as the game's
- * battle plays it, its item checked against the variant item the simulator builds ({@link
- * ReplayBattle#checkVariantItem}).
+ * <p>A play's packed item ({@code pd}), the word the player's client builds for it, is described in
+ * {@link PackedItem}'s class doc: what each field holds, and which of them are checked as the
+ * scenario is read and which as the play runs.
  *
  * <p>The command type numbers are the data version's ({@link CommandTypes}): a scenario read
  * against tables of a version whose command types are not established has every command refused.
