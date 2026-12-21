@@ -9,6 +9,7 @@ package org.crforge.core.battle.replay;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.IntNode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -665,11 +666,11 @@ public final class ReplayScenario {
         slots.add(slotFlags(entry, "battle.deck" + side + ".sp[" + slots.size() + "]"));
         onlyFields(entry, "battle.deck" + side + ".sp", with(format.cardCarried(), "d", "l", "el"));
       }
-      // A best-of Duel's first round plays each side's first deck: the battle's deck is it.
-      int played = bestOf ? Math.min(names.size(), BestOfMatch.DECK_SIZE) : names.size();
-      decks.add(List.copyOf(names.subList(0, played)));
-      deckLevels.add(levels.subList(0, played).stream().mapToInt(Integer::intValue).toArray());
-      slotFlags.add(slots.subList(0, played).stream().mapToInt(Integer::intValue).toArray());
+      // A best-of Duel's commands are read against all four decks: a play's card is in the deck of
+      // the round it is played in.
+      decks.add(List.copyOf(names));
+      deckLevels.add(levels.stream().mapToInt(Integer::intValue).toArray());
+      slotFlags.add(slots.stream().mapToInt(Integer::intValue).toArray());
       towers.add(towers(deck, side));
       onlyFields(deck, "battle.deck" + side, with(format.deckCarried(), "sp", "sc"));
       accounts.add(avatar(required(battle, "avatar" + side), side, arenas));
@@ -820,6 +821,14 @@ public final class ReplayScenario {
             + " against the card the simulator's Mirror repeats as the play runs, its side's last"
             + " card; the play runs as Standard1v1Battle.playMirror. On any other play it is"
             + " unsupported");
+    if (bestOf) {
+      // A best-of Duel's battle deck is each side's first deck, which its first round plays.
+      for (int side = 0; side < 2; side++) {
+        decks.set(side, List.copyOf(decks.get(side).subList(0, BestOfMatch.DECK_SIZE)));
+        deckLevels.set(side, Arrays.copyOf(deckLevels.get(side), BestOfMatch.DECK_SIZE));
+        slotFlags.set(side, Arrays.copyOf(slotFlags.get(side), BestOfMatch.DECK_SIZE));
+      }
+    }
     return new ScenarioPlan(
         seed,
         towers,
@@ -1272,6 +1281,13 @@ public final class ReplayScenario {
     for (int i = 0; i < cards.size(); i++) {
       JsonNode entry = cards.get(i);
       GameRow card = cardRow(required(entry, "d").asInt(), field);
+      if (names.contains(card.name())) {
+        refuse(
+            "the card "
+                + card.name()
+                + " twice among a best-of Duel's four decks, whose plays name no deck",
+            field + "[" + i + "].d=" + entry.get("d"));
+      }
       names.add(card.name());
       JsonNode flags = entry.get("el");
       if (flags != null && flags.asInt() != 0) {
@@ -1292,8 +1308,9 @@ public final class ReplayScenario {
     }
     mapping.put(
         "battle.deckN.sp (best-of)",
-        "consumed: four decks of eight cards, deck after deck; the first round plays the first"
-            + " deck, which the deck pick takes when it ends by its timeout");
+        "consumed: four decks of eight cards, deck after deck; each round plays the first deck"
+            + " not yet played, which the deck pick takes when it ends by its timeout, and a play"
+            + " is read against the deck that holds its card");
     return names;
   }
 
@@ -1692,6 +1709,12 @@ public final class ReplayScenario {
           field + ".c.sel.pd=" + packed);
     }
     if (card.bool(MIRROR_COLUMN)) {
+      if (bestOf && deckIndex >= BestOfMatch.DECK_SIZE) {
+        throw new UnsupportedScenarioException(
+            "a Mirror play from a best-of Duel's deck after the first, played in a round after the"
+                + " first, whose last card across a round's end no recorded Duel holds",
+            field + ".c.sel.os=" + item.get("os"));
+      }
       return mirrorPlay(body, item, index, side, card, deckIndex, level, slots, packed);
     }
     // Only a Mirror's item names a card it repeats.
@@ -1725,7 +1748,7 @@ public final class ReplayScenario {
     // The play runs at its item's level: the deck card's as given or as the minimum raises it.
     int playLevel = packedLevel + 1;
     if ((playLevel != level && playLevel != raised)
-        || packedIndex != deckIndex + 1
+        || packedIndex != itemIndex(deckIndex) + 1
         || packedFlags != slots
         || packedOption != 0
         || (packedCosmetic != 0 && !format.cosmeticCarried())
@@ -1760,6 +1783,16 @@ public final class ReplayScenario {
         packed,
         null,
         null);
+  }
+
+  /**
+   * The index a play's packed item carries for a deck card: its index in the battle's deck, or, in
+   * a best-of Duel, in the one of the player's four decks that holds it.
+   *
+   * @param deckIndex the card's index among the deck's cards as the scenario lists them
+   */
+  private int itemIndex(int deckIndex) {
+    return bestOf ? deckIndex % BestOfMatch.DECK_SIZE : deckIndex;
   }
 
   /**
@@ -1811,7 +1844,7 @@ public final class ReplayScenario {
         || (((packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK) != 0
             && !format.cosmeticCarried())
         || ((packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK) != 0
-        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != deckIndex + 1
+        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != itemIndex(deckIndex) + 1
         || packed >>> ITEM_COST_SHIFT != option.cost()) {
       throw new UnsupportedScenarioException(
           "a play whose packed item is not one its deck card can carry",
@@ -1897,7 +1930,7 @@ public final class ReplayScenario {
         || (((packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK) != 0
             && !format.cosmeticCarried())
         || ((packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK) != slots
-        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != deckIndex + 1) {
+        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != itemIndex(deckIndex) + 1) {
       throw new UnsupportedScenarioException(
           "a play whose packed item is not one its deck card can carry",
           field

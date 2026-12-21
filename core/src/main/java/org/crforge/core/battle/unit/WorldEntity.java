@@ -1311,6 +1311,12 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
         return world.isMatchEnded();
       }
 
+      // The crown towers, which a best-of round's clearing also leaves standing.
+      @Override
+      public boolean roundOverTower() {
+        return world.isRoundOver() && WorldEntity.this instanceof TowerEntity;
+      }
+
       // The entry lowers the amount by the entity's damage reduction, then floors it at 1.
       @Override
       public int modifyDamage(int damage) {

@@ -24,6 +24,7 @@ import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleCommand;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.BattleMode;
+import org.crforge.core.battle.EntityHolder;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.BattleAction;
 import org.crforge.core.battle.data.GameRow;
@@ -719,27 +720,79 @@ public class Standard1v1Battle {
     checkArgument(
         decks0.size() == cards && decks1.size() == cards,
         () -> "a best-of Duel's player brings " + cards + " cards, four decks of eight");
-    List<String> first0 = decks0.subList(0, BestOfMatch.DECK_SIZE);
-    List<String> first1 = decks1.subList(0, BestOfMatch.DECK_SIZE);
+    int[] words = {playerWord0, playerWord1};
     LadderMatch round =
-        new LadderMatch(
-            world,
-            world.getRecords(),
-            List.of(first0, first1),
-            new int[] {playerWord0, playerWord1},
-            List.of(new int[first0.size()], new int[first1.size()]),
-            List.of(List.of(), List.of()));
-    // The princess towers, placed as the pick ends: straight into the live list, after the kings.
-    Runnable placePrincessTowers =
-        () -> {
-          placeTowers(tables, data -> !data.king());
-          battle.getHolder().cleanup();
+        bestOfRound(
+            List.of(
+                decks0.subList(0, BestOfMatch.DECK_SIZE), decks1.subList(0, BestOfMatch.DECK_SIZE)),
+            words);
+    BestOfMatch.Arena arena =
+        new BestOfMatch.Arena() {
+          // The princess towers, placed as a pick ends: straight into the live list, after the
+          // kings.
+          @Override
+          public void placePrincessTowers() {
+            placeTowers(tables, data -> !data.king());
+            battle.getHolder().cleanup();
+          }
+
+          @Override
+          public LadderMatch rebuild(List<List<String>> decks) {
+            return rebuildBestOfArena(decks, words);
+          }
         };
     return begin(
         round,
-        new BestOfMatch(world.getRecords(), round, placePrincessTowers),
+        new BestOfMatch(world.getRecords(), round, List.of(decks0, decks1), arena),
         playerWord0,
         playerWord1);
+  }
+
+  /** A best-of round set up on each side's deck, its hands dealt, side 0 first, one draw each. */
+  private LadderMatch bestOfRound(List<List<String>> decks, int[] words) {
+    return new LadderMatch(
+        world,
+        world.getRecords(),
+        decks,
+        words,
+        List.of(new int[decks.get(0).size()], new int[decks.get(1).size()]),
+        List.of(List.of(), List.of()));
+  }
+
+  /**
+   * The arena built again for a best-of Duel's next round ({@link BestOfMatch}): every object in
+   * the holder leaves at once, every kind's id count starts again from its first id, each side's
+   * king is placed at full hit points as the battle placed it, and the next round is set up on each
+   * side's deck, its hands dealt, side 0 first, one draw each; the battle plays it from now on.
+   *
+   * @param decks each side's deck, by card row name
+   * @param words each side's word, added to its shuffles' draws
+   * @return the next round
+   */
+  private LadderMatch rebuildBestOfArena(List<List<String>> decks, int[] words) {
+    EntityHolder holder = world.getHolder();
+    checkState(holder.queued().isEmpty(), "the arena is built again with nothing waiting");
+    for (BattleEntity entity : List.copyOf(holder.entities())) {
+      world.clearingRemoval(entity);
+    }
+    holder.restartIdCounts();
+    world.forgetKingTowers();
+    TowerEntity[] kings = placeTowers(tables, KINGS);
+    for (int side = 0; side < towers.size(); side++) {
+      scheduleSupportAction(tables, towers.get(side).spawnGroup(), kings[side]);
+    }
+    holder.cleanup();
+    LadderMatch round = bestOfRound(decks, words);
+    world.setRoundOver(false);
+    world.setKingVisit(round::kingVisit);
+    this.match = round;
+    for (int side = 0; side < 2; side++) {
+      world.kingTower(side).makeChampionSlots();
+    }
+    for (int side = 0; side < 2; side++) {
+      world.kingTower(side).championDeckPass(deckChampions(side, round.side(side).deck()));
+    }
+    return round;
   }
 
   /**
@@ -1201,6 +1254,7 @@ public class Standard1v1Battle {
       Battle target, QueuedPlay queued, String card, int level, int x, int y, String name) {
     int side = queued.side();
     Play refusedSource = mirrorSource(queued, name);
+    checkInRoundDeck(side, card, name);
     int deckIndex = match.deckIndex(side, card);
     // A Mirror in the evolution slot counts its plays as any evolution slot card does, so its item
     // is refused where theirs is.
@@ -1657,6 +1711,7 @@ public class Standard1v1Battle {
       String name,
       int option) {
     int side = queued.side();
+    checkInRoundDeck(side, card, name);
     int deckIndex = match.deckIndex(side, card);
     VariantItem item = match.variantItem(side, deckIndex, option);
     // The gates read the variant card's own hand slot and the option's cost; a refused play
@@ -1855,6 +1910,7 @@ public class Standard1v1Battle {
     EvolutionItem item = null;
     DeployCard cast = card;
     if (match != null) {
+      checkInRoundDeck(side, card.name(), name);
       int deckIndex = match.deckIndex(side, card.name());
       if ((match.side(side).slotFlags(deckIndex) & MatchSide.EVOLUTION_SLOT) != 0) {
         checkNoneDue(given, target.getTick(), side, card.name(), name);
@@ -1879,6 +1935,23 @@ public class Standard1v1Battle {
       }
     }
     place(target, cast, level, side, x, y, name, pay, null, null, item);
+  }
+
+  /**
+   * Refuses a play of a card its side's deck does not hold as the play runs: in a best-of Duel, a
+   * card of another of the player's decks than the one the round plays, which only a deck picked by
+   * a player's command would play. A Ladder match's plays are all of its deck.
+   */
+  private void checkInRoundDeck(int side, String card, String name) {
+    if (!match.holds(side, card)) {
+      throw new UnsupportedOperationException(
+          name
+              + ": a play of "
+              + card
+              + ", which is not in the deck side "
+              + side
+              + " plays in this round: a deck picked by a player's command is not modelled");
+    }
   }
 
   /**

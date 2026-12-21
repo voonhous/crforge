@@ -95,6 +95,11 @@ public final class ScenarioItems {
     return withCost(withLevelField(packed, levelField), cost);
   }
 
+  /** An item with its deck index field replaced: the card's index in its deck plus 1. */
+  public static int withDeckIndex(int item, int deckIndex) {
+    return (item & ~(INDEX_MASK << INDEX_SHIFT)) | (((deckIndex + 1) & INDEX_MASK) << INDEX_SHIFT);
+  }
+
   /** An item with its level field replaced. */
   public static int withLevelField(int item, int levelField) {
     return (item & ~(LEVEL_MASK << LEVEL_SHIFT)) | ((levelField & LEVEL_MASK) << LEVEL_SHIFT);

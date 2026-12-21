@@ -1325,6 +1325,12 @@ public class BattleWorld implements HolderPasses {
   @Getter @Setter private boolean hitsHeld;
 
   /**
+   * Whether a best-of round is over: from the step that decides it until the arena is built for the
+   * next round, every ordinary hit on a crown tower is refused. Never outside a best-of match.
+   */
+  @Getter @Setter private boolean roundOver;
+
+  /**
    * What a king's post-hook runs first in a match: its hand refill and elixir; none outside one.
    */
   private Consumer<TowerEntity> kingVisit = king -> {};
@@ -1370,6 +1376,15 @@ public class BattleWorld implements HolderPasses {
 
   /** Each side's king tower once {@link #kingTower(int)} has found it. */
   private final TowerEntity[] kingTowers = new TowerEntity[2];
+
+  /**
+   * Forgets the king towers found so far, as a best-of Duel's arena built for its next round places
+   * new ones: the next {@link #kingTower(int)} looks them up again.
+   */
+  public void forgetKingTowers() {
+    kingTowers[0] = null;
+    kingTowers[1] = null;
+  }
 
   /**
    * Whether an asker is an area effect that reaches hidden units, which the validator lets take a

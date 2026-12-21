@@ -15,11 +15,15 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.WrittenRows;
 import org.crforge.core.battle.data.BattleRecords;
+import org.crforge.core.battle.data.GameRow;
+import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.LadderMatch;
@@ -59,7 +63,8 @@ class ReplayScenarioBestOfTest {
 
   /**
    * The Knight scenario as a Duel on the written row: each side's deck and tower selection four
-   * times over, the play given just after the deck pick's end.
+   * times over, each deck after the first of cards of its own ({@link #ownCards}), the play given
+   * just after the deck pick's end.
    */
   private static ObjectNode duel(GameTables tables) {
     ObjectNode scenario = ScenarioItems.fitted(Scenarios.knight(), tables);
@@ -77,9 +82,47 @@ class ReplayScenarioBestOfTest {
           one.forEach(entry -> four.add(entry.deepCopy()));
         }
       }
+      ownCards(tables, (ArrayNode) deck.get("sp"));
     }
     putGiven(scenario, BestOfMatch.pickEndTick(new BattleRecords(tables)) + 1);
     return scenario;
+  }
+
+  /**
+   * Gives each deck after the first cards of its own, as a player's four decks hold: each card of
+   * the copies replaced by the next row of its table, of its rarity, that no deck holds yet.
+   */
+  private static void ownCards(GameTables tables, ArrayNode cards) {
+    Set<Integer> held = new HashSet<>();
+    cards.forEach(entry -> held.add(entry.get("d").asInt()));
+    for (int i = BestOfMatch.DECK_SIZE; i < cards.size(); i++) {
+      ObjectNode entry = (ObjectNode) cards.get(i);
+      int id = entry.get("d").asInt();
+      GameTable table = cardTable(tables, id);
+      String rarity = ScenarioItems.row(tables, id).string("Rarity");
+      int next = id;
+      for (GameRow row : table.rows()) {
+        int candidate =
+            (id / ReplayScenario.IDS_PER_TABLE) * ReplayScenario.IDS_PER_TABLE + row.index();
+        if (!held.contains(candidate) && rarity.equals(row.string("Rarity"))) {
+          next = candidate;
+          break;
+        }
+      }
+      held.add(next);
+      entry.put("d", next);
+    }
+  }
+
+  /** The table a card's data id names. */
+  private static GameTable cardTable(GameTables tables, int id) {
+    String tableId = Integer.toString(id / ReplayScenario.IDS_PER_TABLE);
+    for (String name : tables.tableNames()) {
+      if (tables.table(name).id().equals(tableId)) {
+        return tables.table(name);
+      }
+    }
+    throw new IllegalArgumentException("no table of id " + tableId);
   }
 
   /** Gives the scenario's first command on a tick, to run the game's delay later. */
@@ -179,6 +222,46 @@ class ReplayScenarioBestOfTest {
     assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
         .isInstanceOf(UnsupportedScenarioException.class)
         .hasMessageContaining("not four decks of eight");
+  }
+
+  @Test
+  @DisplayName(
+      "a play of a card of a later deck is read against that deck, its item carrying the card's"
+          + " index in it")
+  void readsAPlayOfALaterDeck() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    ObjectNode body = (ObjectNode) scenario.get("cmd").get(0).get("c");
+    int accountLo = body.get("idLo").asInt();
+    int side = scenario.at("/battle/avatar1").path("accountID.lo").asInt() == accountLo ? 1 : 0;
+    // The third card of the side's second deck.
+    int deckIndex = BestOfMatch.DECK_SIZE + 2;
+    int card = scenario.at("/battle/deck" + side + "/sp").get(deckIndex).get("d").asInt();
+    ObjectNode item = (ObjectNode) body.get("sel");
+    item.put("os", card);
+    item.put(
+        "pd",
+        ScenarioItems.withDeckIndex(item.get("pd").asInt(), deckIndex % BestOfMatch.DECK_SIZE));
+    ScenarioItems.fitted(scenario, tables);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    assertThat(plan.plays()).hasSize(1);
+    assertThat(plan.plays().get(0).card()).isEqualTo(ScenarioItems.row(tables, card).name());
+    assertThat(plan.decks().get(side)).doesNotContain(plan.plays().get(0).card());
+  }
+
+  @Test
+  @DisplayName("a card held in two of a player's decks is refused, its plays naming no deck")
+  void refusesACardInTwoDecks() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    ArrayNode cards = (ArrayNode) scenario.at("/battle/deck1/sp");
+    ((ObjectNode) cards.get(BestOfMatch.DECK_SIZE)).put("d", cards.get(0).get("d").asInt());
+
+    assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("twice among");
   }
 
   @Test

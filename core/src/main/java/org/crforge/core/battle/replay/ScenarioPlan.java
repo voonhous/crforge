@@ -115,6 +115,18 @@ public record ScenarioPlan(
   }
 
   /**
+   * The slot flags of a side's deck card a play names: its flags in the battle's deck, or none in a
+   * best-of Duel, whose decks carry no slot flags as its scenario is read and whose later rounds
+   * play cards the battle's deck, its first, does not hold.
+   *
+   * @param side the playing side
+   * @param card the card row's name
+   */
+  public int slotFlagsOf(int side, String card) {
+    return bestOf() ? 0 : slotFlags.get(side)[decks.get(side).indexOf(card)];
+  }
+
+  /**
    * A level raised by the card level minimum: the minimum when the level stands below it, else the
    * level itself. The game raises a level index to the minimum less its rarity's RelativeLevel and
    * 1, which counted from 1 across all rarities is the minimum; it never lowers one.
