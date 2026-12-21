@@ -10,6 +10,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import lombok.Getter;
 import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.fidelity.Fidelity;
@@ -144,8 +145,18 @@ public class Battle {
    * it now. Changes nothing.
    */
   public boolean hasDueCommands() {
+    return hasDueCommands(command -> true);
+  }
+
+  /**
+   * Whether a queued command of a kind is due at the battle's tick, so that {@link #runCommands()}
+   * would run it now. Changes nothing.
+   *
+   * @param kind which commands count
+   */
+  public boolean hasDueCommands(Predicate<BattleCommand> kind) {
     for (BattleCommand command : commands) {
-      if (command.tick() <= tick) {
+      if (command.tick() <= tick && kind.test(command)) {
         return true;
       }
     }

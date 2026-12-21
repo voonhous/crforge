@@ -735,11 +735,21 @@ public final class ReplayScenario {
     }
     List<ScenarioPlan.Play> plays = new ArrayList<>();
     List<ScenarioPlan.Ability> abilities = new ArrayList<>();
+    List<ScenarioPlan.Pick> picks = new ArrayList<>();
     int index = 0;
     for (JsonNode command : required(scenario, "cmd")) {
       try {
         command(
-            command, index, decks, deckLevels, raisedLevels, slotFlags, accounts, plays, abilities);
+            command,
+            index,
+            decks,
+            deckLevels,
+            raisedLevels,
+            slotFlags,
+            accounts,
+            plays,
+            abilities,
+            picks);
       } catch (UnsupportedScenarioException e) {
         // A survey lists a command it cannot read and goes on to the next one.
         if (refusals == null) {
@@ -756,14 +766,25 @@ public final class ReplayScenario {
     }
     int play = commandTypes == null ? -1 : commandTypes.play();
     int ability = commandTypes == null ? -1 : commandTypes.ability();
+    int deckPick = commandTypes == null ? CommandTypes.NONE : commandTypes.deckPick();
     mapping.put(
         "cmd[i].ct",
         "consumed: "
             + play
             + ", a card play, or "
             + ability
-            + ", an ability command; any other is unsupported. Both kinds run in the scenario's"
-            + " order within a tick");
+            + ", an ability command"
+            + (bestOf && deckPick != CommandTypes.NONE
+                ? ", or in a best-of Duel " + deckPick + ", a deck pick"
+                : "")
+            + "; any other is unsupported. Every kind runs in the scenario's order within a tick");
+    if (bestOf && deckPick != CommandTypes.NONE) {
+      mapping.put(
+          "cmd[i].c.didx",
+          "consumed (deck pick only): the index of the deck picked among the side's four,"
+              + " Standard1v1Battle.pickDeck's index, run as given: one outside the four is taken"
+              + " by nothing, as the game takes it");
+    }
     mapping.put(
         "cmd[i].c.t",
         "consumed: the tick the command was given on, Standard1v1Battle.play's or useAbility's"
@@ -842,7 +863,8 @@ public final class ReplayScenario {
         abilities,
         minimum,
         excludedEvolutions.isEmpty() ? ScenarioPlan.NONE_EXCLUDED : List.copyOf(excludedEvolutions),
-        pickDecks);
+        pickDecks,
+        picks);
   }
 
   /**
@@ -893,7 +915,8 @@ public final class ReplayScenario {
       List<int[]> slotFlags,
       List<int[]> accounts,
       List<ScenarioPlan.Play> plays,
-      List<ScenarioPlan.Ability> abilities) {
+      List<ScenarioPlan.Ability> abilities,
+      List<ScenarioPlan.Pick> picks) {
     String field = "cmd[" + index + "]";
     int type = required(command, "ct").asInt();
     if (commandTypes == null) {
@@ -906,9 +929,11 @@ public final class ReplayScenario {
           field + ".ct");
     }
     if (bestOf) {
-      bestOfCommand(command, field, type);
+      bestOfCommand(field, type);
     }
-    if (type == commandTypes.play()) {
+    if (bestOf && type == commandTypes.deckPick()) {
+      picks.add(pick(command, index, accounts));
+    } else if (type == commandTypes.play()) {
       plays.add(play(command, index, decks, deckLevels, raisedLevels, slotFlags, accounts));
     } else if (type == commandTypes.ability()) {
       abilities.add(ability(command, index, accounts));
@@ -1315,30 +1340,44 @@ public final class ReplayScenario {
   }
 
   /**
-   * A command of a best-of Duel: only one given after the deck pick's end, which the pick reaches
-   * by its timeout when nobody picks. A deck picked by a player's command is not established, so a
-   * command given while the pick may still run is refused, and so is any command type but a play
-   * and an ability command.
+   * A command type of a best-of Duel: a play, an ability command or a deck pick, the last only
+   * where the version's replays have established it. Whether a play runs while a deck pick runs is
+   * the battle's to refuse ({@link BestOfMatch}), as the pick's end depends on the picks.
    */
-  private void bestOfCommand(JsonNode command, String field, int type) {
-    if (type != commandTypes.play() && type != commandTypes.ability()) {
+  private void bestOfCommand(String field, int type) {
+    if (type != commandTypes.play()
+        && type != commandTypes.ability()
+        && (commandTypes.deckPick() == CommandTypes.NONE || type != commandTypes.deckPick())) {
       throw new UnsupportedScenarioException(
           "the command type "
               + type
-              + " in a best-of Duel, where a deck picked by a player's command is not modelled",
+              + " in a best-of Duel of data version "
+              + tables.version()
+              + ", which is neither a play, an ability command nor an established deck pick",
           field + ".ct");
     }
-    int given = required(required(command, "c"), "t").asInt();
-    int pickEnd = BestOfMatch.pickEndTick(records);
-    if (given <= pickEnd) {
-      throw new UnsupportedScenarioException(
-          "a command given at tick "
-              + given
-              + " of a best-of Duel, not after the step "
-              + pickEnd
-              + " that ends its deck pick by the timeout",
-          field + ".c.t");
+  }
+
+  /**
+   * A best-of Duel's deck pick: the side, by its account id, and the index of the deck it picks
+   * ({@code didx}), run as given, an index outside the four decks too ({@link
+   * BestOfMatch#pickDeck}).
+   */
+  private ScenarioPlan.Pick pick(JsonNode command, int index, List<int[]> accounts) {
+    String field = "cmd[" + index + "]";
+    JsonNode body = required(command, "c");
+    onlyFields(command, field, "ct", "c");
+    onlyFields(body, field + ".c", "t", "t2", "idHi", "idLo", "didx");
+    JsonNode deck = required(body, "didx");
+    if (!deck.isInt()) {
+      throw new IllegalArgumentException(field + ".c.didx must be an integer");
     }
+    return new ScenarioPlan.Pick(
+        index,
+        givenTick(body, index),
+        required(body, "t2").asInt(),
+        side(body, field, accounts),
+        deck.asInt());
   }
 
   /**

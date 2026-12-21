@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -27,6 +28,7 @@ import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.LadderMatch;
+import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -277,15 +279,99 @@ class ReplayScenarioBestOfTest {
         .hasMessageContaining("tower selections that differ");
   }
 
+  /**
+   * Puts a deck pick first among the scenario's commands, given by the side of the scenario's play
+   * at a tick, in the form a Duel's replay gives it.
+   */
+  private static ObjectNode putPick(GameTables tables, ObjectNode scenario, int given, int deck) {
+    JsonNode play = scenario.get("cmd").get(0).get("c");
+    ObjectNode pick = JsonNodeFactory.instance.objectNode();
+    pick.put("ct", pickType(tables));
+    ObjectNode body = pick.putObject("c");
+    body.put("didx", deck);
+    body.put("idHi", play.get("idHi").asInt());
+    body.put("idLo", play.get("idLo").asInt());
+    body.put("t", given);
+    body.put("t2", given + Standard1v1Battle.PLAY_DELAY_TICKS);
+    ((ArrayNode) scenario.get("cmd")).insert(0, pick);
+    return body;
+  }
+
+  /** The command type of a deck pick in the tables' data version. */
+  private static int pickType(GameTables tables) {
+    return CommandTypes.of(tables.version()).orElseThrow().deckPick();
+  }
+
   @Test
-  @DisplayName("a Duel's command given before the step that ends the deck pick is refused")
-  void refusesACommandGivenWhileThePickMayRun() throws IOException {
+  @DisplayName(
+      "a Duel's deck pick is read with its side, its ticks and the index it gives, and runs in"
+          + " the scenario's order with the plays")
+  void readsADeckPick() throws IOException {
     GameTables tables = withDuelRow(columns -> {});
     ObjectNode scenario = duel(tables);
-    putGiven(scenario, BestOfMatch.pickEndTick(new BattleRecords(tables)));
+    putPick(tables, scenario, 5, 2);
+
+    ScenarioPlan plan = new ReplayScenario(tables).translate(scenario);
+
+    assertThat(plan.picks()).hasSize(1);
+    ScenarioPlan.Pick pick = plan.picks().get(0);
+    assertThat(pick.index()).isZero();
+    assertThat(pick.givenTick()).isEqualTo(5);
+    assertThat(pick.runTick()).isEqualTo(5 + Standard1v1Battle.PLAY_DELAY_TICKS);
+    assertThat(pick.side()).isEqualTo(plan.plays().get(0).side());
+    assertThat(pick.deck()).isEqualTo(2);
+    assertThat(plan.plays().get(0).index()).isEqualTo(1);
+    Standard1v1Battle battle = ReplayBattle.build(tables, plan);
+    for (int tick = 0; tick <= pick.runTick(); tick++) {
+      battle.getBattle().step();
+    }
+    assertThat(battle.getMatch().side(pick.side()).deck().get(0).name())
+        .isEqualTo(plan.pickDecks().get(pick.side()).get(2 * BestOfMatch.DECK_SIZE));
+  }
+
+  @Test
+  @DisplayName("a deck pick with a field of its own is refused")
+  void refusesAPickFieldOfItsOwn() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    putPick(tables, scenario, 5, 1).put("sel", 1);
 
     assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
         .isInstanceOf(UnsupportedScenarioException.class)
-        .hasMessageContaining("ends its deck pick");
+        .hasMessageContaining("sel");
+  }
+
+  @Test
+  @DisplayName("a deck pick outside a best-of Duel is refused as any command type not mapped")
+  void refusesAPickOutsideADuel() {
+    GameTables tables = GameData.tables();
+    ObjectNode scenario = ScenarioItems.fitted(Scenarios.knight(), tables);
+    putPick(tables, scenario, 5, 1);
+
+    assertThatThrownBy(() -> new ReplayScenario(tables).translate(scenario))
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageContaining("the command type " + pickType(tables));
+  }
+
+  @Test
+  @DisplayName(
+      "a Duel's play given while the deck pick runs is read, and the battle refuses it as it"
+          + " runs")
+  void refusesAPlayGivenWhileThePickRuns() throws IOException {
+    GameTables tables = withDuelRow(columns -> {});
+    ObjectNode scenario = duel(tables);
+    int pickEnd = BestOfMatch.pickEndTick(new BattleRecords(tables));
+    putGiven(scenario, pickEnd);
+    Standard1v1Battle battle =
+        ReplayBattle.build(tables, new ReplayScenario(tables).translate(scenario));
+
+    assertThatThrownBy(
+            () -> {
+              for (int tick = 0; tick <= pickEnd + Standard1v1Battle.PLAY_DELAY_TICKS; tick++) {
+                battle.getBattle().step();
+              }
+            })
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("a play given while a round closes or a deck pick runs");
   }
 }

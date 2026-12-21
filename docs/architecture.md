@@ -313,13 +313,14 @@ The replay is read against the chosen game tables through the battle core's repl
 
 The command type numbers are the tables' data version's (`org.crforge.core.battle.replay.CommandTypes`):
 
-| Data version | Card play | Ability command |
-|---|---|---|
-| 14.593.1 | 124 | 178 |
-| 16.402.18 | 153 | 189 |
-| 16.635.8 | 153 | 189 |
+| Data version | Card play | Ability command | Deck pick |
+|---|---|---|---|
+| 14.593.1 | 124 | 178 | none |
+| 16.402.18 | 153 | 189 | none |
+| 16.635.8 | 153 | 189 | none |
+| 17.456.261212, 17.456.261213 | 153 | 189 | 15 |
 
-The numbers are the client's: 16.402.18's hold for every data version of client 16.402.17, and clients 16.635.1 and 16.635.13 build a play for 153 and an ability command for 189 as 16.402.17 does, 16.635.3's numbers, which hold for every data version of client 16.635.13. In both, 124 and 178 are refused. A version whose command types are not established has every command refused rather than read by another version's numbers.
+The numbers are the client's: 16.402.18's hold for every data version of client 16.402.17, and clients 16.635.1 and 16.635.13 build a play for 153 and an ability command for 189 as 16.402.17 does, 16.635.3's numbers, which hold for every data version of client 16.635.13. In both, 124 and 178 are refused. Client 17.456.261206 numbers a play and an ability command as 16.635.13 does, and gives 15 to a best-of Duel's deck pick, whose field `didx` is the index of the deck picked, established by Duels recorded on 17.456.261213; a deck pick is read in a best-of Duel only. A version whose command types are not established has every command refused rather than read by another version's numbers.
 
 The fields a version's replays write beyond 14.593.1's are the version's too (`org.crforge.core.battle.replay.ReplayFormat`). 16.402.18's replays:
 
@@ -363,10 +364,10 @@ A best-of Duel (a game mode row with `BestOfGame` and the deck selection `QuadDe
 
 - a deck that is not four decks of eight cards, a card held in two of a player's decks, slot flags, a champion card, and tower selections that differ from deck to deck or are not the princess towers
 - a Mirror of a deck after the first
-- a command given at or before the step that ends the deck pick (300, the global DECK_PICK_TOTAL_TIME_SECONDS), and any command type but a play and an ability command, as a deck picked by a player's command is not modelled
+- any command type but a play, an ability command and a deck pick (command type 15 from client 17.456.261206, read with its side, its ticks and the deck's index `didx`)
 - an event block
 
-A command of a later round is read as any play; one that would run while a round closes, a round's tiebreaker runs or a deck pick runs is refused as the battle runs. No replay of a Duel is established: its header is read as a Ladder battle's.
+A command of a later round is read as any play; a play that would run while a round closes, a round's tiebreaker runs or a deck pick runs is refused as the battle runs, as is a deck pick run from a round's restart until the arena is built again or after the series' end. A deck pick the game does not take (a second pick of a side, an index outside the four decks, a played deck, a pick outside the pick) is read and changes nothing. No replay of a Duel is established: its header is read as a Ladder battle's.
 
 The header switch `seb`, true in a challenge's replays, is carried in client 16.635.1's replays: the game never reads it in a battle. See [the battle core's known assumptions](battle-core-assumptions.md).
 
@@ -502,5 +503,5 @@ Workspace buttons and keyboard bindings dispatch `WorkspaceAction` commands to t
 
 ## Known Gaps
 
-- **Two modes.** The battle core plays a Ladder 1v1 match on the standard arena (`LadderMatch`, a `BattleMode`); a Path of Legends replay (Ranked1v1_NewArena or Ranked1v1_NewArena2), a Ladder battle under an event, a challenge (Challenge_AllCards_EventDeck_NoSet, under its event) and a classic 1v1 battle of an event (Showdown_Friendly, under its event) are played as one, each header pinned to the values its replays write. A best-of Duel (Duel_1v1_Party or Duel_1v1_Friendly, `BestOfMatch`, the other `BattleMode`) is played to the series' end and its stop: each deck pick by its timeout, each round as a Ladder match, the best-of tiebreaker, the round's close and the arena built again; a deck picked by a player is refused. 2v2, the other game modes and event maps are not modelled.
+- **Two modes.** The battle core plays a Ladder 1v1 match on the standard arena (`LadderMatch`, a `BattleMode`); a Path of Legends replay (Ranked1v1_NewArena or Ranked1v1_NewArena2), a Ladder battle under an event, a challenge (Challenge_AllCards_EventDeck_NoSet, under its event) and a classic 1v1 battle of an event (Showdown_Friendly, under its event) are played as one, each header pinned to the values its replays write. A best-of Duel (Duel_1v1_Party or Duel_1v1_Friendly, `BestOfMatch`, the other `BattleMode`) is played to the series' end and its stop: each deck pick by a player's command or its timeout, each round as a Ladder match, the best-of tiebreaker, the round's close and the arena built again; a deck pick run between a round's restart and the build of the arena is refused. 2v2, the other game modes and event maps are not modelled.
 - **What is not modelled yet is refused, never guessed.** A row, column, action class or replay field the battle core does not model refuses the battle, with the reason. What is covered and what is still partial are listed in [The Battle Core](battle-core.md), and the assumptions carried in [Battle Core Assumptions](battle-core-assumptions.md); `./gradlew :core:fidelityReport` reports each class's fidelity status and note.

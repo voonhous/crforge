@@ -505,4 +505,213 @@ class BestOfMatchTest {
     assertThatThrownBy(() -> battle.startBestOfMatch(fourDecks(), fourDecks(), WORD0, WORD1))
         .isInstanceOf(IllegalStateException.class);
   }
+
+  /**
+   * A player's four decks, deck after deck, each of one card of its own: Arrows, Fireball, Archer
+   * and Knight, so a side's held deck names which of the four it is.
+   */
+  private static List<String> fourDistinctDecks() {
+    List<String> cards = new ArrayList<>();
+    for (String card : List.of("Arrows", "Fireball", "Archer", "Knight")) {
+      cards.addAll(Collections.nCopies(BestOfMatch.DECK_SIZE, card));
+    }
+    return cards;
+  }
+
+  /** The card of the deck a side holds: which of {@link #fourDistinctDecks()} it is. */
+  private static String held(Standard1v1Battle duel, int side) {
+    return duel.getMatch().side(side).deck().get(0).name();
+  }
+
+  private static Standard1v1Battle distinctDuel(GameTables tables) {
+    Standard1v1Battle.Towers towers =
+        new Standard1v1Battle.Towers(Standard1v1Battle.PRINCESS_TOWERS, LEVEL, LEVEL);
+    Standard1v1Battle battle = new Standard1v1Battle(tables, List.of(towers, towers), true, true);
+    battle.getWorld().seed(1);
+    battle.startBestOfMatch(fourDistinctDecks(), fourDistinctDecks(), WORD0, WORD1);
+    return battle;
+  }
+
+  /** Queues a side's deck pick given at a tick, to run the play delay later. */
+  private static void pick(Standard1v1Battle duel, int given, int side, int index) {
+    duel.pickDeck(
+        given,
+        given + Standard1v1Battle.PLAY_DELAY_TICKS,
+        side,
+        index,
+        "pick" + side + "_" + given + "_" + index);
+  }
+
+  @Test
+  @DisplayName(
+      "a deck picked by a side's command ends that side's pick in the step it runs: its hand dealt"
+          + " from the picked deck with one draw and its princess towers placed after what stands,"
+          + " nothing ticked until the other side's pick ends by the timeout")
+  void aPickEndsThatSidesPickAtOnce() {
+    GameTables tables = GameData.tables();
+    Standard1v1Battle duel = distinctDuel(tables);
+    pick(duel, 10, 1, 2);
+    int run = 10 + Standard1v1Battle.PLAY_DELAY_TICKS;
+    stepTo(duel, run);
+    int elixir = duel.getMatch().side(1).getElixir();
+    String hand = duel.getMatch().side(0).getHand().toString();
+    BattleRandom expected = new BattleRandom(duel.getWorld().getRandom().getState());
+    int draw = expected.next(LadderMatch.SHUFFLE_BOUND);
+
+    steps(duel, 1);
+
+    assertThat(mode(duel).isPicked()).isFalse();
+    assertThat(held(duel, 1)).isEqualTo("Archer");
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+    assertThat(duel.getMatch().shuffleDraw(1)).isEqualTo(draw);
+    assertThat(duel.getWorld().getRandom().getState()).isEqualTo(expected.getState());
+    assertThat(duel.getMatch().side(0).getHand().toString()).isEqualTo(hand);
+    assertThat(duel.getMatch().side(1).getElixir()).isEqualTo(elixir);
+    assertThat(towers(duel)).extracting(TowerEntity::side).containsExactly(0, 1, 1, 1);
+    assertThat(towers(duel)).extracting(BattleEntity::getId).isSorted();
+
+    int pickEnd = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, pickEnd);
+    assertThat(mode(duel).isPicked()).isFalse();
+    steps(duel, 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(mode(duel).getPickEndTick()).isEqualTo(pickEnd);
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+    assertThat(held(duel, 1)).isEqualTo("Archer");
+    assertThat(towers(duel)).extracting(TowerEntity::side).containsExactly(0, 1, 1, 1, 0, 0);
+  }
+
+  @Test
+  @DisplayName(
+      "once both sides have picked, the round's play starts in the step of the last pick, as a"
+          + " Ladder match's first step")
+  void thePlayStartsInTheStepOfTheLastPick() {
+    GameTables tables = GameData.tables();
+    Standard1v1Battle duel = distinctDuel(tables);
+    Standard1v1Battle ladder = ladder(tables);
+    pick(duel, 1, 0, 3);
+    pick(duel, 40, 1, 1);
+    int last = 40 + Standard1v1Battle.PLAY_DELAY_TICKS;
+    stepTo(duel, last);
+    assertThat(mode(duel).isPicked()).isFalse();
+    assertThat(towers(duel)).hasSize(4);
+
+    steps(duel, 1);
+    steps(ladder, 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(mode(duel).getPickEndTick()).isEqualTo(last);
+    assertThat(held(duel, 0)).isEqualTo("Knight");
+    assertThat(held(duel, 1)).isEqualTo("Fireball");
+    assertThat(towers(duel)).extracting(TowerEntity::side).containsExactly(0, 1, 0, 0, 1, 1);
+    for (int side = 0; side < 2; side++) {
+      assertThat(duel.getMatch().side(side).getElixir())
+          .isEqualTo(ladder.getMatch().side(side).getElixir());
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "picks run in one step end side 0's pick first, whatever their order: side 0's draw first"
+          + " and its towers placed first")
+  void picksOfOneStepEndSideZeroFirst() {
+    Standard1v1Battle duel = distinctDuel(GameData.tables());
+    pick(duel, 5, 1, 1);
+    pick(duel, 5, 0, 2);
+    stepTo(duel, 5 + Standard1v1Battle.PLAY_DELAY_TICKS);
+    BattleRandom expected = new BattleRandom(duel.getWorld().getRandom().getState());
+    int draw0 = expected.next(LadderMatch.SHUFFLE_BOUND);
+    int draw1 = expected.next(LadderMatch.SHUFFLE_BOUND);
+
+    steps(duel, 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(duel.getMatch().shuffleDraw(0)).isEqualTo(draw0);
+    assertThat(duel.getMatch().shuffleDraw(1)).isEqualTo(draw1);
+    assertThat(held(duel, 0)).isEqualTo("Archer");
+    assertThat(held(duel, 1)).isEqualTo("Fireball");
+    assertThat(towers(duel)).extracting(TowerEntity::side).containsExactly(0, 1, 0, 0, 1, 1);
+  }
+
+  @Test
+  @DisplayName(
+      "a pick of an index outside the four decks, a second pick of a side and a pick run in the"
+          + " round's play change nothing")
+  void picksTheGameDoesNotTakeChangeNothing() {
+    Standard1v1Battle duel = distinctDuel(GameData.tables());
+    pick(duel, 1, 0, BestOfMatch.DECKS);
+    pick(duel, 2, 0, -1);
+    pick(duel, 3, 1, 3);
+    pick(duel, 4, 1, 2);
+    stepTo(duel, 3 + Standard1v1Battle.PLAY_DELAY_TICKS);
+    int state = duel.getWorld().getRandom().getState();
+    steps(duel, 1);
+    assertThat(held(duel, 1)).isEqualTo("Knight");
+    assertThat(duel.getWorld().getRandom().getState()).isNotEqualTo(state);
+    state = duel.getWorld().getRandom().getState();
+    steps(duel, 1);
+    assertThat(duel.getWorld().getRandom().getState()).isEqualTo(state);
+    assertThat(held(duel, 1)).isEqualTo("Knight");
+    assertThat(towers(duel)).hasSize(4);
+
+    int pickEnd = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, pickEnd + 1);
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+    pick(duel, pickEnd + 1, 0, 1);
+    steps(duel, Standard1v1Battle.PLAY_DELAY_TICKS + 1);
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+    assertThat(towers(duel)).hasSize(6);
+  }
+
+  @Test
+  @DisplayName(
+      "a pick run while a round closes or in the step that builds the arena again changes"
+          + " nothing; the arena is built with the hands dealt from the deck each side played, and"
+          + " the next pick takes no deck a side has played: its timeout deals the first deck not"
+          + " yet played")
+  void theNextRoundsPickSkipsThePlayedDecks() {
+    Standard1v1Battle duel = distinctDuel(GameData.tables());
+    pick(duel, 1, 0, 2);
+    fellKingAfterThePick(duel, 0);
+    int decision = stepToTheDecision(duel);
+    pick(duel, decision + 1, 1, 3);
+    pick(duel, decision + 80 - Standard1v1Battle.PLAY_DELAY_TICKS, 0, 3);
+    stepTo(duel, decision + 81);
+    assertThat(mode(duel).isRoundOver()).isFalse();
+    assertThat(mode(duel).isPicked()).isFalse();
+    assertThat(towers(duel)).hasSize(2);
+    assertThat(held(duel, 0)).isEqualTo("Archer");
+    assertThat(held(duel, 1)).isEqualTo("Arrows");
+
+    pick(duel, decision + 81, 0, 2);
+    pick(duel, decision + 82, 1, 3);
+    stepTo(duel, decision + 103);
+    assertThat(held(duel, 0)).isEqualTo("Archer");
+    assertThat(held(duel, 1)).isEqualTo("Knight");
+    assertThat(towers(duel)).extracting(TowerEntity::side).containsExactly(0, 1, 1, 1);
+    int pickLength = BestOfMatch.pickEndTick(duel.getWorld().getRecords());
+    stepTo(duel, decision + 80 + pickLength + 1);
+
+    assertThat(mode(duel).isPicked()).isTrue();
+    assertThat(held(duel, 0)).isEqualTo("Arrows");
+    assertThat(held(duel, 1)).isEqualTo("Knight");
+  }
+
+  @Test
+  @DisplayName(
+      "a pick run from a round's restart until the step that builds the arena, which the game"
+          + " takes at once, is refused")
+  void refusesAPickBetweenTheRestartAndTheBuild() {
+    Standard1v1Battle duel = distinctDuel(GameData.tables());
+    fellKingAfterThePick(duel, 1);
+    int decision = stepToTheDecision(duel);
+    pick(duel, decision + 51 - Standard1v1Battle.PLAY_DELAY_TICKS, 0, 1);
+    stepTo(duel, decision + 51);
+
+    assertThatThrownBy(() -> steps(duel, 1))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("after its round's restart and before the arena is built again");
+  }
 }

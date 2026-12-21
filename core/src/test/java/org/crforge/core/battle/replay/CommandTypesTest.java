@@ -61,6 +61,22 @@ class CommandTypesTest {
   }
 
   @Test
+  void everyDataVersionOfClient17_456PicksADuelsDeckWith15() {
+    // Client 17.456.261206 adds 15, a best-of Duel's deck pick; client 16.635.13's data version
+    // has none established.
+    for (String version : GameVersions.CLIENT_17_456_DATA) {
+      CommandTypes types = CommandTypes.of(version).orElseThrow();
+
+      assertThat(types.deckPick()).isEqualTo(15);
+      assertThat(types.describe(15)).isEqualTo("a deck pick");
+    }
+    CommandTypes older = CommandTypes.of(GameVersions.DATA_16_635_8).orElseThrow();
+    assertThat(older.deckPick()).isEqualTo(CommandTypes.NONE);
+    assertThat(older.describe(15)).isNull();
+    assertThat(older.describe(CommandTypes.NONE)).isNull();
+  }
+
+  @Test
   void aDataVersionWhoseCommandTypesAreNotEstablishedHasNone() {
     assertThat(CommandTypes.of("9.1.0")).isEmpty();
     assertThat(CommandTypes.of(null)).isEmpty();

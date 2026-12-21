@@ -27,8 +27,9 @@ public final class ReplayBattle {
    * Builds the battle a translated scenario gives, before its first step: the towers (their
    * princess rows raised by the card level minimum, {@link ScenarioPlan#raisedTowers}), the seed,
    * each player's data, the Ladder match between the two decks, and every command queued in the
-   * scenario's order, each play and ability command named {@code cmd<index>} after its index in the
-   * scenario, with the tick it was given on and the tick it runs on as the scenario states them.
+   * scenario's order, each play, ability command and deck pick named {@code cmd<index>} after its
+   * index in the scenario, with the tick it was given on and the tick it runs on as the scenario
+   * states them.
    *
    * @param tables the game tables
    * @param plan the translated scenario
@@ -65,17 +66,22 @@ public final class ReplayBattle {
           plan.slotFlags().get(1),
           plan.excludedEvolutions());
     }
-    // The commands are queued in the scenario's order, plays and ability commands alike: within a
-    // tick they run in the order they were queued.
+    // The commands are queued in the scenario's order, plays, ability commands and deck picks
+    // alike: within a tick they run in the order they were queued.
     Map<Integer, ScenarioPlan.Play> playsByIndex = new HashMap<>();
     Map<Integer, ScenarioPlan.Ability> abilitiesByIndex = new HashMap<>();
+    Map<Integer, ScenarioPlan.Pick> picksByIndex = new HashMap<>();
     plan.plays().forEach(play -> playsByIndex.put(play.index(), play));
     plan.abilities().forEach(ability -> abilitiesByIndex.put(ability.index(), ability));
-    int commands = plan.plays().size() + plan.abilities().size();
+    plan.picks().forEach(pick -> picksByIndex.put(pick.index(), pick));
+    int commands = plan.plays().size() + plan.abilities().size() + plan.picks().size();
     for (int index = 0; index < commands; index++) {
       ScenarioPlan.Play play = playsByIndex.get(index);
       ScenarioPlan.Ability ability = abilitiesByIndex.get(index);
-      if (play != null) {
+      ScenarioPlan.Pick pick = picksByIndex.get(index);
+      if (pick != null) {
+        battle.pickDeck(pick.givenTick(), pick.runTick(), pick.side(), pick.deck(), "cmd" + index);
+      } else if (play != null) {
         if (play.repeats() != null) {
           // A Mirror's play repeats its side's last card, as the battle's Mirror builds it.
           battle.playMirror(

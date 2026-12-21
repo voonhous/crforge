@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import org.crforge.core.battle.Battle;
+import org.crforge.core.battle.BattleCommand;
 import org.crforge.core.battle.BattleMode;
 import org.crforge.core.battle.data.BattleRecords;
 import org.crforge.core.battle.data.GameVersions;
@@ -33,14 +34,17 @@ import org.crforge.core.fidelity.FidelityStatus;
  *
  * <p>The pick lasts the global DECK_PICK_TOTAL_TIME_SECONDS when nobody picks. While it runs, each
  * step's update adds 50 to the pick's time and ticks no entity: the tick counter runs, nothing else
- * moves, the elixir does not regenerate and nothing draws. The update that finds the pick's time at
- * its length ends the pick: each side takes its first unused deck - its first deck for the first
- * round, its second for the second, its third for the third - and its hand is dealt again from that
- * deck, side 0 first, one draw each; then each side's princess towers are placed, side 0 first,
- * after the kings in the holder; and the round's play starts in that same update, as the first step
- * of a Ladder match: the timeline counts from this step, the entities are ticked and the kings
- * regenerate their elixir. From then on the round is played as a Ladder match plays, every play
- * gated on the battle's tick counter as Ladder's.
+ * moves, the elixir does not regenerate and nothing draws. Each side's pick ends on its own. A
+ * player's command picking one of its decks not yet played ({@link DeckPick}) ends the side's pick
+ * in the update of the step it runs in; the update that finds the pick's time at its length ends
+ * the pick of every side that has not picked, each taking its first unused deck - its first deck
+ * for the first round, its second for the second, its third for the third, when it picked none.
+ * Ending a side's pick deals its hand again from its deck with one draw and places its princess
+ * towers after what stands in the holder; the picks of one update end side 0 first. Once both
+ * sides' picks have ended, the round's play starts in that same update, as the first step of a
+ * Ladder match: the timeline counts from this step, the entities are ticked and the kings
+ * regenerate their elixir. Until then the update ticks nothing. From then on the round is played as
+ * a Ladder match plays, every play gated on the battle's tick counter as Ladder's.
  *
  * <p>A round is decided as a Ladder match is: a king has fallen, overtime has seen a crown, or the
  * time is up. A round whose time is up with equal crowns goes to the best-of tiebreaker: the step
@@ -91,13 +95,14 @@ import org.crforge.core.fidelity.FidelityStatus;
  * end screen's delay when that is shorter, ticks no entity and stops the battle: from the next
  * step, nothing runs, not even the tick counter.
  *
- * <p>Refused: any command run from the step after a round's decision, or from a tiebreaker's first
- * step, until the next round's play has been open for the play delay, which includes every command
- * given while a deck pick runs; a field that holds anything but crown towers once the clearing has
- * stopped, and a restart that finds a hand not full, a refill under way or a king's elixir
- * production stopped, whose handling through the rest of the close no recorded battle holds; a
- * tiebreaker that drains with a king fallen, and a round recorded with equal crowns, which no
- * recorded battle holds.
+ * <p>Refused: any play run from the step after a round's decision, or from a tiebreaker's first
+ * step, until the next round's play has been open for the play delay, which includes every play
+ * given while a deck pick runs; every command while a tiebreaker runs; a deck pick run from the
+ * round's restart until the step before the arena is built again, or after the series' end; a field
+ * that holds anything but crown towers once the clearing has stopped, and a restart that finds a
+ * hand not full, a refill under way or a king's elixir production stopped, whose handling through
+ * the rest of the close no recorded battle holds; a tiebreaker that drains with a king fallen, and
+ * a round recorded with equal crowns, which no recorded battle holds.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -141,10 +146,20 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " lowest towers; with equal towers the wait of 50 steps at 1 hit point and the"
             + " draw of two that drains one side, each side drawn once; the round recorded at the"
             + " next step's head and the close counted from there, also when the tiebreaker gives"
-            + " a side its second win; the next round played with its hits landing. Not"
-            + " modelled, and refused: a deck picked by a player's command, a pick of any deck"
-            + " but the first unused one, a command run while a round closes, a tiebreaker runs"
-            + " or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"
+            + " a side its second win; the next round played with its hits landing. Held by"
+            + " battles recorded for it on Duel_1v1_Party and Duel_1v1_Friendly"
+            + " (duel-deck-pick-v1): a deck picked by a player's command ending that side's pick"
+            + " in the step it runs, one draw, its hand dealt from the picked deck and its"
+            + " princess towers placed after what stands, while the other side's pick runs on to"
+            + " its timeout; both sides picking, the round's play starting in the step of the"
+            + " last pick; picks of one step ended side 0 first whatever their order; picks in"
+            + " the second and third rounds, the timeout giving the first deck not yet played;"
+            + " the picks the game does not take: a second pick of a side, an index outside the"
+            + " four decks, a deck already played, a pick in the round's play, while the round"
+            + " closes up to its restart and in the step that builds the arena again. Not"
+            + " modelled, and refused: a deck pick run from the round's restart until the step"
+            + " before the arena is built, which the game takes, or after the series' end, a play"
+            + " run while a round closes, a tiebreaker runs or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"
             + " the close meets in a state no recorded battle holds. Not held by a recorded"
             + " battle: whether the entities are ticked between the restart and the build of the"
             + " arena, and when the tiebreaker's hold ends before the arena is built again, since"
@@ -180,14 +195,21 @@ public final class BestOfMatch implements BattleMode {
   /** The countdown when no restart has set it: it never reaches 0. */
   private static final int NO_COUNTDOWN = -1;
 
+  /** No deck picked. */
+  private static final int NO_DECK = -1;
+
   /**
    * The arena a best-of match is played on: what the battle does when a pick ends and when the
    * arena is built for the next round.
    */
   public interface Arena {
 
-    /** Places each side's princess towers, side 0 first, after the kings in the holder. */
-    void placePrincessTowers();
+    /**
+     * Places a side's princess towers after the objects already in the holder.
+     *
+     * @param side 0 or 1
+     */
+    void placePrincessTowers(int side);
 
     /**
      * Builds the arena for the next round: every object leaves, every kind's id count starts again,
@@ -214,6 +236,18 @@ public final class BestOfMatch implements BattleMode {
 
   /** The deck pick's time: 50 more each update while it runs. */
   @Getter private int pickMs;
+
+  /** The deck each side's command picked for the round's pick, or {@link #NO_DECK}. */
+  private final int[] selected = {NO_DECK, NO_DECK};
+
+  /** Whether each side's pick has ended this round: its deck taken and its hand dealt. */
+  private final boolean[] sidePicked = new boolean[2];
+
+  /** The deck each side holds: the one its last pick took, its first deck before any. */
+  private final int[] held = new int[2];
+
+  /** Each side's decks taken by a pick so far, by deck index. */
+  private final boolean[][] taken = new boolean[2][DECKS];
 
   /** Whether the round's deck pick has ended and its play has started. */
   @Getter private boolean picked;
@@ -336,14 +370,14 @@ public final class BestOfMatch implements BattleMode {
     if (picked && round.isDecided()) {
       close(battle);
     }
-    if (battle.hasDueCommands() && !commandsOpen(battle.getTick())) {
+    if (battle.hasDueCommands(command -> !(command instanceof DeckPick))
+        && !commandsOpen(battle.getTick())) {
       throw new UnsupportedOperationException(
           "a command run at battle tick "
               + battle.getTick()
               + " of a best-of Duel, while "
               + (isRoundOver() || !picked ? "a round closes or a deck pick runs" : "a pick's play")
-              + " opens: a deck picked by a player's command and a play given while a round closes"
-              + " or a deck pick runs are not modelled");
+              + " opens: a play given while a round closes or a deck pick runs is not modelled");
     }
     battle.runCommands();
     rebuildCountdownMs -= Battle.STEP_MS;
@@ -380,25 +414,108 @@ public final class BestOfMatch implements BattleMode {
   }
 
   /**
-   * The update: while the pick runs, 50 more on its time and no entity tick; the update that finds
-   * its time at its length ends it - the hands dealt again from each side's first unused deck, the
-   * princess towers placed, the round's play started at this tick - and goes on as the round's
-   * update.
+   * The update: while the pick runs, 50 more on its time and no entity tick. Side 0 first, it ends
+   * the pick of a side whose command picked a deck, and, once the pick's time is at its length, of
+   * every side that has not picked - its hand dealt again from its deck, its princess towers
+   * placed. The update that finds both sides' picks ended starts the round's play at this tick and
+   * goes on as the round's update.
    */
   @Override
   public boolean update(Battle battle) {
     if (!picked) {
-      if (pickMs < pickLengthMs) {
+      boolean timeUp = pickMs >= pickLengthMs;
+      for (int side = 0; side < 2; side++) {
+        if (!sidePicked[side] && (selected[side] != NO_DECK || timeUp)) {
+          endPick(side);
+        }
+      }
+      if (!sidePicked[0] || !sidePicked[1]) {
         pickMs += Battle.STEP_MS;
         return false;
       }
       picked = true;
       pickEndTick = battle.getTick();
-      round.dealAgain(List.of(deck(0, roundsPlayed), deck(1, roundsPlayed)));
-      arena.placePrincessTowers();
       round.startRound(battle.getTick());
     }
     return round.update(battle);
+  }
+
+  /**
+   * A side's pick ended: it takes the deck its command picked, or else its first deck not yet
+   * taken, its hand is dealt again from that deck with one draw, and its princess towers are
+   * placed.
+   */
+  private void endPick(int side) {
+    int index = selected[side];
+    if (index == NO_DECK) {
+      index = 0;
+      while (taken[side][index]) {
+        index++;
+      }
+    }
+    taken[side][index] = true;
+    held[side] = index;
+    sidePicked[side] = true;
+    round.dealAgain(side, deck(side, index));
+    arena.placePrincessTowers(side);
+  }
+
+  /**
+   * A side's deck picked by its command ({@link DeckPick}), which ends the side's pick in the
+   * update of the step it runs in. The game takes a pick only while the side's pick runs, of a deck
+   * among its four it has not played: a pick of a side whose pick has ended, run in the round's
+   * play, while the round closes up to its restart or in the step that builds the arena again, a
+   * pick of a deck the side has played and a pick of an index outside the four decks change
+   * nothing. Refused: a pick run from the round's restart until the step before the one that builds
+   * the arena, which the game takes at once, dealing the side's hand and placing its princess
+   * towers among the round's, what it leaves for the next round being held by no recorded battle;
+   * and a pick run after the series' end, which no recorded battle holds (one run while a
+   * tiebreaker runs is refused with every command then).
+   *
+   * @param battle the battle
+   * @param side the picking side
+   * @param index the deck's index among the side's four, as the command gives it
+   */
+  public void pickDeck(Battle battle, int side, int index) {
+    if (seriesOver || rebuildCountdownMs > Battle.STEP_MS) {
+      throw new UnsupportedOperationException(
+          "a deck picked by a player's command at battle tick "
+              + battle.getTick()
+              + " of a best-of Duel, "
+              + (seriesOver
+                  ? "after the series' end, which no recorded battle holds"
+                  : "after its round's restart and before the arena is built again, which the game"
+                      + " takes: what it leaves for the next round is not modelled"));
+    }
+    // The round's pick stays ended through its play and its close, up to the build of the arena,
+    // which runs after the commands of its step.
+    if (picked || sidePicked[side] || index < 0 || index >= DECKS) {
+      return;
+    }
+    if (!taken[side][index]) {
+      selected[side] = index;
+    }
+  }
+
+  /**
+   * A player's deck pick, the command a replay gives with the index of one of the side's four decks
+   * ({@link #pickDeck}). A best-of Duel runs it at any step: the step's other commands are refused
+   * while a deck pick runs.
+   *
+   * @param tick the battle tick it runs on
+   * @param side the picking side
+   * @param index the deck's index among the side's four, as given
+   */
+  public record DeckPick(int tick, int side, int index) implements BattleCommand {
+
+    @Override
+    public void execute(Battle battle) {
+      if (!(battle.getMode() instanceof BestOfMatch match)) {
+        throw new UnsupportedOperationException(
+            "a deck picked by a player's command outside a best-of Duel");
+      }
+      match.pickDeck(battle, side, index);
+    }
   }
 
   /** One of a side's four decks, by card row name. */
@@ -482,14 +599,17 @@ public final class BestOfMatch implements BattleMode {
    * close and its countdown reset, and the next deck pick started.
    */
   private void rebuild() {
-    int played = roundsPlayed - 1;
     int circleMs = round.circleMs();
-    round = arena.rebuild(List.of(deck(0, played), deck(1, played)));
+    round = arena.rebuild(List.of(deck(0, held[0]), deck(1, held[1])));
     round.carryCircle(circleMs);
     closeMs = 0;
     rebuildCountdownMs = NO_COUNTDOWN;
     pickMs = 0;
     picked = false;
     pickEndTick = -1;
+    for (int side = 0; side < 2; side++) {
+      selected[side] = NO_DECK;
+      sidePicked[side] = false;
+    }
   }
 }
