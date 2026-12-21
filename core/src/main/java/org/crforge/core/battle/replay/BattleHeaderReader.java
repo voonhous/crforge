@@ -6,6 +6,8 @@
 
 package org.crforge.core.battle.replay;
 
+import static org.crforge.core.battle.replay.GameModeRule.PLAYED_AS_LADDER;
+import static org.crforge.core.battle.replay.GameModeRule.PLAYED_UNDER_AN_EVENT;
 import static org.crforge.core.battle.replay.ReadingContext.required;
 import static org.crforge.core.battle.replay.ReadingContext.with;
 import static org.crforge.core.battle.replay.ReplayScenario.ARENA_CARRIED;
@@ -42,6 +44,11 @@ import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.LadderMatch;
+import org.crforge.core.battle.replay.GameModeRule.BestOfDuel;
+import org.crforge.core.battle.replay.GameModeRule.Ladder;
+import org.crforge.core.battle.replay.GameModeRule.PlayedAsLadder;
+import org.crforge.core.battle.replay.GameModeRule.UnderAnEvent;
+import org.crforge.core.battle.replay.GameModeRule.Unmodelled;
 
 /**
  * The reader of a replay's battle header, for a {@link ReplayScenario}: everything of {@code
@@ -62,32 +69,6 @@ import org.crforge.core.battle.match.LadderMatch;
  */
 final class BattleHeaderReader {
 
-  /** The Path of Legends header: game mode type 13, level cap 16, trail -1. */
-  private static final Map<String, String> PATH_OF_LEGENDS_HEADER =
-      Map.of("gmt", "13", "lvlcap", "16", "trail", "-1");
-
-  /**
-   * The game modes other than Ladder whose battles the Ladder match plays, by row name, each with
-   * the battle header values it is established on.
-   *
-   * <p>Ranked1v1_NewArena, Path of Legends: recorded battles of a Ladder replay with the Path of
-   * Legends header (game mode type 13, level cap 16, trail -1) play the same as the Ladder replay,
-   * cards, princess towers and kings at levels below and at the highest, 16. Its row differs from
-   * the Ladder row in the card level adjustment (Tournament), the fixed arena and whether it is a
-   * Ladder mode only. The three header values are battle inputs all the same, so each is pinned: in
-   * the recordings a level cap of 11 brings the princess towers and, under Tournament, the kings
-   * down to level 11, and game mode type 1 with trail 170000000 brings a Tournament king down to
-   * level 11.
-   *
-   * <p>Ranked1v1_NewArena2, Path of Legends on the new arena from the season of 2026-11-03: its row
-   * differs from Ranked1v1_NewArena's in the fixed arena only, whose look the battle does not read,
-   * and its replays write the same Path of Legends header. It is pinned to the same values.
-   */
-  private static final Map<String, Map<String, String>> PLAYED_AS_LADDER =
-      Map.of(
-          "Ranked1v1_NewArena", PATH_OF_LEGENDS_HEADER,
-          "Ranked1v1_NewArena2", PATH_OF_LEGENDS_HEADER);
-
   /**
    * The game mode columns a mode played as Ladder may set differently from the Ladder row: its
    * name, the card level adjustment, which with the mode's level cap leaves every legal level as it
@@ -102,53 +83,6 @@ final class BattleHeaderReader {
 
   /** The table of the exp levels, one row per level from the first, in order. */
   static final String EXP_LEVELS = "exp_levels";
-
-  /**
-   * A game mode whose battles the Ladder match plays only under an event: the battle header's
-   * {@code tps} it is established on, and the columns its row may set differently from the Ladder
-   * row beyond {@link #OUTSIDE_THE_MATCH}.
-   */
-  private record EventMode(String tps, Set<String> outsideTheMatch) {}
-
-  /**
-   * The game modes other than Ladder whose battles the Ladder match plays under an event, by row
-   * name.
-   *
-   * <p>Challenge_AllCards_EventDeck_NoSet, a challenge: its battles are written under an event with
-   * game mode type {@value ReplayFormat#EVENT_GAME_MODE_TYPE}, level cap 0 and tps 2. Its row
-   * differs from the Ladder row in the card level adjustment, {@value ReplayScenario#FRIENDLY}, and
-   * in columns the battle reads nothing of: the deck selection, {@value ReplayScenario#EVENT_DECK},
-   * which every battle rule that reads the deck selection answers as it answers {@value
-   * ReplayScenario#COLLECTION} (they tell apart only a draft, a pick and predefined decks); the
-   * icon, the text id and whether trophies are shown, which are presentation; and whether it is a
-   * challenge mode, which is matchmaking. The game reads tps only to ask whether it is 0, so 2
-   * plays as Ladder's 1.
-   *
-   * <p>Showdown_Friendly, the classic 1v1 battle of an event: its battles are written under an
-   * event with game mode type {@value ReplayFormat#EVENT_GAME_MODE_TYPE}, level cap 0 and tps 0.
-   * Its row differs from the Ladder row in the card level adjustment, {@value
-   * ReplayScenario#FRIENDLY}, and in columns the battle reads nothing of: the icon, the three text
-   * ids and whether trophies are shown, which are presentation; and whether it is a challenge mode,
-   * which is matchmaking. Its deck selection is the Ladder row's. A tps of 0 is the one value the
-   * game tells apart: with it the players' scores stay as they are when the battle ends, where any
-   * other value changes them by the result. No rule of the battle reads a score, so the recorded
-   * battles play the same step for step at tps 0, 1 and 2.
-   */
-  private static final Map<String, EventMode> PLAYED_UNDER_AN_EVENT =
-      Map.of(
-          "Challenge_AllCards_EventDeck_NoSet",
-          new EventMode(
-              "2", Set.of(DECK_SELECTION, "Icon", "TID", "ShowTrophies", "ValidChallengeMode")),
-          "Showdown_Friendly",
-          new EventMode(
-              "0",
-              Set.of(
-                  "ClanWarDescription",
-                  "DescriptionTID",
-                  "Icon",
-                  "TID",
-                  "ShowTrophies",
-                  "ValidChallengeMode")));
 
   /**
    * The battle header a clan war Duel is established on: game mode type {@value
@@ -326,10 +260,15 @@ final class BattleHeaderReader {
 
   /**
    * The game mode: a Ladder match, played under the Ladder row, under a mode of {@link
-   * #PLAYED_AS_LADDER}, or under an event, a mode of {@link #PLAYED_UNDER_AN_EVENT}, whose row the
-   * tables must hold equal to the Ladder row in every column but those of {@link
-   * #OUTSIDE_THE_MATCH} and the mode's own. A mode under the {@value ReplayScenario#FRIENDLY} card
-   * level adjustment sets {@link #friendlyLevel}.
+   * GameModeRule#PLAYED_AS_LADDER}, or under an event, a mode of {@link
+   * GameModeRule#PLAYED_UNDER_AN_EVENT}, whose row the tables must hold equal to the Ladder row in
+   * every column but those of {@link #OUTSIDE_THE_MATCH} and the mode's own. A mode under the
+   * {@value ReplayScenario#FRIENDLY} card level adjustment sets {@link #friendlyLevel}.
+   *
+   * <p>Which of these the row is, or a best-of Duel ({@link #bestOfMode}), or a mode not modelled,
+   * is the row's kind ({@link GameModeRule#of}), asked after the mode's ledger line is written. The
+   * kind holds what the row and the mode tables say; each kind's checks, refusals and ledger lines
+   * are here.
    *
    * @return the header fields pinned for the mode, by field
    */
@@ -347,45 +286,47 @@ final class BattleHeaderReader {
             + ", each pinning gmt, lvlcap and trail to its own values, or under an event "
             + String.join(", ", new TreeSet<>(PLAYED_UNDER_AN_EVENT.keySet()))
             + ", each pinning tps to its own value");
-    if (mode.name().equals(LadderMatch.GAME_MODE)) {
-      return LADDER_HEADER;
+    switch (GameModeRule.of(mode)) {
+      case Ladder ladder -> {
+        return LADDER_HEADER;
+      }
+      case BestOfDuel duel -> {
+        bestOf = true;
+        return bestOfMode(mode, duel, battle);
+      }
+      case PlayedAsLadder playedAsLadder -> {
+        sameAsLadder(mode, OUTSIDE_THE_MATCH, battle);
+        return playedAsLadder.header();
+      }
+      case UnderAnEvent eventMode -> {
+        if (!format.ladderEvents() || !battle.has(ReplayFormat.EVENT_FIELD)) {
+          context.refuse(
+              "the game mode " + mode.name() + " without an event, whose header is not established",
+              "battle.gamemode=" + battle.get("gamemode"));
+        }
+        Set<String> outside = new TreeSet<>(OUTSIDE_THE_MATCH);
+        outside.addAll(eventMode.outsideTheMatch());
+        sameAsLadder(mode, outside, battle);
+        String adjustment = mode.string(CARD_LEVEL_ADJUSTMENT);
+        if (!FRIENDLY.equals(adjustment)) {
+          context.refuse(
+              "the game mode "
+                  + mode.name()
+                  + " under the card level adjustment "
+                  + adjustment
+                  + ", whose levels under an event are not established",
+              "battle.gamemode=" + battle.get("gamemode"));
+        } else {
+          friendlyLevel = friendlyLevel();
+        }
+        return LADDER_HEADER;
+      }
+      case Unmodelled unmodelled -> {
+        context.refuse("the game mode " + mode.name(), "battle.gamemode=" + battle.get("gamemode"));
+        // A survey reads on with the Ladder header.
+        return LADDER_HEADER;
+      }
     }
-    bestOf = mode.bool(BEST_OF_GAME);
-    if (bestOf) {
-      return bestOfMode(mode, battle);
-    }
-    Map<String, String> header = PLAYED_AS_LADDER.get(mode.name());
-    if (header != null) {
-      sameAsLadder(mode, OUTSIDE_THE_MATCH, battle);
-      return header;
-    }
-    EventMode eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
-    if (eventMode == null) {
-      context.refuse("the game mode " + mode.name(), "battle.gamemode=" + battle.get("gamemode"));
-      // A survey reads on with the Ladder header.
-      return LADDER_HEADER;
-    }
-    if (!format.ladderEvents() || !battle.has(ReplayFormat.EVENT_FIELD)) {
-      context.refuse(
-          "the game mode " + mode.name() + " without an event, whose header is not established",
-          "battle.gamemode=" + battle.get("gamemode"));
-    }
-    Set<String> outside = new TreeSet<>(OUTSIDE_THE_MATCH);
-    outside.addAll(eventMode.outsideTheMatch());
-    sameAsLadder(mode, outside, battle);
-    String adjustment = mode.string(CARD_LEVEL_ADJUSTMENT);
-    if (!FRIENDLY.equals(adjustment)) {
-      context.refuse(
-          "the game mode "
-              + mode.name()
-              + " under the card level adjustment "
-              + adjustment
-              + ", whose levels under an event are not established",
-          "battle.gamemode=" + battle.get("gamemode"));
-    } else {
-      friendlyLevel = friendlyLevel();
-    }
-    return LADDER_HEADER;
   }
 
   /**
@@ -426,11 +367,12 @@ final class BattleHeaderReader {
    * the clan war fields carried ({@link #clanWarFields}) and the decks each player's data lists
    * ({@link ReplayScenario#pickableDecks}). An event block is refused.
    *
+   * @param duel the row's kind, with its deck selection
    * @return the header fields pinned for the mode, by field
    */
-  private Map<String, String> bestOfMode(GameRow mode, JsonNode battle) {
+  private Map<String, String> bestOfMode(GameRow mode, BestOfDuel duel, JsonNode battle) {
     String input = "battle.gamemode=" + battle.get("gamemode");
-    String selection = mode.string(DECK_SELECTION);
+    String selection = duel.deckSelection();
     clanWar = WAR_DECK_PICK.equals(selection);
     if (!QUAD_DECK_PICK.equals(selection) && !clanWar) {
       context.refuse(
@@ -585,15 +527,15 @@ final class BattleHeaderReader {
    * ({@value ReplayScenario#COLLECTION}) or a deck built for the event ({@value
    * ReplayScenario#EVENT_DECK}) runs no draft.
    *
-   * <p>A mode of {@link #PLAYED_UNDER_AN_EVENT} is read the same way, with its own tps; under its
-   * {@value ReplayScenario#FRIENDLY} card level adjustment the game type sets no tower level
-   * either, the cap being 0. Any other mode under an event is unsupported.
+   * <p>A mode of {@link GameModeRule#PLAYED_UNDER_AN_EVENT} is read the same way, with its own tps;
+   * under its {@value ReplayScenario#FRIENDLY} card level adjustment the game type sets no tower
+   * level either, the cap being 0. Any other mode under an event is unsupported.
    *
    * @return the header fields pinned for the battle, by field
    */
   private Map<String, String> eventHeader(JsonNode battle, JsonNode event) {
     GameRow mode = replayRows.row(required(battle, "gamemode").asInt(), "battle.gamemode");
-    EventMode eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
+    UnderAnEvent eventMode = PLAYED_UNDER_AN_EVENT.get(mode.name());
     if (!mode.name().equals(LadderMatch.GAME_MODE) && eventMode == null) {
       context.refuse(
           "the game mode " + mode.name() + " under an event, whose header there is not established",
