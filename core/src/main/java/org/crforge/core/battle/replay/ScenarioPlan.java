@@ -10,6 +10,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 
 /**
@@ -52,6 +53,12 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  *     {@link #slotFlags} is then its first deck's. Empty for a Ladder match
  * @param picks for a best-of Duel, the deck picks, in the scenario's order; with the plays and the
  *     ability commands they run in the scenario's order within a tick. Empty for a Ladder match
+ * @param gameModeType for a best-of Duel, the game mode type of the battle's header ({@code gmt}),
+ *     which its series' end reads ({@link BestOfMatch#CLAN_WAR_GAME_MODE_TYPE}); {@link
+ *     BestOfMatch#LADDER_GAME_MODE_TYPE} for a Ladder match, which reads none
+ * @param pickableDecks for a best-of Duel, each side's decks it may pick, by index, as its player's
+ *     data lists them, or {@link BestOfMatch#ALL_DECKS} where it lists none. Empty for a Ladder
+ *     match
  */
 public record ScenarioPlan(
     int seed,
@@ -68,7 +75,9 @@ public record ScenarioPlan(
     List<List<String>> excludedEvolutions,
     List<List<String>> pickDecks,
     List<int[]> pickSlotFlags,
-    List<Pick> picks) {
+    List<Pick> picks,
+    int gameModeType,
+    List<List<Integer>> pickableDecks) {
 
   /** Two sides that list no excluded evolution, as a replay that does not read them gives. */
   public static final List<List<String>> NONE_EXCLUDED = List.of(List.of(), List.of());
@@ -91,9 +100,14 @@ public record ScenarioPlan(
     picks = List.copyOf(picks);
     checkArgument(
         picks.isEmpty() || !pickDecks.isEmpty(), () -> "deck picks in a plan with no pick decks");
+    int pickableSides = pickableDecks.size();
+    checkArgument(
+        pickableSides == pickSides,
+        () -> "pickable decks of " + pickableSides + " sides for pick decks of " + pickSides);
+    pickableDecks = pickableDecks.stream().map(List::copyOf).toList();
   }
 
-  /** A plan of a Ladder match: no pick decks. */
+  /** A plan of a Ladder match: no pick decks, on the Ladder header's game mode type. */
   public ScenarioPlan(
       int seed,
       List<Standard1v1Battle.Towers> towers,
@@ -122,6 +136,8 @@ public record ScenarioPlan(
         excludedEvolutions,
         List.of(),
         List.of(),
+        List.of(),
+        BestOfMatch.LADDER_GAME_MODE_TYPE,
         List.of());
   }
 

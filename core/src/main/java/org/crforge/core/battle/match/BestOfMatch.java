@@ -39,15 +39,18 @@ import org.crforge.core.fidelity.FidelityStatus;
  * player's command picking one of its decks not yet played ({@link DeckPick}) ends the side's pick
  * in the update of the step it runs in; the update that finds the pick's time at its length ends
  * the pick of every side that has not picked, each taking its first unused deck - its first deck
- * for the first round, its second for the second, its third for the third, when it picked none.
- * Ending a side's pick deals its hand again from its deck with one draw and places its princess
- * towers after what stands in the holder; the picks of one update end side 0 first. Once both
- * sides' picks have ended, each king's deck pass over its champion slots runs again over the deck
- * its side was dealt, side 0 first - both slots emptied, then given the deck's champions - and the
- * round's play starts in that same update, as the first step of a Ladder match: the timeline counts
- * from this step, the entities are ticked and the kings regenerate their elixir. Until then the
- * update ticks nothing. From then on the round is played as a Ladder match plays, every play gated
- * on the battle's tick counter as Ladder's.
+ * for the first round, its second for the second, its third for the third, when it picked none. A
+ * player's data may list the decks the player may pick, as a clan war Duel's does: a pick of a deck
+ * it does not list is not taken, and the timeout takes the side's first unused deck among those it
+ * lists. A list of all four decks, in any order, plays as no list. Ending a side's pick deals its
+ * hand again from its deck with one draw and places its princess towers after what stands in the
+ * holder; the picks of one update end side 0 first. Once both sides' picks have ended, each king's
+ * deck pass over its champion slots runs again over the deck its side was dealt, side 0 first -
+ * both slots emptied, then given the deck's champions - and the round's play starts in that same
+ * update, as the first step of a Ladder match: the timeline counts from this step, the entities are
+ * ticked and the kings regenerate their elixir. Until then the update ticks nothing. From then on
+ * the round is played as a Ladder match plays, every play gated on the battle's tick counter as
+ * Ladder's.
  *
  * <p>Each deck comes with its own slot flags: a round plays the evolution and hero slots and the
  * champion cards of the deck it dealt as a Ladder match plays its deck's. A play's item is built
@@ -104,6 +107,11 @@ import org.crforge.core.fidelity.FidelityStatus;
  * 50 to the end timer, and the update that takes it to the best-of stop delay of 1000 ms, or the
  * end screen's delay when that is shorter, ticks no entity and stops the battle: from the next
  * step, nothing runs, not even the tick counter.
+ *
+ * <p>A battle whose header gives the game mode type {@value #CLAN_WAR_GAME_MODE_TYPE}, a clan war
+ * Duel's, draws twice from the battle's random source at the series' end, as the round's end
+ * handler runs in the step that ends the series: two draws whose values do not affect the battle.
+ * Every other game mode type draws nothing there.
  *
  * <p>Refused: any play run from the step after a round's decision, or from a tiebreaker's first
  * step, until the next round's play has been open for the play delay, which includes every play
@@ -174,7 +182,15 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " timeout, a champion of a later deck and a hero and a champion of the next round's"
             + " deck using their abilities; a champion alive at a round's end cleared with the"
             + " field; a Mirror of a later deck repeating a play of its round; an evolution slot's"
-            + " card of round 2 played unevolved, then evolved on its next play. Not"
+            + " card of round 2 played unevolved, then evolved on its next play. Held by"
+            + " battles recorded for it on CW_Duel_1v1 (duel-clan-war-v1): the clan war Duel"
+            + " played as the Duels above, its series ended in round 2 and in round 3 and by a"
+            + " tiebreaker, picks by command and by the timeout over three rounds, a Duel with"
+            + " evolved cards, a hero and champions; the two draws of game mode type 7 at the"
+            + " series' end, in the step that ends it; the decks a player's data lists, a pick of"
+            + " a deck it does not list not taken, a later pick of a listed deck in that pick"
+            + " taken, and the timeout taking the first unused deck it lists, a list of all four in"
+            + " any order or none at all playing the same. Not"
             + " modelled, and refused: a deck pick run from the round's restart until the step"
             + " before the arena is built, which the game takes, or after the series' end, a play"
             + " run while a round closes, a tiebreaker runs or a pick runs, a tiebreaker that drains with a king fallen, and a field or hand"
@@ -202,6 +218,24 @@ public final class BestOfMatch implements BattleMode {
 
   /** How long the battle goes on after the series' end, at most, in milliseconds. */
   public static final int STOP_DELAY_MS = 1000;
+
+  /** How many rounds a series lasts at most: each side may win one before the last. */
+  public static final int ROUNDS = 2 * WINS - 1;
+
+  /**
+   * The game mode type ({@code gmt}) of a Ladder battle's header, which the replays of the Duels
+   * played on the Ladder header carry: their battles draw nothing at the series' end.
+   */
+  public static final int LADDER_GAME_MODE_TYPE = 1;
+
+  /**
+   * The game mode type ({@code gmt}) of a clan war Duel's header: its battle draws twice from the
+   * battle's random source at the series' end ({@link LadderMatch#endSeries(int, int)}).
+   */
+  public static final int CLAN_WAR_GAME_MODE_TYPE = 7;
+
+  /** Every deck a player brings, by index: what a player whose data lists none may pick. */
+  public static final List<Integer> ALL_DECKS = List.of(0, 1, 2, 3);
 
   /** The close clears the field on a run whose time before it is at most this. */
   private static final int CLEARING_UNTIL_MS = 999;
@@ -256,6 +290,12 @@ public final class BestOfMatch implements BattleMode {
 
   /** Each side's four decks of eight cards, by card row name, deck after deck. */
   private final List<List<String>> pickDecks;
+
+  /** Whether each side may pick each of its decks, by deck index: the decks its data lists. */
+  private final boolean[][] pickable = new boolean[2][DECKS];
+
+  /** The game mode type of the battle's header, which the series' end reads. */
+  @Getter private final int gameModeType;
 
   /** Each side's slot flags over its four decks, by the card's index among the 32. */
   private final List<int[]> pickFlags;
@@ -316,6 +356,10 @@ public final class BestOfMatch implements BattleMode {
    * @param round the first round, set up on each side's first deck
    * @param pickDecks each side's four decks of eight cards, by card row name, deck after deck
    * @param pickFlags each side's slot flags over its four decks, by the card's index among them
+   * @param gameModeType the game mode type of the battle's header ({@link
+   *     #CLAN_WAR_GAME_MODE_TYPE})
+   * @param pickableDecks each side's decks it may pick, by index, in any order: at least as many as
+   *     a series has rounds, each once; {@link #ALL_DECKS} for a side whose data lists none
    * @param arena what the battle does as a pick ends and as the arena is built again
    */
   public BestOfMatch(
@@ -323,9 +367,12 @@ public final class BestOfMatch implements BattleMode {
       LadderMatch round,
       List<List<String>> pickDecks,
       List<int[]> pickFlags,
+      int gameModeType,
+      List<List<Integer>> pickableDecks,
       Arena arena) {
     checkArgument(
-        pickDecks.size() == 2 && pickFlags.size() == 2, () -> "a best-of match has two players");
+        pickDecks.size() == 2 && pickFlags.size() == 2 && pickableDecks.size() == 2,
+        () -> "a best-of match has two players");
     for (int side = 0; side < 2; side++) {
       int cards = pickDecks.get(side).size();
       int flags = pickFlags.get(side).length;
@@ -339,6 +386,21 @@ public final class BestOfMatch implements BattleMode {
                   + " with "
                   + flags);
     }
+    for (int side = 0; side < 2; side++) {
+      List<Integer> decks = pickableDecks.get(side);
+      for (int index : decks) {
+        checkArgument(
+            index >= 0 && index < DECKS && !pickable[side][index],
+            () ->
+                "a side's pickable decks " + decks + " name a deck twice or one outside the four");
+        pickable[side][index] = true;
+      }
+      checkArgument(
+          decks.size() >= ROUNDS,
+          () ->
+              "a side's pickable decks " + decks + ", fewer than a series' " + ROUNDS + " rounds");
+    }
+    this.gameModeType = gameModeType;
     this.round = round;
     this.pickDecks = List.of(List.copyOf(pickDecks.get(0)), List.copyOf(pickDecks.get(1)));
     this.pickFlags = List.of(pickFlags.get(0).clone(), pickFlags.get(1).clone());
@@ -493,15 +555,17 @@ public final class BestOfMatch implements BattleMode {
   }
 
   /**
-   * A side's pick ended: it takes the deck its command picked, or else its first deck not yet
-   * taken, its hand is dealt again from that deck with one draw, and its princess towers are
-   * placed.
+   * A side's pick ended: it takes the deck its command picked, or else its first deck not yet taken
+   * among those it may pick, its hand is dealt again from that deck with one draw, and its princess
+   * towers are placed.
    */
   private void endPick(int side) {
     int index = selected[side];
     if (index == NO_DECK) {
+      // A side may pick at least as many decks as a series has rounds, and has taken one each
+      // round, so one is left.
       index = 0;
-      while (taken[side][index]) {
+      while (taken[side][index] || !pickable[side][index]) {
         index++;
       }
     }
@@ -517,12 +581,12 @@ public final class BestOfMatch implements BattleMode {
    * update of the step it runs in. The game takes a pick only while the side's pick runs, of a deck
    * among its four it has not played: a pick of a side whose pick has ended, run in the round's
    * play, while the round closes up to its restart or in the step that builds the arena again, a
-   * pick of a deck the side has played and a pick of an index outside the four decks change
-   * nothing. Refused: a pick run from the round's restart until the step before the one that builds
-   * the arena, which the game takes at once, dealing the side's hand and placing its princess
-   * towers among the round's, what it leaves for the next round being held by no recorded battle;
-   * and a pick run after the series' end, which no recorded battle holds (one run while a
-   * tiebreaker runs is refused with every command then).
+   * pick of a deck the side has played, of a deck its data does not list and of an index outside
+   * the four decks change nothing: the side's pick runs on. Refused: a pick run from the round's
+   * restart until the step before the one that builds the arena, which the game takes at once,
+   * dealing the side's hand and placing its princess towers among the round's, what it leaves for
+   * the next round being held by no recorded battle; and a pick run after the series' end, which no
+   * recorded battle holds (one run while a tiebreaker runs is refused with every command then).
    *
    * @param battle the battle
    * @param side the picking side
@@ -544,7 +608,7 @@ public final class BestOfMatch implements BattleMode {
     if (picked || sidePicked[side] || index < 0 || index >= DECKS) {
       return;
     }
-    if (!taken[side][index]) {
+    if (!taken[side][index] && pickable[side][index]) {
       selected[side] = index;
     }
   }
@@ -613,7 +677,7 @@ public final class BestOfMatch implements BattleMode {
     int last = roundWinners.get(roundWinners.size() - 1);
     if (wins[last] >= WINS) {
       seriesOver = true;
-      round.endSeries(last);
+      round.endSeries(last, gameModeType);
       return;
     }
     if (!round.handsSettled()) {

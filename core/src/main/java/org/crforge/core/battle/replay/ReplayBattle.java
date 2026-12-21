@@ -51,14 +51,17 @@ public final class ReplayBattle {
     // excludes from the battle, which an evolved Mirror's repeat reads.
     if (plan.bestOf()) {
       // A best-of Duel: four decks a side, each with its own slot flags, the first dealt now and
-      // again at the pick's end.
+      // again at the pick's end; the header's game mode type, which the series' end reads, and the
+      // decks each player's data lists as the ones it may pick.
       battle.startBestOfMatch(
           plan.pickDecks().get(0),
           plan.pickDecks().get(1),
           plan.accounts().get(0)[1],
           plan.accounts().get(1)[1],
           plan.pickSlotFlags().get(0),
-          plan.pickSlotFlags().get(1));
+          plan.pickSlotFlags().get(1),
+          plan.gameModeType(),
+          plan.pickableDecks());
     } else {
       battle.startLadderMatch(
           plan.decks().get(0),

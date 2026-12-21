@@ -266,6 +266,9 @@ public final class LadderMatch implements BattleMode {
   /** The battle-source draw each side's shuffle was seeded with, before the player's word. */
   private final int[] shuffleDraws = new int[2];
 
+  /** The bound of each of the two draws at a clan war Duel's series' end ({@link #endSeries}). */
+  static final int FINISH_DRAW_RANGE = 99;
+
   /** The end screen's delay, in milliseconds: how long a fallen king's circle grows over twice. */
   private final int endDelayMs;
 
@@ -1120,14 +1123,23 @@ public final class LadderMatch implements BattleMode {
    * BestOfMatch}): the end handler of a Ladder match - the match ended, which holds the attack
    * timers and refuses the hits, its timeline frozen, the end timer started at 1 - with the winner
    * the side that won the series, and the battle stopped once the end timer reaches the best-of
-   * stop delay, or the end screen's delay when that is shorter.
+   * stop delay, or the end screen's delay when that is shorter. Under the game mode type {@value
+   * BestOfMatch#CLAN_WAR_GAME_MODE_TYPE} the handler then draws twice from the battle's random
+   * source, each a value below {@value #FINISH_DRAW_RANGE}, plus 1, for side 0 and then side 1; the
+   * values do not affect the battle.
    *
    * @param seriesWinner the side with two round wins
+   * @param gameModeType the game mode type of the battle's header
    */
-  void endSeries(int seriesWinner) {
+  void endSeries(int seriesWinner, int gameModeType) {
     end();
     winner = seriesWinner;
     stopDelayMs = Math.min(endDelayMs, BestOfMatch.STOP_DELAY_MS);
+    if (gameModeType == BestOfMatch.CLAN_WAR_GAME_MODE_TYPE) {
+      for (int side = 0; side < 2; side++) {
+        world.getRandom().next(FINISH_DRAW_RANGE);
+      }
+    }
   }
 
   /** The end timer: 0 until the match ends, then 1 and 50 more each update. */
