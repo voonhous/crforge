@@ -10,8 +10,22 @@ package org.crforge.core.battle.replay;
  * A play's packed item ({@code pd}), the word the player's client builds for it, read field by
  * field: the evolution field in bits 0..3, the option field 4..6, the count field 7..9, the level
  * field 10..16, the cosmetic field 17..18, the slot flags field 19..21, the deck index field 22..27
- * and the cost from bit 28. What each field holds, and which of them the reader and the run check,
- * is in {@link ReplayScenario}'s class doc.
+ * and the cost from bit 28.
+ *
+ * <p>A play's packed item ({@code pd}) is the word the player's client builds for it: the evolution
+ * field in bits 0..3 (1 evolved, 2 the hero form), the option plus 1 in bits 4..6, the count plus 1
+ * in bits 7..9 for a card in the deck's evolution slot, the level in bits 10..16, a cosmetic value
+ * in bits 17..18, the deck card's slot flags in bits 19..21, the deck index plus 1 in bits 22..27
+ * and the cost from bit 28. The parts the deck alone decides are checked as the scenario is read;
+ * the evolution field, the count and the cost of a play whose item depends on the battle are
+ * checked as the play runs, against the item the simulator builds ({@link ReplayBattle#checkItem}).
+ * A Mirror's item also names the card it repeats ({@code fs}); that card, the level field and the
+ * cost depend on the battle, and are checked against the Mirror item the simulator builds ({@link
+ * ReplayBattle#checkMirrorItem}). A variant card's item names the option it is played as in the
+ * option field and carries that option's cost; the player's client picks the option from an elixir
+ * reading the replay does not time, and the play runs as the option the item names, as the game's
+ * battle plays it, its item checked against the variant item the simulator builds ({@link
+ * ReplayBattle#checkVariantItem}).
  *
  * <p>The reader ({@link ReplayScenario}) reads a play's fields through it, the run ({@link
  * ReplayBattle#checkItems}) builds the item it expects from a given one with the fields that depend
