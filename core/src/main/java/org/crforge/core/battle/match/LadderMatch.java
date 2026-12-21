@@ -194,7 +194,7 @@ public final class LadderMatch implements BattleMode {
   public static final String GAME_MODE = "Ladder";
 
   /** The bound of the battle-source draw that seeds a deck's shuffle. */
-  private static final int SHUFFLE_BOUND = 0x0fffffff;
+  static final int SHUFFLE_BOUND = 0x0fffffff;
 
   /** A refused play: the match is decided. */
   public static final int OVER = 4;
@@ -293,6 +293,16 @@ public final class LadderMatch implements BattleMode {
   private final TowerEntity[][] listedPrincessTowers = new TowerEntity[2][];
 
   /**
+   * The battle tick the match's round started its play at, which the timeline counts from: 0 for a
+   * Ladder match, which plays from the battle's first step; a best-of round's play starts when its
+   * deck pick ends ({@link BestOfMatch}).
+   */
+  private int roundStartTick;
+
+  /** Each side's word, added to its shuffle's draw, as the match was set up with them. */
+  private final int[] playerWords;
+
+  /**
    * Sets a match up on a battle whose towers stand.
    *
    * @param world the battle's world, whose random source the shuffles draw from
@@ -363,6 +373,7 @@ public final class LadderMatch implements BattleMode {
     this.startCooldownTicks = records.battleStartCooldownMs(GAME_MODE) / Battle.STEP_MS;
     this.endDelayMs = records.endScreenDelayMs();
     this.arenaLength = world.getTileMap().height() * TileMap.CELL_UNITS;
+    this.playerWords = playerWords.clone();
     for (int side = 0; side < 2; side++) {
       List<MatchCard> deck = new ArrayList<>();
       for (String name : decks.get(side)) {
@@ -769,7 +780,7 @@ public final class LadderMatch implements BattleMode {
   @Override
   public boolean update(Battle battle) {
     timeline.setCrownsEqual(crowns(0) == crowns(1));
-    timeline.advance(battle.getTick());
+    timeline.advance(battle.getTick() - roundStartTick);
     for (int side = 0; side < 2; side++) {
       TowerEntity king = king(side);
       if (!HitPoints.alive(king.getHitPoints())) {
@@ -862,6 +873,43 @@ public final class LadderMatch implements BattleMode {
     }
     checkArgument(radius <= 0x7ffe, () -> "a circle wider than the standard arena's length");
     return Integer.compareUnsigned(dx * dx + dy * dy, radius * radius) <= 0;
+  }
+
+  /**
+   * Whether the match is decided: a king has fallen, overtime has seen a crown, the time is up, or
+   * its end timer runs. A Ladder match ends, or goes to its tiebreaker, from the step it is
+   * decided; a best-of round asks it to refuse its round end ({@link BestOfMatch}).
+   */
+  public boolean isDecided() {
+    return decided();
+  }
+
+  /**
+   * Deals each side's deck again, side 0 first, as a best-of round's deck pick ends: one draw of
+   * the battle's random source for each side's shuffle, as the setup draws, its word added, and the
+   * hand dealt from that order. The towers are looked up again from then, since the round places
+   * its princess towers after this deal ({@link BestOfMatch}).
+   */
+  void dealAgain() {
+    for (int side = 0; side < 2; side++) {
+      MatchSide matchSide = sides.get(side);
+      int draw = world.getRandom().next(SHUFFLE_BOUND);
+      shuffleDraws[side] = draw;
+      matchSide.getHand().deal(DeckShuffle.order(matchSide.deck(), draw + playerWords[side]));
+    }
+    kings[0] = null;
+    kings[1] = null;
+    listedPrincessTowers[0] = null;
+    listedPrincessTowers[1] = null;
+  }
+
+  /**
+   * Starts the round's play at a battle tick: the timeline counts from it ({@link BestOfMatch}).
+   *
+   * @param tick the battle tick of the step the round's play starts on
+   */
+  void startRound(int tick) {
+    roundStartTick = tick;
   }
 
   /** The end timer: 0 until the match ends, then 1 and 50 more each update. */

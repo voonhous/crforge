@@ -82,11 +82,12 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `PlayerCommands` | the commands of a Ladder battle's players, given as a player's client gives them: a card play or a champion's ability, between two steps |
 | `AbilityCommand` | a player's ability command: the tap on a champion's button, run in the command pass of its tick |
 
-**`match/`**: the Ladder mode: clock, elixir, hands, plays.
+**`match/`**: the Ladder mode and the best-of Duel: clock, elixir, hands, plays.
 
 | Class | What it is |
 | --- | --- |
 | `LadderMatch` | a Ladder match as the battle's mode: the setup, the update's advance, the kings' visits, a play's gates and spend, the crowns |
+| `BestOfMatch` | a best-of Duel up to its first round's decision: the deck pick by its timeout, then the round played by a `LadderMatch` |
 | `Timeline` | the battle's clock: sections, the elixir rate and the next-card cooldown |
 | `BattleTimeline` | a battle timeline row, as the game mode names it |
 | `MatchSide` | one player: the elixir in ten-thousandths, the deck and the hand, each deck card's slot flags and the count per deck index |
@@ -701,6 +702,16 @@ The run pass asks every listed run's stop condition (ForceStopIfTrue), a looping
 A unit whose row pushes it back asks for that pushback after each projectile it launches, away from the projectile's aim. The pushback visit flies it over the next movement visits. The Sparky, recoiling from an enemy Knight, is pushed onto the river and moved off it to the nearest land before that visit's step.
 
 Nothing moves a unit off the river otherwise. A formation played into the pocket of a fallen princess tower creates two Barbarians on the water, and they walk off it.
+
+### A best-of Duel's deck pick and first round
+
+A best-of Duel (game modes Duel_1v1_Party and Duel_1v1_Friendly) is played on one battle up to its first round's decision (`BestOfMatch`). Each player brings four decks of eight cards.
+
+- The battle starts with the two kings only. Each side's hand is dealt from its first deck, side 0 first, one draw each, as a Ladder match deals.
+- The deck pick runs for the global DECK_PICK_TOTAL_TIME_SECONDS (15 seconds, 300 steps) when nobody picks. While it runs the tick counter counts and nothing else moves: no entity is ticked, no elixir is made and nothing is drawn.
+- The step that ends the pick gives each side its first unused deck, its first deck for round 1, and deals its hand again from it, side 0 first, one draw each. Then the princess towers are placed after the kings, and the round's first update runs in the same step.
+- The round is played as a Ladder match. Its timeline counts from the step that ends the pick, so the faster elixir comes two minutes after it. The start cooldown is counted on the battle's tick counter, so a play may run from the first step after the pick.
+- Refused: the step that decides the round (a king's fall, the time up or the end of the overtime), since a round ends differently from a Ladder match and the next rounds are not modelled; a deck picked by a player's command; and a pick of any deck but the first.
 
 ### Tests and reference battles
 

@@ -23,6 +23,7 @@ import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.data.GameVersions;
+import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchSide;
@@ -290,6 +291,42 @@ public final class ReplayScenario {
                   "ShowTrophies",
                   "ValidChallengeMode")));
 
+  /** The game mode column that makes a mode a best-of game: one battle of up to three rounds. */
+  static final String BEST_OF_GAME = "BestOfGame";
+
+  /**
+   * The deck selection of a best-of Duel whose players each bring four decks and pick one before
+   * each round.
+   */
+  static final String QUAD_DECK_PICK = "QuadDeckPick";
+
+  /**
+   * The columns a best-of Duel's row may set differently from the Ladder row beyond {@link
+   * #OUTSIDE_THE_MATCH}: the best-of switch and the deck selection, which the Duel plays ({@link
+   * BestOfMatch}); the icon, the text ids and whether trophies are shown, which are presentation;
+   * and whether the mode is offered in a challenge, a friendly battle, a party or bot practice,
+   * which is matchmaking.
+   */
+  private static final Set<String> BEST_OF_OUTSIDE_THE_MATCH =
+      Set.of(
+          BEST_OF_GAME,
+          DECK_SELECTION,
+          "Icon",
+          "TID",
+          "DescriptionTID",
+          "ClanWarDescription",
+          "ShowTrophies",
+          "AllowBotPractice",
+          "ValidChallengeMode",
+          "ValidFriendlyMode",
+          "ValidPartyMode");
+
+  /** The card level adjustments a best-of Duel is read under: the Ladder row's and Friendly. */
+  private static final Set<String> BEST_OF_LEVEL_ADJUSTMENTS = Set.of("Ladder", FRIENDLY);
+
+  /** The tower selection a best-of Duel is read with, the only one recorded in a Duel. */
+  private static final String BEST_OF_TOWER_SELECTION = "King_PrincessTowers";
+
   /**
    * How a Ladder battle's event block is read: the game reads an event's category and settings only
    * to choose the cards of a draft, which a mode whose decks are the players' own does not run.
@@ -439,6 +476,9 @@ public final class ReplayScenario {
    * lists them, in a format that reads them ({@link ReplayFormat#excludedEvolutions}); else empty.
    */
   private final List<List<String>> excludedEvolutions = new ArrayList<>();
+
+  /** Whether the scenario's game mode is a best-of Duel ({@link #bestOfMode}). */
+  private boolean bestOf;
 
   /** The refusals a survey has met, or null outside a survey, when a refusal is thrown. */
   private List<Refusal> refusals;
@@ -608,8 +648,12 @@ public final class ReplayScenario {
     List<int[]> accounts = new ArrayList<>();
     List<String> arenas = new ArrayList<>();
     List<Standard1v1Battle.Towers> towers = new ArrayList<>();
+    List<List<String>> pickDecks = new ArrayList<>();
     for (int side = 0; side < 2; side++) {
       JsonNode deck = required(battle, "deck" + side);
+      if (bestOf) {
+        pickDecks.add(bestOfDeck(deck, side));
+      }
       List<String> names = new ArrayList<>();
       List<Integer> levels = new ArrayList<>();
       List<Integer> slots = new ArrayList<>();
@@ -621,9 +665,11 @@ public final class ReplayScenario {
         slots.add(slotFlags(entry, "battle.deck" + side + ".sp[" + slots.size() + "]"));
         onlyFields(entry, "battle.deck" + side + ".sp", with(format.cardCarried(), "d", "l", "el"));
       }
-      decks.add(names);
-      deckLevels.add(levels.stream().mapToInt(Integer::intValue).toArray());
-      slotFlags.add(slots.stream().mapToInt(Integer::intValue).toArray());
+      // A best-of Duel's first round plays each side's first deck: the battle's deck is it.
+      int played = bestOf ? Math.min(names.size(), BestOfMatch.DECK_SIZE) : names.size();
+      decks.add(List.copyOf(names.subList(0, played)));
+      deckLevels.add(levels.subList(0, played).stream().mapToInt(Integer::intValue).toArray());
+      slotFlags.add(slots.subList(0, played).stream().mapToInt(Integer::intValue).toArray());
       towers.add(towers(deck, side));
       onlyFields(deck, "battle.deck" + side, with(format.deckCarried(), "sp", "sc"));
       accounts.add(avatar(required(battle, "avatar" + side), side, arenas));
@@ -786,9 +832,8 @@ public final class ReplayScenario {
         plays,
         abilities,
         minimum,
-        excludedEvolutions.isEmpty()
-            ? ScenarioPlan.NONE_EXCLUDED
-            : List.copyOf(excludedEvolutions));
+        excludedEvolutions.isEmpty() ? ScenarioPlan.NONE_EXCLUDED : List.copyOf(excludedEvolutions),
+        pickDecks);
   }
 
   /**
@@ -850,6 +895,9 @@ public final class ReplayScenario {
               + tables.version()
               + ", whose command types are not established",
           field + ".ct");
+    }
+    if (bestOf) {
+      bestOfCommand(command, field, type);
     }
     if (type == commandTypes.play()) {
       plays.add(play(command, index, decks, deckLevels, raisedLevels, slotFlags, accounts));
@@ -1073,6 +1121,7 @@ public final class ReplayScenario {
    */
   private Map<String, String> gameMode(JsonNode battle) {
     friendlyLevel = 0;
+    bestOf = false;
     GameRow mode = row(required(battle, "gamemode").asInt(), "battle.gamemode");
     mapping.put(
         "battle.gamemode",
@@ -1085,6 +1134,10 @@ public final class ReplayScenario {
             + ", each pinning tps to its own value");
     if (mode.name().equals(LadderMatch.GAME_MODE)) {
       return LADDER_HEADER;
+    }
+    bestOf = mode.bool(BEST_OF_GAME);
+    if (bestOf) {
+      return bestOfMode(mode, battle);
     }
     Map<String, String> header = PLAYED_AS_LADDER.get(mode.name());
     if (header != null) {
@@ -1141,6 +1194,133 @@ public final class ReplayScenario {
                 + " row's",
             "battle.gamemode=" + battle.get("gamemode"));
       }
+    }
+  }
+
+  /**
+   * A best-of Duel's game mode ({@link BestOfMatch}): a row with {@value #BEST_OF_GAME} whose deck
+   * selection is {@value #QUAD_DECK_PICK}, and whose every other column is the Ladder row's but
+   * those of {@link #OUTSIDE_THE_MATCH} and {@link #BEST_OF_OUTSIDE_THE_MATCH}, under the Ladder
+   * row's card level adjustment or {@value #FRIENDLY}, which sets {@link #friendlyLevel}. A best-of
+   * row of another deck selection, such as a clan war's pick, is refused, and so is a column the
+   * Duel does not model.
+   *
+   * <p>No replay of a Duel is established: the battle header is read as a Ladder battle's, which is
+   * what the recorded Duels were given, and an event block is refused.
+   *
+   * @return the header fields pinned for the mode, by field
+   */
+  private Map<String, String> bestOfMode(GameRow mode, JsonNode battle) {
+    String input = "battle.gamemode=" + battle.get("gamemode");
+    String selection = mode.string(DECK_SELECTION);
+    if (!QUAD_DECK_PICK.equals(selection)) {
+      refuse(
+          "the best-of game mode "
+              + mode.name()
+              + ", whose deck selection "
+              + selection
+              + " is not modelled: only "
+              + QUAD_DECK_PICK,
+          input);
+    }
+    Set<String> outside = new TreeSet<>(OUTSIDE_THE_MATCH);
+    outside.addAll(BEST_OF_OUTSIDE_THE_MATCH);
+    sameAsLadder(mode, outside, battle);
+    String adjustment = mode.string(CARD_LEVEL_ADJUSTMENT);
+    if (!BEST_OF_LEVEL_ADJUSTMENTS.contains(adjustment)) {
+      refuse(
+          "the best-of game mode "
+              + mode.name()
+              + " under the card level adjustment "
+              + adjustment
+              + ", whose levels in a Duel are not established",
+          input);
+    } else if (FRIENDLY.equals(adjustment)) {
+      friendlyLevel = friendlyLevel();
+    }
+    if (format.ladderEvents() && battle.has(ReplayFormat.EVENT_FIELD)) {
+      refuse("the best-of game mode " + mode.name() + " under an event", input);
+    }
+    mapping.put(
+        "battle.gamemode",
+        "consumed: a best-of Duel's row, "
+            + BEST_OF_GAME
+            + " with the deck selection "
+            + QUAD_DECK_PICK
+            + ", the Ladder row's in every battle column, under the Ladder card level"
+            + " adjustment or "
+            + FRIENDLY
+            + "; the header read as a Ladder battle's, no Duel replay being established");
+    return LADDER_HEADER;
+  }
+
+  /**
+   * A best-of Duel's deck: four decks of eight cards, deck after deck, with no slot flags and no
+   * champion card, which no recorded Duel holds.
+   *
+   * @return the deck's cards, by row name
+   */
+  private List<String> bestOfDeck(JsonNode deck, int side) {
+    String field = "battle.deck" + side + ".sp";
+    JsonNode cards = required(deck, "sp");
+    int expected = BestOfMatch.DECKS * BestOfMatch.DECK_SIZE;
+    if (cards.size() != expected) {
+      throw new UnsupportedScenarioException(
+          "a best-of Duel's deck of " + cards.size() + " cards, not four decks of eight", field);
+    }
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < cards.size(); i++) {
+      JsonNode entry = cards.get(i);
+      GameRow card = cardRow(required(entry, "d").asInt(), field);
+      names.add(card.name());
+      JsonNode flags = entry.get("el");
+      if (flags != null && flags.asInt() != 0) {
+        refuse(
+            "slot flags in a best-of Duel's deck, which no recorded Duel holds",
+            field + "[" + i + "].el=" + flags);
+      }
+      // The Mirror and a variant card summon nothing of their own, as the deck pass asks them.
+      boolean summonsNone = card.bool(MIRROR_COLUMN) || !card.string(CUSTOM_CLASS_COLUMN).isEmpty();
+      if (!summonsNone && records.cardChampion(card.name()) != null) {
+        refuse(
+            "the champion card "
+                + card.name()
+                + " in a best-of Duel's deck, whose champion slots across the deck pick no"
+                + " recorded Duel holds",
+            field + "[" + i + "].d=" + entry.get("d"));
+      }
+    }
+    mapping.put(
+        "battle.deckN.sp (best-of)",
+        "consumed: four decks of eight cards, deck after deck; the first round plays the first"
+            + " deck, which the deck pick takes when it ends by its timeout");
+    return names;
+  }
+
+  /**
+   * A command of a best-of Duel: only one given after the deck pick's end, which the pick reaches
+   * by its timeout when nobody picks. A deck picked by a player's command is not established, so a
+   * command given while the pick may still run is refused, and so is any command type but a play
+   * and an ability command.
+   */
+  private void bestOfCommand(JsonNode command, String field, int type) {
+    if (type != commandTypes.play() && type != commandTypes.ability()) {
+      throw new UnsupportedScenarioException(
+          "the command type "
+              + type
+              + " in a best-of Duel, where a deck picked by a player's command is not modelled",
+          field + ".ct");
+    }
+    int given = required(required(command, "c"), "t").asInt();
+    int pickEnd = BestOfMatch.pickEndTick(records);
+    if (given <= pickEnd) {
+      throw new UnsupportedScenarioException(
+          "a command given at tick "
+              + given
+              + " of a best-of Duel, not after the step "
+              + pickEnd
+              + " that ends its deck pick by the timeout",
+          field + ".c.t");
     }
   }
 
@@ -1282,6 +1462,29 @@ public final class ReplayScenario {
   }
 
   /**
+   * A best-of Duel's tower selections: one for each of the player's four decks. The pick takes the
+   * selection of the deck it takes; only four equal selections are read, as the first one, since
+   * which a pick takes is not held by a recording.
+   */
+  private void bestOfSelections(JsonNode selections, String field) {
+    if (selections.size() != BestOfMatch.DECKS) {
+      throw new UnsupportedScenarioException(
+          "a best-of Duel's deck with "
+              + selections.size()
+              + " tower selections, not one for each of four decks",
+          field);
+    }
+    for (int i = 1; i < selections.size(); i++) {
+      if (!selections.get(i).equals(selections.get(0))) {
+        refuse(
+            "a best-of Duel's tower selections that differ from deck to deck, whose pick no"
+                + " recorded Duel holds",
+            field + "[" + i + "]=" + selections.get(i));
+      }
+    }
+  }
+
+  /**
    * A deck's tower selection: a support card, whose spawn group places the side's towers, at a
    * level index counted from 0 on the card's rarity's first level.
    *
@@ -1299,7 +1502,9 @@ public final class ReplayScenario {
   private Standard1v1Battle.Towers towers(JsonNode deck, int side) {
     JsonNode selections = required(deck, "sc");
     String field = "battle.deck" + side + ".sc";
-    if (selections.size() != 1) {
+    if (bestOf) {
+      bestOfSelections(selections, field);
+    } else if (selections.size() != 1) {
       throw new UnsupportedScenarioException(
           "a deck with " + selections.size() + " tower selections", field);
     }
@@ -1310,6 +1515,11 @@ public final class ReplayScenario {
           "a tower selection of table " + id / IDS_PER_TABLE, field + "[0].d=" + id);
     }
     GameRow card = row(id, field + "[0].d");
+    if (bestOf && !BEST_OF_TOWER_SELECTION.equals(card.name())) {
+      refuse(
+          "the tower selection " + card.name() + " in a best-of Duel, which no recorded Duel holds",
+          field + "[0].d=" + id);
+    }
     if (!BUILT_TOWER_SELECTIONS.contains(card.name())) {
       refuse(
           "the tower selection "

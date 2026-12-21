@@ -34,6 +34,7 @@ import org.crforge.core.battle.deploy.DeployCard;
 import org.crforge.core.battle.deploy.InitialDelay;
 import org.crforge.core.battle.deploy.MaskEntity;
 import org.crforge.core.battle.deploy.PlacementSearch;
+import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchCard;
@@ -210,20 +211,69 @@ public class Standard1v1Battle {
    *     target or fires, as the mechanic tests that keep the towers out of a fight play it
    */
   public Standard1v1Battle(GameTables tables, List<Towers> sides, boolean towersAttack) {
+    this(tables, sides, towersAttack, false);
+  }
+
+  /**
+   * A battle on the game's tables with each side's towers placed from its own spawn group, all of
+   * them, or only the kings for a best-of Duel, whose princess towers are placed when its deck pick
+   * ends ({@link #startBestOfMatch}).
+   *
+   * @param tables the game tables the battle reads its rows from
+   * @param sides the towers of side 0 and side 1
+   * @param towersAttack false to keep every tower passive for the whole battle
+   * @param kingsOnly true to place only each side's king row now
+   */
+  public Standard1v1Battle(
+      GameTables tables, List<Towers> sides, boolean towersAttack, boolean kingsOnly) {
     checkArgument(sides.size() == 2, () -> "two sides' towers, got " + sides.size());
     this.towers = List.copyOf(sides);
+    this.tables = tables;
+    this.towersAttack = towersAttack;
     TileMap tileMap = TileMap.standard1v1();
     this.world = new BattleWorld(tileMap);
     world.load(tables);
     this.battle = new Battle(world.getHolder(), BattleMode.ENDLESS);
+    TowerEntity[] kings = placeTowers(tables, kingsOnly ? KINGS : ALL_TOWERS);
+    for (int side = 0; side < sides.size(); side++) {
+      scheduleSupportAction(tables, sides.get(side).spawnGroup(), kings[side]);
+    }
+    // The setup places the towers straight into the live list, so they stand from the first tick.
+    battle.getHolder().cleanup();
+  }
+
+  /** Every tower of a side's spawn group. */
+  private static final Predicate<UnitData> ALL_TOWERS = data -> true;
+
+  /** A side's king row only. */
+  private static final Predicate<UnitData> KINGS = UnitData::king;
+
+  /** Whether the towers fight, as the battle was built. */
+  private final boolean towersAttack;
+
+  /** The game tables the battle was built on, whose spawn groups place the towers. */
+  private final GameTables tables;
+
+  /**
+   * Places the towers of each side's spawn group that a filter takes, side 0 first, each side's in
+   * the group's order, each the row it names at the routing cell it gives: the king row at the
+   * side's king level and every other row at the side's level.
+   *
+   * @return each side's king, where placed
+   */
+  private TowerEntity[] placeTowers(GameTables tables, Predicate<UnitData> placed) {
+    TileMap tileMap = world.getTileMap();
     TowerEntity[] kings = new TowerEntity[2];
     for (int side : new int[] {WorldEntity.SIDE_BOTTOM, WorldEntity.SIDE_TOP}) {
-      Towers towers = sides.get(side);
+      Towers towers = this.towers.get(side);
       List<SpawnObject> objects = spawnObjects(tables.table(SPAWN_GROUPS).row(towers.spawnGroup()));
       for (int i = 0; i < objects.size(); i++) {
         SpawnObject object = objects.get(i);
         // Each tower is the game's own row: the king tower and the princess slots' row.
         UnitData data = world.getRecords().unit(object.data());
+        if (!placed.test(data)) {
+          continue;
+        }
         int x = object.x() * TileMap.CELL_UNITS;
         int row = object.y();
         // The top side is the bottom side mirrored along the arena's length.
@@ -240,11 +290,7 @@ public class Standard1v1Battle {
         }
       }
     }
-    for (int side = 0; side < sides.size(); side++) {
-      scheduleSupportAction(tables, sides.get(side).spawnGroup(), kings[side]);
-    }
-    // The setup places the towers straight into the live list, so they stand from the first tick.
-    battle.getHolder().cleanup();
+    return kings;
   }
 
   /**
@@ -646,7 +692,65 @@ public class Standard1v1Battle {
             new int[] {playerWord0, playerWord1},
             List.of(slots0, slots1),
             excludedEvolutions);
-    battle.setMode(ladder);
+    return begin(ladder, ladder, playerWord0, playerWord1);
+  }
+
+  /**
+   * Plays the battle as a best-of Duel up to its first round's decision ({@link BestOfMatch}): the
+   * battle must have been built with the kings only. Each player brings four decks of eight cards;
+   * the hands are dealt at once from each side's first deck, as a Ladder match deals, and dealt
+   * again from it when the deck pick ends by its timeout, when each side's princess towers are
+   * placed and the round's play starts.
+   *
+   * @param decks0 side 0's four decks, by card row name, deck after deck
+   * @param decks1 side 1's four decks, by card row name, deck after deck
+   * @param playerWord0 side 0's word, added to its shuffles' draws
+   * @param playerWord1 side 1's word, added to its shuffles' draws
+   * @return the round, the match the battle plays from the pick's end
+   */
+  public LadderMatch startBestOfMatch(
+      List<String> decks0, List<String> decks1, int playerWord0, int playerWord1) {
+    checkState(match == null, "the battle is already played as a match");
+    checkState(
+        world.getHolder().entities().stream()
+            .noneMatch(e -> e instanceof TowerEntity tower && !tower.getData().king()),
+        "a best-of Duel's battle is built with its kings only");
+    int cards = BestOfMatch.DECKS * BestOfMatch.DECK_SIZE;
+    checkArgument(
+        decks0.size() == cards && decks1.size() == cards,
+        () -> "a best-of Duel's player brings " + cards + " cards, four decks of eight");
+    List<String> first0 = decks0.subList(0, BestOfMatch.DECK_SIZE);
+    List<String> first1 = decks1.subList(0, BestOfMatch.DECK_SIZE);
+    LadderMatch round =
+        new LadderMatch(
+            world,
+            world.getRecords(),
+            List.of(first0, first1),
+            new int[] {playerWord0, playerWord1},
+            List.of(new int[first0.size()], new int[first1.size()]),
+            List.of(List.of(), List.of()));
+    // The princess towers, placed as the pick ends: straight into the live list, after the kings.
+    Runnable placePrincessTowers =
+        () -> {
+          placeTowers(tables, data -> !data.king());
+          battle.getHolder().cleanup();
+        };
+    return begin(
+        round,
+        new BestOfMatch(world.getRecords(), round, placePrincessTowers),
+        playerWord0,
+        playerWord1);
+  }
+
+  /**
+   * Hands the battle to a match: the mode the battle runs, the kings' visit, and each king's
+   * champion slots with each deck's pass over them.
+   *
+   * @param ladder the match whose sides the battle's plays read
+   * @param mode the mode the battle runs: the match itself, or a best-of match around it
+   */
+  private LadderMatch begin(LadderMatch ladder, BattleMode mode, int playerWord0, int playerWord1) {
+    battle.setMode(mode);
     world.setKingVisit(ladder::kingVisit);
     this.match = ladder;
     this.playerWords = new int[] {playerWord0, playerWord1};

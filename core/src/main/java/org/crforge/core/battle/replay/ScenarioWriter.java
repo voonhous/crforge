@@ -23,6 +23,7 @@ import org.crforge.core.battle.data.GameRow;
 import org.crforge.core.battle.data.GameTable;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.data.GameVersions;
+import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchCard;
@@ -139,6 +140,10 @@ public final class ScenarioWriter {
     if (match == null) {
       throw new UnsupportedOperationException(
           "a battle outside a match, which no replay holds: a replay plays a Ladder match");
+    }
+    if (battle.getBattle().getMode() instanceof BestOfMatch) {
+      throw new UnsupportedOperationException(
+          "a best-of Duel, whose replay is not written: no replay of a Duel is established");
     }
     List<List<String>> decks = new ArrayList<>();
     List<int[]> deckLevels = new ArrayList<>();
@@ -380,6 +385,11 @@ public final class ScenarioWriter {
    * @throws UnsupportedOperationException for a scenario the version's replays cannot hold
    */
   public ObjectNode write(ScenarioPlan plan, int endTick) {
+    if (plan.bestOf()) {
+      throw new UnsupportedOperationException(
+          "a best-of Duel's scenario, whose replay is not written: no replay of a Duel is"
+              + " established");
+    }
     CommandTypes types =
         CommandTypes.of(tables.version())
             .orElseThrow(

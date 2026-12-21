@@ -35,8 +35,11 @@ public final class ReplayBattle {
    * @return the battle, not yet stepped
    */
   public static Standard1v1Battle build(GameTables tables, ScenarioPlan plan) {
-    // The towers stand at their levels raised by the card level minimum, the king at its own.
-    Standard1v1Battle battle = new Standard1v1Battle(tables, plan.raisedTowers(), true);
+    // The towers stand at their levels raised by the card level minimum, the king at its own. A
+    // best-of Duel's battle is built with its kings only: its princess towers come at the deck
+    // pick's end.
+    Standard1v1Battle battle =
+        new Standard1v1Battle(tables, plan.raisedTowers(), true, plan.bestOf());
     battle.getWorld().seed(plan.seed());
     // Each player's data is handed over before the decks are dealt, in the scenario's order.
     for (int choices : plan.playerDataChoices()) {
@@ -45,14 +48,23 @@ public final class ReplayBattle {
     // A player's word, which joins its deck shuffle's draw, is the low word of its account id. Each
     // deck card comes with its slot flags, and each side with the evolutions its player's data
     // excludes from the battle, which an evolved Mirror's repeat reads.
-    battle.startLadderMatch(
-        plan.decks().get(0),
-        plan.decks().get(1),
-        plan.accounts().get(0)[1],
-        plan.accounts().get(1)[1],
-        plan.slotFlags().get(0),
-        plan.slotFlags().get(1),
-        plan.excludedEvolutions());
+    if (plan.bestOf()) {
+      // A best-of Duel: four decks a side, the first dealt now and again at the pick's end.
+      battle.startBestOfMatch(
+          plan.pickDecks().get(0),
+          plan.pickDecks().get(1),
+          plan.accounts().get(0)[1],
+          plan.accounts().get(1)[1]);
+    } else {
+      battle.startLadderMatch(
+          plan.decks().get(0),
+          plan.decks().get(1),
+          plan.accounts().get(0)[1],
+          plan.accounts().get(1)[1],
+          plan.slotFlags().get(0),
+          plan.slotFlags().get(1),
+          plan.excludedEvolutions());
+    }
     // The commands are queued in the scenario's order, plays and ability commands alike: within a
     // tick they run in the order they were queued.
     Map<Integer, ScenarioPlan.Play> playsByIndex = new HashMap<>();
