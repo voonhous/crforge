@@ -232,9 +232,8 @@ public final class ScenarioWriter {
     int deckIndex = match.deckIndex(side, command.card());
     Standard1v1Battle.Play ran = ran(battle, command.name());
     // The parts of the item its deck card decides: the level field, the slot flags, the deck index.
-    int fromDeck =
-        ((command.level() - 1) << ReplayScenario.ITEM_LEVEL_SHIFT)
-            | ((deckIndex + 1) << ReplayScenario.ITEM_INDEX_SHIFT);
+    PackedItem fromDeck =
+        PackedItem.builder().levelField(command.level() - 1).deckIndexField(deckIndex + 1).build();
     ScenarioPlan.Repeated repeats = null;
     ScenarioPlan.Option option = null;
     int item;
@@ -255,12 +254,15 @@ public final class ScenarioWriter {
         // evolution slot card's item does.
         int count = (flags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
         item =
-            (built.levelField() << ReplayScenario.ITEM_LEVEL_SHIFT)
-                | ((built.index() + 1) << ReplayScenario.ITEM_INDEX_SHIFT)
-                | (flags << ReplayScenario.ITEM_FLAGS_SHIFT)
-                | built.field()
-                | (count << ReplayScenario.ITEM_COUNT_SHIFT)
-                | (built.cost() << ReplayScenario.ITEM_COST_SHIFT);
+            PackedItem.builder()
+                .levelField(built.levelField())
+                .deckIndexField(built.index() + 1)
+                .slotFlagsField(flags)
+                .evolutionField(built.field())
+                .countField(count)
+                .cost(built.cost())
+                .build()
+                .word();
         String name = built.repeats().name();
         repeats = new ScenarioPlan.Repeated(repeatedId(name), name);
       }
@@ -279,10 +281,7 @@ public final class ScenarioWriter {
         if (built == null) {
           built = match.variantItem(side, deckIndex, picked);
         }
-        item =
-            fromDeck
-                | ((picked + 1) << ReplayScenario.ITEM_OPTION_SHIFT)
-                | (built.cost() << ReplayScenario.ITEM_COST_SHIFT);
+        item = fromDeck.toBuilder().optionField(picked + 1).cost(built.cost()).build().word();
         option = new ScenarioPlan.Option(picked, built.spell(), built.cost());
       }
       default -> {
@@ -292,11 +291,13 @@ public final class ScenarioWriter {
         // The count field holds an evolution slot's count plus 1, and nothing for any other card.
         int count = (flags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
         item =
-            fromDeck
-                | (flags << ReplayScenario.ITEM_FLAGS_SHIFT)
-                | built.field()
-                | (count << ReplayScenario.ITEM_COUNT_SHIFT)
-                | (built.cost() << ReplayScenario.ITEM_COST_SHIFT);
+            fromDeck.toBuilder()
+                .slotFlagsField(flags)
+                .evolutionField(built.field())
+                .countField(count)
+                .cost(built.cost())
+                .build()
+                .word();
       }
     }
     return new ScenarioPlan.Play(

@@ -28,9 +28,7 @@ import org.crforge.core.battle.match.BestOfMatch;
 import org.crforge.core.battle.match.EvolutionItem;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchSide;
-import org.crforge.core.battle.match.MirrorItem;
 import org.crforge.core.battle.match.SpellVariant;
-import org.crforge.core.battle.match.VariantItem;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 
 /**
@@ -57,13 +55,14 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
  * in bits 17..18, the deck card's slot flags in bits 19..21, the deck index plus 1 in bits 22..27
  * and the cost from bit 28. The parts the deck alone decides are checked as the scenario is read;
  * the evolution field, the count and the cost of a play whose item depends on the battle are
- * checked as the play runs, against the item the simulator builds ({@link #checkItem}). A Mirror's
- * item also names the card it repeats ({@code fs}); that card, the level field and the cost depend
- * on the battle, and are checked against the Mirror item the simulator builds ({@link
- * #checkMirrorItem}). A variant card's item names the option it is played as in the option field
- * and carries that option's cost; the player's client picks the option from an elixir reading the
- * replay does not time, and the play runs as the option the item names, as the game's battle plays
- * it, its item checked against the variant item the simulator builds ({@link #checkVariantItem}).
+ * checked as the play runs, against the item the simulator builds ({@link ReplayBattle#checkItem}).
+ * A Mirror's item also names the card it repeats ({@code fs}); that card, the level field and the
+ * cost depend on the battle, and are checked against the Mirror item the simulator builds ({@link
+ * ReplayBattle#checkMirrorItem}). A variant card's item names the option it is played as in the
+ * option field and carries that option's cost; the player's client picks the option from an elixir
+ * reading the replay does not time, and the play runs as the option the item names, as the game's
+ * battle plays it, its item checked against the variant item the simulator builds ({@link
+ * ReplayBattle#checkVariantItem}).
  *
  * <p>The command type numbers are the data version's ({@link CommandTypes}): a scenario read
  * against tables of a version whose command types are not established has every command refused.
@@ -427,47 +426,8 @@ public final class ReplayScenario {
           + " its index), kept in the plan and written back as read; any other id is unsupported;"
           + " no battle input";
 
-  /** The evolution field of a play's packed item: bits 0..3. */
-  private static final int ITEM_FIELD_MASK = 0xf;
-
-  /** The option field of a play's packed item, the option plus 1: three bits from bit 4. */
-  static final int ITEM_OPTION_SHIFT = 4;
-
-  private static final int ITEM_OPTION_MASK = 0x7;
-
-  /**
-   * The count field of a play's packed item, an evolution slot's count plus 1: three bits from bit
-   * 7.
-   */
-  static final int ITEM_COUNT_SHIFT = 7;
-
-  private static final int ITEM_COUNT_MASK = 0x7;
-
-  /** The level field of a play's packed item: seven bits from bit 10. */
-  static final int ITEM_LEVEL_SHIFT = 10;
-
-  private static final int ITEM_LEVEL_MASK = 0x7f;
-
-  /** The cosmetic field of a play's packed item: two bits from bit 17. */
-  private static final int ITEM_COSMETIC_SHIFT = 17;
-
-  private static final int ITEM_COSMETIC_MASK = 0x3;
-
-  /** The slot flags field of a play's packed item, the deck card's: three bits from bit 19. */
-  static final int ITEM_FLAGS_SHIFT = 19;
-
-  private static final int ITEM_FLAGS_MASK = 0x7;
-
   /** The slot flags the simulator models: the evolution slot and the hero slot. */
   private static final int MODELLED_SLOT_FLAGS = MatchSide.EVOLUTION_SLOT | MatchSide.HERO_SLOT;
-
-  /** The deck index field of a play's packed item, the index plus 1: six bits from bit 22. */
-  static final int ITEM_INDEX_SHIFT = 22;
-
-  private static final int ITEM_INDEX_MASK = 0x3f;
-
-  /** The cost field of a play's packed item: the bits from bit 28. */
-  static final int ITEM_COST_SHIFT = 28;
 
   /** The card row column that marks the Mirror, whose play repeats its side's last card. */
   private static final String MIRROR_COLUMN = "Mirror";
@@ -1946,14 +1906,15 @@ public final class ReplayScenario {
       SpellVariant variant = records.matchCard(card.name()).variant();
       return variantPlay(body, index, side, card, deckIndex, level, slots, packed, variant);
     }
-    int packedField = packed & ITEM_FIELD_MASK;
-    int packedOption = (packed >>> ITEM_OPTION_SHIFT) & ITEM_OPTION_MASK;
-    int packedCount = (packed >>> ITEM_COUNT_SHIFT) & ITEM_COUNT_MASK;
-    int packedLevel = (packed >>> ITEM_LEVEL_SHIFT) & ITEM_LEVEL_MASK;
-    int packedCosmetic = (packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK;
-    int packedFlags = (packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK;
-    int packedIndex = (packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK;
-    int packedCost = packed >>> ITEM_COST_SHIFT;
+    PackedItem packedItem = new PackedItem(packed);
+    int packedField = packedItem.evolutionField();
+    int packedOption = packedItem.optionField();
+    int packedCount = packedItem.countField();
+    int packedLevel = packedItem.levelField();
+    int packedCosmetic = packedItem.cosmeticField();
+    int packedFlags = packedItem.slotFlagsField();
+    int packedIndex = packedItem.deckIndexField();
+    int packedCost = packedItem.cost();
     // A card outside the evolution slot has no count, and its item is the same on every play: the
     // hero form for a hero slot's card, else plain. An evolution slot's card carries its count plus
     // 1 and is evolved once the count reaches its evolved row's cost, which the run checks.
@@ -1978,7 +1939,7 @@ public final class ReplayScenario {
               + ".c.sel.pd="
               + packed
               + " ("
-              + describe(packed)
+              + packedItem.describe()
               + ") for "
               + card.name()
               + " at deck index "
@@ -2020,7 +1981,7 @@ public final class ReplayScenario {
    * plays the item it is given. Checked here: the option field names one of the card's options, the
    * cost is that option's, the deck index and level fields are the card's, and there are no slot
    * flags and no evolution, count or cosmetic field; the run checks the item against the one the
-   * simulator builds ({@link #checkVariantItem}).
+   * simulator builds ({@link ReplayBattle#checkVariantItem}).
    *
    * <p>A variant card in a deck's evolution or hero slot is in no reference, and is refused.
    */
@@ -2040,7 +2001,8 @@ public final class ReplayScenario {
           "a variant card in a deck's evolution or hero slot, whose item no reference holds",
           "battle.deck" + side + ".sp[" + deckIndex + "].el=" + slots);
     }
-    int optionField = (packed >>> ITEM_OPTION_SHIFT) & ITEM_OPTION_MASK;
+    PackedItem packedItem = new PackedItem(packed);
+    int optionField = packedItem.optionField();
     if (optionField < 1 || optionField > variant.options().size()) {
       throw new UnsupportedScenarioException(
           "a variant play whose option field names none of its card's options",
@@ -2048,7 +2010,7 @@ public final class ReplayScenario {
               + ".c.sel.pd="
               + packed
               + " ("
-              + describe(packed)
+              + packedItem.describe()
               + ") for "
               + card.name()
               + ", which has "
@@ -2056,21 +2018,20 @@ public final class ReplayScenario {
               + " options");
     }
     SpellVariant.Option option = variant.options().get(optionField - 1);
-    if ((packed & ITEM_FIELD_MASK) != 0
-        || ((packed >>> ITEM_COUNT_SHIFT) & ITEM_COUNT_MASK) != 0
-        || ((packed >>> ITEM_LEVEL_SHIFT) & ITEM_LEVEL_MASK) != level - 1
-        || (((packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK) != 0
-            && !format.cosmeticCarried())
-        || ((packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK) != 0
-        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != itemIndex(deckIndex) + 1
-        || packed >>> ITEM_COST_SHIFT != option.cost()) {
+    if (packedItem.evolutionField() != 0
+        || packedItem.countField() != 0
+        || packedItem.levelField() != level - 1
+        || (packedItem.cosmeticField() != 0 && !format.cosmeticCarried())
+        || packedItem.slotFlagsField() != 0
+        || packedItem.deckIndexField() != itemIndex(deckIndex) + 1
+        || packedItem.cost() != option.cost()) {
       throw new UnsupportedScenarioException(
           "a play whose packed item is not one its deck card can carry",
           field
               + ".c.sel.pd="
               + packed
               + " ("
-              + describe(packed)
+              + packedItem.describe()
               + ") for "
               + card.name()
               + " at deck index "
@@ -2099,9 +2060,9 @@ public final class ReplayScenario {
    * names the card it repeats, and {@code pd} carries the Mirror's own deck index, its level field
    * plus the level offset and its cost plus the repeated card's. The repeated card, the level field
    * and the cost depend on the battle, so they are checked as the play runs ({@link
-   * #checkMirrorItem}); the parts the deck decides are checked here: the deck index, the slot
-   * flags, and no option or cosmetic field. A Mirror in no slot carries no evolution or count
-   * field; one in the evolution slot carries its count plus 1 and is evolved or not, as any
+   * ReplayBattle#checkMirrorItem}); the parts the deck decides are checked here: the deck index,
+   * the slot flags, and no option or cosmetic field. A Mirror in no slot carries no evolution or
+   * count field; one in the evolution slot carries its count plus 1 and is evolved or not, as any
    * evolution slot card's play, which the run checks; one in the hero slot carries the hero form
    * field and no count, as any hero slot card's play.
    *
@@ -2133,8 +2094,9 @@ public final class ReplayScenario {
           field + ".c.sel");
     }
     GameRow repeated = row(repeats.asInt(), field + ".c.sel.fs");
-    int packedField = packed & ITEM_FIELD_MASK;
-    int packedCount = (packed >>> ITEM_COUNT_SHIFT) & ITEM_COUNT_MASK;
+    PackedItem packedItem = new PackedItem(packed);
+    int packedField = packedItem.evolutionField();
+    int packedCount = packedItem.countField();
     // An evolution slot's Mirror carries its count plus 1 and is evolved or not, which the run
     // checks; a hero slot's carries the hero form field and no count, as any hero slot card's
     // play; any other Mirror carries neither.
@@ -2144,18 +2106,17 @@ public final class ReplayScenario {
             : packedField == ((slots & MatchSide.HERO_SLOT) != 0 ? EvolutionItem.HERO : 0)
                 && packedCount == 0;
     if (!fieldAllowed
-        || ((packed >>> ITEM_OPTION_SHIFT) & ITEM_OPTION_MASK) != 0
-        || (((packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK) != 0
-            && !format.cosmeticCarried())
-        || ((packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK) != slots
-        || ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK) != itemIndex(deckIndex) + 1) {
+        || packedItem.optionField() != 0
+        || (packedItem.cosmeticField() != 0 && !format.cosmeticCarried())
+        || packedItem.slotFlagsField() != slots
+        || packedItem.deckIndexField() != itemIndex(deckIndex) + 1) {
       throw new UnsupportedScenarioException(
           "a play whose packed item is not one its deck card can carry",
           field
               + ".c.sel.pd="
               + packed
               + " ("
-              + describe(packed)
+              + packedItem.describe()
               + ") for "
               + card.name()
               + " at deck index "
@@ -2241,199 +2202,6 @@ public final class ReplayScenario {
       throw new IllegalArgumentException(field + " names the account " + hi + "/" + lo);
     }
     return side;
-  }
-
-  /**
-   * Checks a play's packed item against the item the simulator built as the play ran: the evolution
-   * field, the count field (the count plus 1 for an evolution slot's card, else 0) and the cost
-   * must be the built item's. The simulator builds the item from its own count, so a play given
-   * with another item is one it does not model.
-   *
-   * @param play the play as the scenario gives it
-   * @param slotFlags the slot flags of the play's deck card
-   * @param built the item the simulator built as the play ran, or null if it built none
-   * @throws UnsupportedScenarioException for an item other than the built one
-   */
-  public static void checkItem(ScenarioPlan.Play play, int slotFlags, EvolutionItem built) {
-    String field = "cmd[" + play.index() + "].c.sel.pd=" + play.item();
-    if (built == null) {
-      throw new UnsupportedScenarioException(
-          "a play the simulator ran without building its deck card's item", field);
-    }
-    // The count field holds three bits of the count plus 1, as the client packs it.
-    int count = (slotFlags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
-    // The parts the deck decides are as given, checked as the scenario was read.
-    int fromDeck =
-        play.item()
-            & ~(ITEM_FIELD_MASK | (ITEM_COUNT_MASK << ITEM_COUNT_SHIFT) | (-1 << ITEM_COST_SHIFT));
-    int expected =
-        fromDeck
-            | (built.field() & ITEM_FIELD_MASK)
-            | ((count & ITEM_COUNT_MASK) << ITEM_COUNT_SHIFT)
-            | (built.cost() << ITEM_COST_SHIFT);
-    if (expected != play.item()) {
-      throw new UnsupportedScenarioException(
-          "a play whose packed item is not the item the simulator builds as it runs",
-          field
-              + " ("
-              + describe(play.item())
-              + ") for "
-              + play.card()
-              + ", where the simulator builds "
-              + expected
-              + " ("
-              + describe(expected)
-              + ")");
-    }
-  }
-
-  /**
-   * Checks a Mirror play's item against the Mirror item the simulator built as the play ran: the
-   * card it repeats ({@code fs}) must be the one the simulator's Mirror repeats, and the packed
-   * item's level field, deck index and cost the built item's, and so must its evolution field and
-   * count field (the count plus 1 for a Mirror in the evolution slot, else 0). The simulator builds
-   * the item from its side's last card and count, so a play given with another item is one it does
-   * not model.
-   *
-   * @param play the Mirror play as the scenario gives it
-   * @param built the Mirror item the simulator built as the play ran, or null if it built none
-   * @throws UnsupportedScenarioException for an item other than the built one
-   */
-  public static void checkMirrorItem(ScenarioPlan.Play play, MirrorItem built) {
-    String field = "cmd[" + play.index() + "].c.sel";
-    if (built == null) {
-      throw new UnsupportedScenarioException(
-          "a Mirror play the simulator ran without building its item",
-          field + ".pd=" + play.item());
-    }
-    String repeated = built.repeats() == null ? null : built.repeats().name();
-    if (!play.repeats().name().equals(repeated)) {
-      throw new UnsupportedScenarioException(
-          "a Mirror play whose repeated card is not the one the simulator's Mirror repeats",
-          field
-              + ".fs="
-              + play.repeats().id()
-              + " ("
-              + play.repeats().name()
-              + "), where the simulator "
-              + (repeated == null ? "has nothing to repeat" : "repeats " + repeated));
-    }
-    // The slot flags were checked as the scenario was read; the count field holds an evolution
-    // slot's count plus 1, as the client packs it.
-    int slotFlags = (play.item() >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK;
-    int count = (slotFlags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
-    // The parts the deck decides are as given, checked as the scenario was read.
-    int fromDeck =
-        play.item()
-            & ~(ITEM_FIELD_MASK
-                | (ITEM_COUNT_MASK << ITEM_COUNT_SHIFT)
-                | (ITEM_LEVEL_MASK << ITEM_LEVEL_SHIFT)
-                | (ITEM_INDEX_MASK << ITEM_INDEX_SHIFT)
-                | (-1 << ITEM_COST_SHIFT));
-    int expected =
-        fromDeck
-            | (built.field() & ITEM_FIELD_MASK)
-            | ((count & ITEM_COUNT_MASK) << ITEM_COUNT_SHIFT)
-            | ((built.levelField() & ITEM_LEVEL_MASK) << ITEM_LEVEL_SHIFT)
-            | (((built.index() + 1) & ITEM_INDEX_MASK) << ITEM_INDEX_SHIFT)
-            | (built.cost() << ITEM_COST_SHIFT);
-    if (expected != play.item()) {
-      throw new UnsupportedScenarioException(
-          "a play whose packed item is not the item the simulator builds as it runs",
-          field
-              + ".pd="
-              + play.item()
-              + " ("
-              + describe(play.item())
-              + ") for "
-              + play.card()
-              + ", where the simulator builds "
-              + expected
-              + " ("
-              + describe(expected)
-              + ")");
-    }
-  }
-
-  /**
-   * Checks a variant card's play item against the variant item the simulator built as the play ran:
-   * the packed item's option field must be the option the simulator played plus 1, and its deck
-   * index and cost the built item's. The simulator plays the option the item names, so the check
-   * holds the deck index and the cost to the ones the battle builds for it.
-   *
-   * @param play the variant card's play as the scenario gives it
-   * @param built the variant item the simulator built as the play ran, or null if it built none
-   * @throws UnsupportedScenarioException for an item other than the built one
-   */
-  public static void checkVariantItem(ScenarioPlan.Play play, VariantItem built) {
-    String field = "cmd[" + play.index() + "].c.sel";
-    if (built == null) {
-      throw new UnsupportedScenarioException(
-          "a variant play the simulator ran without building its item",
-          field + ".pd=" + play.item());
-    }
-    // The parts the deck decides are as given, checked as the scenario was read.
-    int fromDeck =
-        play.item()
-            & ~((ITEM_OPTION_MASK << ITEM_OPTION_SHIFT)
-                | (ITEM_INDEX_MASK << ITEM_INDEX_SHIFT)
-                | (-1 << ITEM_COST_SHIFT));
-    int expected =
-        fromDeck
-            | (((built.option() + 1) & ITEM_OPTION_MASK) << ITEM_OPTION_SHIFT)
-            | (((built.index() + 1) & ITEM_INDEX_MASK) << ITEM_INDEX_SHIFT)
-            | (built.cost() << ITEM_COST_SHIFT);
-    if (expected != play.item()) {
-      throw new UnsupportedScenarioException(
-          "a play whose packed item is not the item the simulator builds as it runs",
-          field
-              + ".pd="
-              + play.item()
-              + " ("
-              + describe(play.item())
-              + ") for "
-              + play.card()
-              + ", where the simulator builds "
-              + expected
-              + " ("
-              + describe(expected)
-              + ")");
-    }
-  }
-
-  /**
-   * Whether a play's item depends on the battle, so that only the run can check its evolution
-   * field, count and cost: a Mirror's play, a variant card's, a play of an evolution slot's card,
-   * or one with an evolution field.
-   *
-   * @param play the play as the scenario gives it
-   * @param slotFlags the slot flags of the play's deck card
-   */
-  public static boolean dependsOnBattle(ScenarioPlan.Play play, int slotFlags) {
-    return play.repeats() != null
-        || play.option() != null
-        || (slotFlags & MatchSide.EVOLUTION_SLOT) != 0
-        || (play.item() & ITEM_FIELD_MASK) != 0;
-  }
-
-  /** A packed item's fields, by name. */
-  private static String describe(int packed) {
-    return "evolution field "
-        + (packed & ITEM_FIELD_MASK)
-        + ", option field "
-        + ((packed >>> ITEM_OPTION_SHIFT) & ITEM_OPTION_MASK)
-        + ", count field "
-        + ((packed >>> ITEM_COUNT_SHIFT) & ITEM_COUNT_MASK)
-        + ", level field "
-        + ((packed >>> ITEM_LEVEL_SHIFT) & ITEM_LEVEL_MASK)
-        + ", cosmetic field "
-        + ((packed >>> ITEM_COSMETIC_SHIFT) & ITEM_COSMETIC_MASK)
-        + ", slot flags field "
-        + ((packed >>> ITEM_FLAGS_SHIFT) & ITEM_FLAGS_MASK)
-        + ", deck index field "
-        + ((packed >>> ITEM_INDEX_SHIFT) & ITEM_INDEX_MASK)
-        + ", cost "
-        + (packed >>> ITEM_COST_SHIFT);
   }
 
   /**

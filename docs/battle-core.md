@@ -216,6 +216,7 @@ The tables below say what each of those classes is, package by package. `unit/`,
 | `ReplayScenario` | translates a replay into the battle's inputs: each of its fields consumed, pinned or carried |
 | `ScenarioPlan` | a replay translated into the battle's own inputs: the seed, towers, decks, levels and commands |
 | `ReplayBattle` | the battle a translated replay gives, and the check of each play's item as it runs; a conformance run and the replay viewer build it the same way |
+| `PackedItem` | a play's packed item, the word its player's client builds for it: the bit layout of its fields in one place, read by the reader, the run's item checks and the writer |
 | `ReplayFormat` | the replay fields that differ between data versions, and how each is read |
 | `CommandTypes` | which command type is a card play, which an ability command and which a best-of Duel's deck pick, in one data version's replays |
 | `ScenarioShape` | the kind of scenario a run reads, a replay or a generated case, which decides the fields it is read by |

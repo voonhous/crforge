@@ -222,13 +222,13 @@ public record ScenarioPlan(
    * @param y the requested point, in game units
    * @param item the packed item the play carries, as given; the parts that depend on the battle are
    *     checked against the item the simulator builds as the play runs ({@link
-   *     ReplayScenario#checkItem})
+   *     ReplayBattle#checkItem})
    * @param repeats for a Mirror's play, the card row its item names as the card it repeats ({@code
    *     fs}), which the run checks against the card the simulator's Mirror repeats ({@link
-   *     ReplayScenario#checkMirrorItem}); null for a play of any other card
+   *     ReplayBattle#checkMirrorItem}); null for a play of any other card
    * @param option for a variant card's play, the option its item names (the option field) and that
    *     option's cost, which the play runs as, its item checked against the one the simulator
-   *     builds ({@link ReplayScenario#checkVariantItem}); null for a play of any other card
+   *     builds ({@link ReplayBattle#checkVariantItem}); null for a play of any other card
    */
   public record Play(
       int index,
