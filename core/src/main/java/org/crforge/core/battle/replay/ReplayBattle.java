@@ -10,6 +10,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.battle.match.EvolutionItem;
+import org.crforge.core.battle.match.MatchSide;
+import org.crforge.core.battle.match.MirrorItem;
+import org.crforge.core.battle.match.VariantItem;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 
 /**
@@ -159,16 +163,176 @@ public final class ReplayBattle {
             "the battle ran a play the scenario does not give: " + play);
       }
       if (given.repeats() != null) {
-        ReplayScenario.checkMirrorItem(given, play.mirror());
+        checkMirrorItem(given, play.mirror());
         continue;
       }
       if (given.option() != null) {
-        ReplayScenario.checkVariantItem(given, play.variant());
+        checkVariantItem(given, play.variant());
         continue;
       }
-      ReplayScenario.checkItem(
-          given, plan.slotFlagsOf(given.side(), given.card()), play.evolution());
+      checkItem(given, plan.slotFlagsOf(given.side(), given.card()), play.evolution());
     }
     return run.size();
+  }
+
+  /**
+   * Checks a play's packed item against the item the simulator built as the play ran: the evolution
+   * field, the count field (the count plus 1 for an evolution slot's card, else 0) and the cost
+   * must be the built item's. The simulator builds the item from its own count, so a play given
+   * with another item is one it does not model.
+   *
+   * @param play the play as the scenario gives it
+   * @param slotFlags the slot flags of the play's deck card
+   * @param built the item the simulator built as the play ran, or null if it built none
+   * @throws UnsupportedScenarioException for an item other than the built one
+   */
+  static void checkItem(ScenarioPlan.Play play, int slotFlags, EvolutionItem built) {
+    String field = "cmd[" + play.index() + "].c.sel.pd=" + play.item();
+    if (built == null) {
+      throw new UnsupportedScenarioException(
+          "a play the simulator ran without building its deck card's item", field);
+    }
+    // The count field holds three bits of the count plus 1, as the client packs it.
+    int count = (slotFlags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
+    // The parts the deck decides are as given, checked as the scenario was read.
+    int expected =
+        new PackedItem(play.item())
+            .withEvolutionField(built.field())
+            .withCountField(count)
+            .withCost(built.cost())
+            .word();
+    if (expected != play.item()) {
+      throw new UnsupportedScenarioException(
+          "a play whose packed item is not the item the simulator builds as it runs",
+          field
+              + " ("
+              + new PackedItem(play.item()).describe()
+              + ") for "
+              + play.card()
+              + ", where the simulator builds "
+              + expected
+              + " ("
+              + new PackedItem(expected).describe()
+              + ")");
+    }
+  }
+
+  /**
+   * Checks a Mirror play's item against the Mirror item the simulator built as the play ran: the
+   * card it repeats ({@code fs}) must be the one the simulator's Mirror repeats, and the packed
+   * item's level field, deck index and cost the built item's, and so must its evolution field and
+   * count field (the count plus 1 for a Mirror in the evolution slot, else 0). The simulator builds
+   * the item from its side's last card and count, so a play given with another item is one it does
+   * not model.
+   *
+   * @param play the Mirror play as the scenario gives it
+   * @param built the Mirror item the simulator built as the play ran, or null if it built none
+   * @throws UnsupportedScenarioException for an item other than the built one
+   */
+  static void checkMirrorItem(ScenarioPlan.Play play, MirrorItem built) {
+    String field = "cmd[" + play.index() + "].c.sel";
+    if (built == null) {
+      throw new UnsupportedScenarioException(
+          "a Mirror play the simulator ran without building its item",
+          field + ".pd=" + play.item());
+    }
+    String repeated = built.repeats() == null ? null : built.repeats().name();
+    if (!play.repeats().name().equals(repeated)) {
+      throw new UnsupportedScenarioException(
+          "a Mirror play whose repeated card is not the one the simulator's Mirror repeats",
+          field
+              + ".fs="
+              + play.repeats().id()
+              + " ("
+              + play.repeats().name()
+              + "), where the simulator "
+              + (repeated == null ? "has nothing to repeat" : "repeats " + repeated));
+    }
+    // The slot flags were checked as the scenario was read; the count field holds an evolution
+    // slot's count plus 1, as the client packs it.
+    int slotFlags = new PackedItem(play.item()).slotFlagsField();
+    int count = (slotFlags & MatchSide.EVOLUTION_SLOT) != 0 ? built.count() + 1 : 0;
+    // The parts the deck decides are as given, checked as the scenario was read.
+    int expected =
+        new PackedItem(play.item())
+            .withEvolutionField(built.field())
+            .withCountField(count)
+            .withLevelField(built.levelField())
+            .withDeckIndexField(built.index() + 1)
+            .withCost(built.cost())
+            .word();
+    if (expected != play.item()) {
+      throw new UnsupportedScenarioException(
+          "a play whose packed item is not the item the simulator builds as it runs",
+          field
+              + ".pd="
+              + play.item()
+              + " ("
+              + new PackedItem(play.item()).describe()
+              + ") for "
+              + play.card()
+              + ", where the simulator builds "
+              + expected
+              + " ("
+              + new PackedItem(expected).describe()
+              + ")");
+    }
+  }
+
+  /**
+   * Checks a variant card's play item against the variant item the simulator built as the play ran:
+   * the packed item's option field must be the option the simulator played plus 1, and its deck
+   * index and cost the built item's. The simulator plays the option the item names, so the check
+   * holds the deck index and the cost to the ones the battle builds for it.
+   *
+   * @param play the variant card's play as the scenario gives it
+   * @param built the variant item the simulator built as the play ran, or null if it built none
+   * @throws UnsupportedScenarioException for an item other than the built one
+   */
+  static void checkVariantItem(ScenarioPlan.Play play, VariantItem built) {
+    String field = "cmd[" + play.index() + "].c.sel";
+    if (built == null) {
+      throw new UnsupportedScenarioException(
+          "a variant play the simulator ran without building its item",
+          field + ".pd=" + play.item());
+    }
+    // The parts the deck decides are as given, checked as the scenario was read.
+    int expected =
+        new PackedItem(play.item())
+            .withOptionField(built.option() + 1)
+            .withDeckIndexField(built.index() + 1)
+            .withCost(built.cost())
+            .word();
+    if (expected != play.item()) {
+      throw new UnsupportedScenarioException(
+          "a play whose packed item is not the item the simulator builds as it runs",
+          field
+              + ".pd="
+              + play.item()
+              + " ("
+              + new PackedItem(play.item()).describe()
+              + ") for "
+              + play.card()
+              + ", where the simulator builds "
+              + expected
+              + " ("
+              + new PackedItem(expected).describe()
+              + ")");
+    }
+  }
+
+  /**
+   * Whether a play's item depends on the battle, so that only the run can check its evolution
+   * field, count and cost: a Mirror's play, a variant card's, a play of an evolution slot's card,
+   * or one with an evolution field.
+   *
+   * @param play the play as the scenario gives it
+   * @param slotFlags the slot flags of the play's deck card
+   */
+  public static boolean dependsOnBattle(ScenarioPlan.Play play, int slotFlags) {
+    return play.repeats() != null
+        || play.option() != null
+        || (slotFlags & MatchSide.EVOLUTION_SLOT) != 0
+        || new PackedItem(play.item()).evolutionField() != 0;
   }
 }
