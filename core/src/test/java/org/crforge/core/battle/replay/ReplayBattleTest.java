@@ -94,6 +94,74 @@ class ReplayBattleTest {
   }
 
   @Test
+  void checkingAVariantPlayRefusesAnItemOtherThanTheVariantItemTheBattleBuilt() {
+    GameTables tables = GameTables.loadConfigured();
+    ScenarioPlan read =
+        new ReplayScenario(tables)
+            .translate(ScenarioItems.fitted(Scenarios.mergeMaidenMounted(), tables));
+    // The reader refuses a variant item whose option, deck index or cost is not one its deck card
+    // can carry, and the battle builds the item from the same deck and the same option rows, so
+    // no replay the reader accepts reaches the run's check. The plan is given here as the run
+    // takes it: the maiden's play with its deck index field one past its deck card's, its option
+    // kept, so the battle plays it as read and builds the item the reader accepted.
+    ScenarioPlan.Play given = read.plays().get(0);
+    assertThat(given.option()).isNotNull();
+    PackedItem packed = new PackedItem(given.item());
+    int item = packed.withDeckIndexField(packed.deckIndexField() + 1).word();
+    ScenarioPlan plan =
+        new ScenarioPlan(
+            read.seed(),
+            read.towers(),
+            read.decks(),
+            read.deckLevels(),
+            read.slotFlags(),
+            read.accounts(),
+            read.arenas(),
+            read.playerDataChoices(),
+            List.of(
+                new ScenarioPlan.Play(
+                    given.index(),
+                    given.givenTick(),
+                    given.runTick(),
+                    given.side(),
+                    given.card(),
+                    given.level(),
+                    given.x(),
+                    given.y(),
+                    item,
+                    given.repeats(),
+                    given.option())),
+            read.abilities(),
+            read.cardLevelMinimum(),
+            read.excludedEvolutions(),
+            read.pickDecks(),
+            read.pickSlotFlags(),
+            read.picks(),
+            read.gameModeType(),
+            read.pickableDecks());
+    Standard1v1Battle battle = ReplayBattle.build(tables, plan);
+
+    assertThatThrownBy(
+            () -> {
+              int checked = 0;
+              for (int tick = 0; tick <= given.runTick(); tick++) {
+                battle.getBattle().step();
+                checked = ReplayBattle.checkItems(battle, plan, checked);
+              }
+            })
+        .isInstanceOf(UnsupportedScenarioException.class)
+        .hasMessageStartingWith(
+            "a play whose packed item is not the item the simulator builds as it runs: cmd[0].c.sel.pd="
+                + item)
+        .hasMessageEndingWith(
+            "where the simulator builds "
+                + given.item()
+                + " ("
+                + new PackedItem(given.item()).describe()
+                + ")");
+  }
+
+  @Test
   void anEvolutionSlotsCardWhoseEvolvedRowTheExcludedEvolutionsListIsStillPlayedEvolved() {
     GameTables tables = GameTables.loadConfigured();
     assumeTrue(

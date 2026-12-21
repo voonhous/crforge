@@ -908,6 +908,42 @@ class ReplaySmokeRunTest {
   }
 
   @Test
+  void aMirrorOrAVariantPlayThatNeverRunsIsListedAsNotBuilt() throws IOException {
+    usePlannedSchedule();
+    Path mirror = folder.resolve("mirror");
+    Path variant = folder.resolve("variant");
+
+    // The horizons end before the Mirror play's run tick, 410, and the Merge Maiden play's, 240.
+    // Neither card is in a slot and neither item carries an evolution field: only the card the
+    // Mirror repeats and the maiden's option make their items depend on the battle.
+    int mirrorExit = run(fit(Scenarios.knightThenMirror()), mirror, terminalIdentity, 400);
+    int variantExit = run(fit(Scenarios.mergeMaidenMounted()), variant, terminalIdentity, 230);
+
+    assertThat(mirrorExit).isEqualTo(ReplaySmokeRun.COMPLETED);
+    JsonNode mirrorManifest = MAPPER.readTree(mirror.resolve("manifest.json").toFile());
+    assertThat(mirrorManifest.path("plays_run")).hasSize(4);
+    assertThat(mirrorManifest.path("items_not_built").toString()).isEqualTo("[\"cmd[4]\"]");
+    assertThat(variantExit).isEqualTo(ReplaySmokeRun.COMPLETED);
+    JsonNode variantManifest = MAPPER.readTree(variant.resolve("manifest.json").toFile());
+    assertThat(variantManifest.path("plays_run")).isEmpty();
+    assertThat(variantManifest.path("items_not_built").toString()).isEqualTo("[\"cmd[0]\"]");
+  }
+
+  @Test
+  void aPlainPlayThatNeverRunsIsNotListedAsNotBuilt() throws IOException {
+    Path out = folder.resolve("run");
+
+    // The horizon ends before the Knight play's run tick, 220. A plain card's item outside the
+    // evolution slot depends on its deck card only, which the scenario's reading checked.
+    int exit = run(fit(Scenarios.knight()), out, identity, 30);
+
+    assertThat(exit).isEqualTo(ReplaySmokeRun.COMPLETED);
+    JsonNode manifest = MAPPER.readTree(out.resolve("manifest.json").toFile());
+    assertThat(manifest.path("plays_run")).isEmpty();
+    assertThat(manifest.has("items_not_built")).isFalse();
+  }
+
+  @Test
   void aPlayWhoseItemIsNotTheItemTheSimulatorBuildsIsUnsupported() throws IOException {
     usePlannedSchedule();
     ObjectNode scenario = fit(Scenarios.knightEvolvedThirdPlay());

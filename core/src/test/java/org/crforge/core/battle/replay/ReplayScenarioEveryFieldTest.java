@@ -243,6 +243,29 @@ class ReplayScenarioEveryFieldTest {
         .containsExactly("gmt=13", "lvlcap=16", "trail=-1");
   }
 
+  /**
+   * Each Path of Legends game mode, played as Ladder: its row may differ from the Ladder row only
+   * in the columns outside the match, so a row that differs in a column the battle reads is
+   * refused, naming the column and the game mode the replay gives.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {RANKED, "Ranked1v1_NewArena2"})
+  void refusesAPathOfLegendsRowThatDiffersFromTheLadderRowInABattleColumn(
+      String mode, @TempDir Path folder) throws IOException {
+    GameTables altered =
+        GameData.altered(
+            folder,
+            "game_modes",
+            rows -> ((ObjectNode) rows.path(mode).path("columns")).put("TripleElixir", true));
+    ObjectNode scenario = fit(pathOfLegends(Scenarios.knightWithEveryField(), mode));
+
+    assertThat(new ReplayScenario(altered).survey(scenario))
+        .containsExactly(
+            new ReplayScenario.Refusal(
+                "the game mode " + mode + ", whose TripleElixir differs from the Ladder row's",
+                "battle.gamemode=" + scenario.path("battle").path("gamemode").asInt()));
+  }
+
   /** The Ladder game mode's row index. */
   private static int ladderIndex() {
     return tables.table("game_modes").row("Ladder").index();
