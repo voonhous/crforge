@@ -645,7 +645,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   No replay of a Duel is established. Its battle header is read as a Ladder battle's, which is what the recorded Duels were given, and four equal tower selections a side are read as one, since which selection a pick takes is not held by a recording. The deck pick ends by its timeout in every recorded Duel: a pick by a player's command is refused.
 
-  The arena built again for a later round starts every kind's id count again. The recorded rounds show it for the characters and the projectiles; the area effects' ids are not in a recorded battle's trace, and they are counted again too. Between the elixir set to the starting elixir and the arena built again only the crown towers stand in every recorded Duel, so whether the entities are ticked then is not held; anything else on the field then is refused.
+  The arena built again for a later round starts every kind's id count again: the recorded rounds show it for the characters, the projectiles and the area effects (a Poison in round 1, an Earthquake in round 2 taking the area effects' first id again). Between the elixir set to the starting elixir and the arena built again only the crown towers stand in every recorded Duel, so whether the entities are ticked then is not held; anything else on the field then is refused.
 
 - A unit takes its row's TargetOnlyTroops into the validator, which passes over a building, and its IgnoreTargetsWithBuff and DeprioritizeTargetsWithBuff into the validator and the selector's priority.
 

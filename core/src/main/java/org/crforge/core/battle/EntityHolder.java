@@ -191,8 +191,7 @@ public class EntityHolder {
   /**
    * Starts every kind's id count again from the kind's first id, as a best-of Duel's arena built
    * for its next round does: the next entity of a kind handed over takes the band's first id. The
-   * recorded rounds show it for the characters and the projectiles; the area effects' ids are not
-   * in a recorded battle's trace.
+   * recorded rounds show it for the characters, the projectiles and the area effects.
    */
   public void restartIdCounts() {
     handedOverByKind.clear();
