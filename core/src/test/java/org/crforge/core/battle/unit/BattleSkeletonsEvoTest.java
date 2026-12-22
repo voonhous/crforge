@@ -170,7 +170,7 @@ class BattleSkeletonsEvoTest {
                 }
 
                 @Override
-                public void damageDealt(
+                public void directHitDealt(
                     int tick, WorldEntity hit, int damage, DamageResult result) {
                   if (hit == target) {
                     hitTicks.add(tick);

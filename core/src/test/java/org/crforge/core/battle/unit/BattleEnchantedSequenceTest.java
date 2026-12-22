@@ -206,7 +206,7 @@ class BattleEnchantedSequenceTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target == tower) {
                   hits.add(new Hit(tick, damage));

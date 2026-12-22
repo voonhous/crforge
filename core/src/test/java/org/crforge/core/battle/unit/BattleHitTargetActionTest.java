@@ -97,7 +97,7 @@ class BattleHitTargetActionTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target == golem) {
                   events.add(tick + " hit");

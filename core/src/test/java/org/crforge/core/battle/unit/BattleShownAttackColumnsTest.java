@@ -48,7 +48,7 @@ class BattleShownAttackColumnsTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 out.add(new Damage(tick, "", target.name(), damage));
               }

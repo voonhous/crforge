@@ -44,7 +44,8 @@ class RoninParryTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(int at, WorldEntity target, int damage, DamageResult result) {
+              public void directHitDealt(
+                  int at, WorldEntity target, int damage, DamageResult result) {
                 hits.add(new Hit(at, target, damage, result.landed()));
               }
 

@@ -1341,9 +1341,9 @@ public final class WorldEvents {
   }
 
   /** The damage of one direct hit was dealt to an entity. */
-  void damageDealt(WorldEntity target, int damage, DamageResult result) {
+  void directHitDealt(WorldEntity target, int damage, DamageResult result) {
     for (WorldObserver observer : observers) {
-      observer.damageDealt(tick(), target, damage, result);
+      observer.directHitDealt(tick(), target, damage, result);
     }
   }
 

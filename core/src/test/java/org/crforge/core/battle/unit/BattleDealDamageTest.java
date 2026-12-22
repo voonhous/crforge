@@ -64,7 +64,7 @@ class BattleDealDamageTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 hits.add(tick + " " + target.name() + " " + damage + " " + result.applied());
               }
@@ -157,7 +157,7 @@ class BattleDealDamageTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target.name().equals("Blue_0")) {
                   hits.add(tick + " " + damage);

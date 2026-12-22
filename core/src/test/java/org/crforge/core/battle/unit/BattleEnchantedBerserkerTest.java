@@ -147,7 +147,7 @@ class BattleEnchantedBerserkerTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target == tower) {
                   damages.add(damage);

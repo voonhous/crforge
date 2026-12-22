@@ -92,7 +92,7 @@ class BattleAttackSequenceBuffOnDamageTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target == tower && zapTick[0] < 0) {
                   zapTick[0] = tick;
