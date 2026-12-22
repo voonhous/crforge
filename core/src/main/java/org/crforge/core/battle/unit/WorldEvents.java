@@ -40,6 +40,9 @@ public final class WorldEvents {
   /** The observers, in the order they attached. */
   private final List<WorldObserver> observers = new ArrayList<>();
 
+  /** The combat observers, in the order they attached. */
+  private final List<CombatObserver> combatObservers = new ArrayList<>();
+
   /** Attaches an observer; it is told about every event from the next one on. */
   void add(WorldObserver observer) {
     observers.add(observer);
@@ -48,6 +51,42 @@ public final class WorldEvents {
   /** Whether any observer is attached: what a snapshot taken only for them can be spared by. */
   boolean listening() {
     return !observers.isEmpty();
+  }
+
+  /** Attaches a combat observer; it is told about every hit and death from the next one on. */
+  void addCombat(CombatObserver observer) {
+    combatObservers.add(observer);
+  }
+
+  /**
+   * Whether any combat observer is attached: the one check a hit or a death costs a battle with
+   * none, which builds no record then.
+   */
+  boolean combatListening() {
+    return !combatObservers.isEmpty();
+  }
+
+  /** Tells every combat observer of a hit that landed; asked only while one is attached. */
+  void hit(
+      WorldEntity target,
+      WorldEntity dealer,
+      SpawnHost cause,
+      int asked,
+      int hitPointsLost,
+      int shieldLost) {
+    CombatObserver.Hit hit =
+        new CombatObserver.Hit(tick(), target, dealer, cause, asked, hitPointsLost, shieldLost);
+    for (CombatObserver observer : combatObservers) {
+      observer.hit(hit);
+    }
+  }
+
+  /** Tells every combat observer of a death a hit caused; asked only while one is attached. */
+  void died(WorldEntity dying, BattleEntity killer, int killingSide) {
+    CombatObserver.Death death = new CombatObserver.Death(tick(), dying, killer, killingSide);
+    for (CombatObserver observer : combatObservers) {
+      observer.died(death);
+    }
   }
 
   /** The battle tick of the entity tick in progress. */
