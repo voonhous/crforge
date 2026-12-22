@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="932" viewBox="0 0 1220 932" role="img" aria-label="crforge modules: the battle core, the modules on it, and the game data they read">
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="1030" viewBox="0 0 1220 1030" role="img" aria-label="crforge modules: the battle core, the modules on it, and the game data they read">
 <title>crforge modules: the battle core, the modules on it, and the game data they read</title>
 <defs>
 <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
 <style>.s{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif} .m{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; white-space:pre}</style>
 </defs>
-<rect x="0" y="0" width="1220" height="932" rx="12" fill="#ffffff"/>
+<rect x="0" y="0" width="1220" height="1030" rx="12" fill="#ffffff"/>
 <text x="30" y="34" class="s" font-size="18" font-weight="600" fill="#1f2328">crforge modules</text>
 <!-- row 1: the game's files, the table decoder, the tables cache, the game data repository -->
 <rect x="30" y="60" width="220" height="77" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="6 4"/>
@@ -111,9 +111,19 @@
 <text x="42" y="892" class="m" font-size="13" fill="#1f2328">&lt;version&gt;/battles/</text>
 <polyline points="160,801 160,753" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#head)"/>
 <text x="170" y="783" class="s" font-size="12" font-style="italic" fill="#57606a">opened by the replay viewer</text>
+<!-- stats, under conformance -->
+<rect x="980" y="845" width="210" height="155" rx="8" fill="#ffeff7" stroke="#ff80c8" stroke-width="1.5"/>
+<text x="992" y="872" class="m" font-size="15" font-weight="600" fill="#99286e">:stats</text>
+<text x="992" y="894" class="s" font-size="13.5" fill="#424a53">Damage, tower damage and</text>
+<text x="992" y="912" class="s" font-size="13.5" fill="#424a53">kills per troop, summed</text>
+<text x="992" y="930" class="s" font-size="13.5" fill="#424a53">from the core's reports of</text>
+<text x="992" y="948" class="s" font-size="13.5" fill="#424a53">each hit and death</text>
+<text x="992" y="972" class="m" font-size="13" fill="#1f2328">CombatStats, Credit,</text>
+<text x="992" y="990" class="m" font-size="13" fill="#1f2328">Tally, Groupings</text>
+<polyline points="980,885 955,885 955,506 942,506" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#head)"/>
 <polyline points="350,831 390,831" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#head)"/>
 <text x="400" y="835" class="s" font-size="12" fill="#424a53">depends on (Gradle project dependency)</text>
 <polyline points="350,853 390,853" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#head)"/>
 <text x="400" y="857" class="s" font-size="12" fill="#424a53">data it reads or builds</text>
-<text x="350" y="883" class="s" font-size="12" fill="#424a53">:tables, :desktop and :conformance are depended on by nothing.</text>
+<text x="350" y="883" class="s" font-size="12" fill="#424a53">:tables, :desktop, :conformance and :stats are depended on by nothing.</text>
 </svg>
