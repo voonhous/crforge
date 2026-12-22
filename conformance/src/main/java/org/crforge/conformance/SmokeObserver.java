@@ -17,6 +17,7 @@ import org.crforge.core.battle.match.Hand;
 import org.crforge.core.battle.match.LadderMatch;
 import org.crforge.core.battle.match.MatchSide;
 import org.crforge.core.battle.projectile.ProjectileEntity;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.unit.AreaEffectEntity;
 import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.crforge.core.battle.unit.WorldEntity;
@@ -39,6 +40,10 @@ import org.crforge.core.pathfinding.combat.HitPoints;
  *       number and its hit points, maximum and shield, null when it has no hit points;
  *   <li>{@code sides}: side 0 then side 1, each with its elixir in ten-thousandths, its hand and
  *       queue as deck indices, and the hand's refill cooldown in milliseconds;
+ *   <li>{@code deck_slot}, {@code cast_id}, {@code variant}, {@code card_id}, on every entity in a
+ *       schema that observes the identity only: the card play the entity traces back to, as it
+ *       holds it ({@link PlayIdentity}). An entity whose identity is not modelled refuses the
+ *       observation: no value stands in for it;
  *   <li>{@code stopped}, in a terminal-aware schema only: the battle mode's own stop predicate
  *       ({@link BattleMode#isOver()}), the question the battle asks before it runs a step. It is
  *       not the match's ended flag: a decided match keeps stepping through its end delay.
@@ -82,7 +87,7 @@ public final class SmokeObserver {
     observation.put("end_timer", match.getEndTimerMs());
     ArrayNode entities = observation.putArray("entities");
     for (BattleEntity entity : battle.getHolder().entities()) {
-      entities.add(entity(entity));
+      entities.add(entity(entity, schema.identity()));
     }
     ArrayNode sides = observation.putArray("sides");
     for (int side = 0; side < match.playerCount(); side++) {
@@ -102,18 +107,29 @@ public final class SmokeObserver {
     return standard.getBattle().getMode().isOver();
   }
 
-  private static ObjectNode entity(BattleEntity entity) {
+  private static ObjectNode entity(BattleEntity entity, boolean withIdentity) {
     ObjectNode item = JSON.objectNode();
     item.put("id", entity.getId());
+    PlayIdentity identity;
+    String what;
     if (entity instanceof WorldEntity world) {
       position(item, world.side(), world.x(), world.y());
+      identity = world.identity();
+      what = "the character " + world.getData().name();
     } else if (entity instanceof ProjectileEntity projectile) {
       position(item, projectile.side(), projectile.x(), projectile.y());
+      identity = projectile.identity();
+      what = "the projectile " + projectile.getData().name();
     } else if (entity instanceof AreaEffectEntity area) {
       position(item, area.side(), area.x(), area.y());
+      identity = area.identity();
+      what = "the area effect " + area.getData().name();
     } else {
       throw new IllegalStateException(
           "no extraction for an entity of " + entity.getClass().getSimpleName());
+    }
+    if (withIdentity) {
+      identity(item, what, identity);
     }
     if (entity.getKind() != BattleEntity.KIND_CHARACTER) {
       return item;
@@ -135,6 +151,23 @@ public final class SmokeObserver {
       item.put("shield", hitPoints.getShield());
     }
     return item;
+  }
+
+  /**
+   * Writes an entity's card play identity, or refuses an entity made by a path whose identity is
+   * not modelled.
+   */
+  private static void identity(ObjectNode item, String what, PlayIdentity identity) {
+    if (!identity.modelled()) {
+      throw new UnsupportedOperationException(
+          "the card play identity of "
+              + what
+              + ", made by a path that carries none, is not modelled");
+    }
+    item.put("deck_slot", identity.deckSlot());
+    item.put("cast_id", identity.castId());
+    item.put("variant", identity.variant());
+    item.put("card_id", identity.cardId());
   }
 
   private static void position(ObjectNode item, int side, int x, int y) {

@@ -37,6 +37,7 @@ import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
@@ -227,8 +228,8 @@ import org.crforge.core.pathfinding.target.ValidatorQueries;
             + " effect, read by a cast-specific buff; any other creation carries none here.")
 public final class AreaEffectEntity extends BattleEntity implements ActionOwner, SpawnHost {
 
-  /** The cast it belongs to; see {@link #castId()}. */
-  private int castId = UNMODELLED_CAST_ID;
+  /** The card play it traces back to; see {@link #identity()}. */
+  private PlayIdentity identity = PlayIdentity.NOT_MODELLED;
 
   /** Milliseconds one update takes off the countdown. */
   private static final int STEP_MS = 50;
@@ -585,8 +586,10 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
         refuseClonesSpawn("chains " + data.spawnAreaEffectObject());
       }
       chained = true;
-      world.createAreaEffect(
-          data.spawnAreaEffectObject(), x, y, side, packedLevel, null, "chained", name);
+      identified(
+          world.createAreaEffect(
+              data.spawnAreaEffectObject(), x, y, side, packedLevel, null, "chained", name),
+          identity.castBuffsUnheld());
     }
     if (data.filterHits()) {
       filterHits(start, speed, radius);
@@ -853,6 +856,9 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
   private void launchFilterProjectile(ProjectileData row, WorldEntity target, int px, int py) {
     refuseClonesSpawn("launches " + row.name());
     ProjectileEntity launched = new ProjectileEntity(world, row, side);
+    // It carries the identity of the area effect that launches it, as every object its maker makes
+    // does.
+    launched.setIdentity(identity.castBuffsUnheld());
     launched.launchFromArea(this, target, px, py, data.projectileStartHeight(), px, py);
     world.launch(launched);
   }
@@ -1240,6 +1246,7 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
     ProjectileData row = world.getRecords().projectile(data.projectile());
     refuseClonesSpawn("launches " + row.name());
     ProjectileEntity projectile = new ProjectileEntity(world, row, side);
+    // No reference battle observes the identity of this launch: it is left not modelled.
     projectile.launchFromArea(this, target, sx, sy, data.projectileStartHeight(), sx, sy);
     world.launch(projectile);
     world.getEvents().areaEffectLaunched(this, hit, bound, choice, projectile);
@@ -1542,19 +1549,30 @@ public final class AreaEffectEntity extends BattleEntity implements ActionOwner,
   }
 
   /**
-   * The cast the area effect belongs to (see {@link SpawnHost#castId()}): a spell's cast stamps it,
-   * a barrage's bomb area takes its character's and a projectile's impact area the projectile's;
-   * any other area effect carries none here.
+   * The card play the area effect traces back to (see {@link PlayIdentity}): a spell's cast stamps
+   * it, and every other maker hands on its own as it makes the area effect.
    *
-   * @param castId the cast id
+   * @param identity the identity
    */
-  public void setCastId(int castId) {
-    this.castId = castId;
+  public void setIdentity(PlayIdentity identity) {
+    this.identity = identity;
   }
 
   @Override
-  public int castId() {
-    return castId;
+  public PlayIdentity identity() {
+    return identity;
+  }
+
+  /**
+   * An area effect with the identity its maker hands it as it makes it.
+   *
+   * @param area the area effect just made
+   * @param identity its maker's identity
+   * @return the area effect
+   */
+  static AreaEffectEntity identified(AreaEffectEntity area, PlayIdentity identity) {
+    area.setIdentity(identity);
+    return area;
   }
 
   @Override

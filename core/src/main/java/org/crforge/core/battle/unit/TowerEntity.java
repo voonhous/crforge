@@ -727,6 +727,8 @@ public class TowerEntity extends WorldEntity {
       @Override
       public void throwAt(ProjectileData data, int towerId, int targetId, int startOffset) {
         ProjectileEntity projectile = new ProjectileEntity(world, data, side());
+        // The thrown projectile carries the tower's identity, which no card play wrote.
+        projectile.setIdentity(identity().castBuffsUnheld());
         GridEntity tower = entity(towerId).getView();
         WorldEntity target = entity(targetId);
         int dx = target.getView().getX() - tower.getX();

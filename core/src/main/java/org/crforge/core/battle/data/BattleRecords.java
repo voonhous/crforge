@@ -171,6 +171,18 @@ public final class BattleRecords {
   }
 
   /**
+   * The id the game gives a card row: its card table's number times a million plus the row's index
+   * in the table, as an object's identity carries it (see {@link
+   * org.crforge.core.battle.spawn.PlayIdentity}).
+   *
+   * @param name the card row's name
+   * @throws IllegalArgumentException for a name no card table holds
+   */
+  public int cardId(String name) {
+    return cardRecords.cardId(name);
+  }
+
+  /**
    * A card as a play whose item names another card places it: the card's units, formation and list,
    * with the staggers between the units of its two groups that the named card's row sets (0 where
    * it sets none) (see {@link CardRecords#withStaggerOfCard}).

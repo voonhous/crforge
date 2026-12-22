@@ -483,7 +483,7 @@ public final class ReferenceComparison {
         throw new InvalidRunException(side + ": " + rows[i].failure());
       }
     }
-    boolean terminal = SmokeSchema.V2.id().equals(manifest.path("schema").asText(null));
+    boolean terminal = SmokeSchema.ofManifest(manifest).map(SmokeSchema::terminal).orElse(false);
     JsonNode ticks = manifest.get("ticks");
     JsonNode executed = terminal ? manifest.get("executed_ticks") : ticks;
     if (ticks == null || executed == null) {
