@@ -153,10 +153,11 @@ The plays are the replay's own: cards cannot be selected or played in the viewer
 | `desktop`     | LibGDX debug visualizer for watching and interacting with matches                           |
 | `conformance` | Checks the battle core against recorded reference battles ([README](conformance/README.md)) |
 | `env`         | The reinforcement learning environment: a vector of battles behind flat buffers ([docs](docs/environment.md)) |
+| `stats`       | Sums a battle's damage, shield damage, tower damage and kills per troop                     |
 | `tables`      | The table decoder: builds the game tables of a data version from the game's files           |
 | `python/`     | The `crforge-env` Python package: the environment's vector and wrappers for Python trainers, and a minimal PPO trainer as an example ([README](python/README.md)) |
 
-`core` has no GUI dependencies. `conformance` and `env` depend on `core` only, `desktop` on `core` and `env` (and ONNX Runtime, for a model opponent), and `tables` on nothing in the project. `python/` is not a Gradle module: it runs the `env` module's installed jars in the JVM. The recorded battles live in a separate game data repository, at the commit `crforge-data.lock` names.
+`core` has no GUI dependencies. `conformance`, `env` and `stats` depend on `core` only, `desktop` on `core` and `env` (and ONNX Runtime, for a model opponent), and `tables` on nothing in the project. `python/` is not a Gradle module: it runs the `env` module's installed jars in the JVM. The recorded battles live in a separate game data repository, at the commit `crforge-data.lock` names.
 
 ## Docs
 
