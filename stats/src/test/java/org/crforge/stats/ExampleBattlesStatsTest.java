@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -32,6 +33,9 @@ import org.crforge.core.battle.unit.Standard1v1Battle;
 import org.crforge.core.battle.unit.TowerEntity;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.battle.unit.WorldObserver;
+import org.crforge.stats.Groupings.CardPlay;
+import org.crforge.stats.Groupings.DeckCard;
+import org.crforge.stats.Groupings.Origin;
 import org.crforge.stats.Tally.Totals;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -39,15 +43,22 @@ import org.junit.jupiter.api.TestFactory;
 /**
  * The stats of the public example battles (examples/{@literal <version>}/battles), each played
  * whole on the tables of its own data version, found beside the configured ones. For each grouping,
- * per object and per side and name:
+ * per object, per side and name, per card play and per card:
  *
  * <ul>
  *   <li>every crown tower's lost hit points equal the tower damage on it summed over every key plus
  *       the no-source bucket, and none of it counts for the tower itself;
  *   <li>the keys, the no-source bucket and the bucket of damage to itself add up to every hit point
  *       and shield hit point the hits told took, and to every death told, as kills;
- *   <li>the sum over the keys is the same in both groupings;
- *   <li>a kill counts for the one its killing hit counts for.
+ *   <li>the sum over the keys is the same in every grouping.
+ * </ul>
+ *
+ * <p>And beside them:
+ *
+ * <ul>
+ *   <li>a kill counts for the one its killing hit counts for, and for the same card play;
+ *   <li>the totals of the card plays summed by their card are the totals per card;
+ *   <li>every card play of a match has a deck slot, and its card a name in its side's deck.
  * </ul>
  */
 class ExampleBattlesStatsTest {
@@ -159,7 +170,11 @@ class ExampleBattlesStatsTest {
     assertThat(told.towerDamage()).isEqualTo(towersLost);
 
     List<Function<Credit, ?>> groupings =
-        List.of(Groupings.perObject(), Groupings.perSideAndName());
+        List.of(
+            Groupings.perObject(),
+            Groupings.perSideAndName(),
+            Groupings.perCardPlay(),
+            Groupings.perCard());
     Totals credited = null;
     for (Function<Credit, ?> grouping : groupings) {
       Tally<?> tally = Tally.of(credits, grouping);
@@ -190,6 +205,29 @@ class ExampleBattlesStatsTest {
         assertThat(killing.kill()).isFalse();
         assertThat(killing.target()).isSameAs(kill.target());
         assertThat(kill.by()).as("the kill of %s", kill.target().name()).isSameAs(killing.by());
+        // And for the card play its killing hit counts for.
+        if (!kill.noSource() && !kill.toItself()) {
+          assertThat(Groupings.perCardPlay().apply(kill))
+              .as("the kill of %s", kill.target().name())
+              .isEqualTo(Groupings.perCardPlay().apply(killing));
+        }
+      }
+    }
+
+    // The card plays summed by their card are the cards, and each card play names a deck card.
+    Tally<CardPlay> perCardPlay = stats.by(Groupings.perCardPlay());
+    Tally<DeckCard> perCard = stats.by(Groupings.perCard());
+    Map<DeckCard, Totals> rolledUp = new LinkedHashMap<>();
+    perCardPlay
+        .byKey()
+        .forEach((play, totals) -> rolledUp.merge(play.card(), totals, Totals::plus));
+    assertThat(rolledUp).isEqualTo(perCard.byKey());
+    for (CardPlay play : perCardPlay.byKey().keySet()) {
+      if (play.origin() == Origin.PLAY) {
+        assertThat(play.deckSlot()).as("%s", play).isNotNegative();
+        assertThat(play.card().name(battle)).as("%s", play).isPresent();
+      } else {
+        assertThat(play.card().name(battle)).as("%s", play).isEmpty();
       }
     }
   }
