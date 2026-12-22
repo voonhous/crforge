@@ -34,7 +34,7 @@ This page is the index of the docs, the module and package layout, and the debug
 
 ![The modules of crforge: the core module and its packages, the desktop, env, conformance and tables modules, the Python package and the examples, the Gradle dependencies between them, and the game tables and reference battles they read](assets/modules.svg)
 
-`conformance` and `env` depend on `core` only. `desktop` depends on `core` and on `env`, whose environment builds a model opponent's observation and takes its actions as in training, and on ONNX Runtime, which runs the model (see [Playing against a model](#playing-against-a-model)). Nothing depends on `desktop` or `conformance`. `tables` depends on nothing in the project. The game tables and the reference battles are not in this repository. The build makes the tables on your machine from the game's files (`crforge.assetSource`), and the reference battles live in the game data repository, at the commit `crforge-data.lock` names, one folder per data version (see [Game Tables and Reference Battles](game-tables.md)).
+`conformance`, `env` and `stats` depend on `core` only. `desktop` depends on `core` and on `env`, whose environment builds a model opponent's observation and takes its actions as in training, and on ONNX Runtime, which runs the model (see [Playing against a model](#playing-against-a-model)). Nothing depends on `desktop`, `conformance` or `stats`. `tables` depends on nothing in the project. The game tables and the reference battles are not in this repository. The build makes the tables on your machine from the game's files (`crforge.assetSource`), and the reference battles live in the game data repository, at the commit `crforge-data.lock` names, one folder per data version (see [Game Tables and Reference Battles](game-tables.md)).
 
 `python/` and `examples/` are not Gradle modules: `python/` is the crforge-env package, which runs the env module's jars in the JVM ([README](https://github.com/voonhous/crforge/blob/main/python/README.md)), and `examples/` holds a few battles of the lock's data version with the game's own trace of each, which the replay viewer opens and the battle core can be held to ([README](https://github.com/voonhous/crforge/blob/main/examples/README.md)).
 
@@ -47,6 +47,19 @@ How `conformance` checks a reference battle is drawn in [How a case is checked](
 `battle` and `pathfinding` may import each other, `fidelity` and `util`, and nothing else from this code base. See [the dependency rule](battle-core.md#the-dependency-rule) in The Battle Core.
 
 A battle is watched from outside the tick in two ways, neither of which the battle reads: a `WorldObserver` is told every event of the arena, which the conformance traces are built from, and a `CombatObserver` only each hit that lands, with who dealt it and what it took, and each death a hit causes, with its killer, for analysis such as damage and kills per unit (see the `unit/` classes in [The Battle Core](battle-core.md)).
+
+The `stats` module (`org.crforge.stats`) sums those facts for one battle: damage (hit points), shield damage, tower damage (the damage on a crown tower) and kills, per object or per side and unit name. `CombatStats.attach` attaches it to a battle before it runs; it records each hit and kill as a `Credit` with the object it counts for, and `Tally` sums the credits by any key of a credit (`Groupings` has the two, of the object it counts for; a credit also carries what the hit came from, the projectile of a spell for one). Hits and kills with no source, and those an entity deals itself (a Kamikaze unit's own kill and drain, a kill action an entity runs on itself), go to two buckets of their own, so the keys and the two buckets add up to every hit point the hits took. Who a hit counts for is written in the javadoc of `CombatStats`.
+
+```java
+Standard1v1Battle battle = ...;
+CombatStats stats = CombatStats.attach(battle.getWorld());
+// ... step the battle ...
+Tally<SideAndName> perTroop = stats.by(Groupings.perSideAndName());
+perTroop.byKey().forEach((troop, totals) ->
+    System.out.println(troop + ": " + totals.damage() + " damage, " + totals.towerDamage()
+        + " on towers, " + totals.kills() + " kills"));
+Tally.Totals unknown = perTroop.noSource();
+```
 
 The step and the entity tick are described in [One step](battle-core.md#one-step), with a diagram of the battle core's inside. A player's command runs 20 steps after it is given; see [When a player's command runs](battle-core.md#when-a-players-command-runs).
 
