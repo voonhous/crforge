@@ -31,6 +31,10 @@ tasks.test {
     // Many test classes keep a copy of the tables, altered for the test, for the whole run; past
     // the default 512 MB the arenas table tipped the run over.
     maxHeapSize = "1g"
+    // The example battles (examples/<version>/), which a whole-battle check plays.
+    val examples = rootProject.file("examples")
+    inputs.dir(examples).withPropertyName("examples")
+    systemProperty("crforge.examples", examples.absolutePath)
 }
 
 // Prints how much of the simulation is established behaviour and how much is still inferred.

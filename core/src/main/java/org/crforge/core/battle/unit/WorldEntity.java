@@ -484,6 +484,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     if (hitPoints == null) {
       return DamageResult.NOTHING;
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     DamageResult result =
         DamageApplication.damage(
@@ -495,7 +496,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
             damageQueries(passesHidden, dealer, true, heard, cause, false, noCounter));
     shieldHit(damage, shieldBefore, cause);
     refreshHitPoints();
-    return result;
+    return reportHit(result, dealer, cause, damage, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -521,6 +522,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
               + name()
               + ", whose buffs scale its damage, is not modelled");
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     boolean crownTower = targetView.isCrownTowerTarget();
     DamageResult result =
@@ -570,7 +572,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
             });
     shieldHit(damage, shieldBefore, reflecting);
     refreshHitPoints();
-    return result;
+    return reportHit(result, reflecting, reflecting, damage, hitPointsBefore, shieldBefore);
   }
 
   /** Refuses a hit whose path to a reflecting entity's reflect is not modelled. */
@@ -625,6 +627,10 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * @param killingSide the side of the killing hit, or -1 for none
    */
   void die(BattleEntity attacker, int killingSide) {
+    // The combat observers hear of the death before the death handler runs it.
+    if (world.getEvents().combatListening()) {
+      world.getEvents().died(this, attacker, killingSide);
+    }
     world.getDeaths().entityDied(this, attacker, killingSide);
   }
 
@@ -1567,20 +1573,18 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     if (hitPoints == null) {
       return DamageResult.NOTHING;
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     // A character or tower that applied the buff counts its hits.
-    DamageQueries queries =
-        damageQueries(
-            type != null && type.damagesHidden(),
-            source instanceof WorldEntity dealer ? dealer : null,
-            false);
+    WorldEntity dealer = source instanceof WorldEntity entity ? entity : null;
+    DamageQueries queries = damageQueries(type != null && type.damagesHidden(), dealer, false);
     DamageResult result =
         type == null
             ? DamageApplication.overTime(hitPoints, damage, queries)
             : DamageApplication.settledTypedHit(hitPoints, damage, 0, 0, 0, queries);
     shieldHit(damage, shieldBefore, source);
     refreshHitPoints();
-    return result;
+    return reportHit(result, dealer, source, damage, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -3429,6 +3433,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       throw new UnsupportedOperationException(
           "a damage that reaches hidden units reaches " + name() + ", which is not modelled");
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     DamageQueries queries = damageQueries(passesHidden, dealer, true, null, cause, reflected);
     DamageResult result =
@@ -3438,7 +3443,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
             : DamageApplication.damage(hitPoints, amount, 0, directionX, directionY, queries);
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
-    return result;
+    return reportHit(result, dealer, cause, amount, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -3472,6 +3477,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     if (dealer != null) {
       refuseReflect("a typed hit");
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     DamageResult result =
         DamageApplication.typedHit(
@@ -3483,8 +3489,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
             damageQueries(false, source, false, null, cause, false));
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
-
-    return result;
+    return reportHit(result, dealer, cause, amount, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -3518,13 +3523,13 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     if (dealer != null || cause != null) {
       refuseReflect("a kill");
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     DamageResult result =
         DamageApplication.kill(hitPoints, amount, damageQueries(false, dealer, true));
     shieldHit(amount, shieldBefore, cause);
     refreshHitPoints();
-
-    return result;
+    return reportHit(result, dealer, cause, amount, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -3547,13 +3552,14 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
       return DamageResult.NOTHING;
     }
     refuseReflect("a Kamikaze drain");
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     // The unit is its own attacker, and counts the step.
     DamageResult result =
         DamageApplication.kamikazeDrain(hitPoints, damage, damageQueries(false, this, true));
     shieldHit(damage, shieldBefore, this);
     refreshHitPoints();
-    return result;
+    return reportHit(result, this, this, damage, hitPointsBefore, shieldBefore);
   }
 
   /**
@@ -3566,10 +3572,45 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     if (hitPoints == null) {
       return DamageResult.NOTHING;
     }
+    int hitPointsBefore = hitPoints.getHitPoints();
     int shieldBefore = hitPoints.getShield();
     DamageResult result = DamageApplication.drain(hitPoints, damage, damageQueries());
     shieldHit(damage, shieldBefore, null);
     refreshHitPoints();
+    return reportHit(result, null, null, damage, hitPointsBefore, shieldBefore);
+  }
+
+  /**
+   * Tells the combat observers of a hit one of the damage entries above dealt, once its hit points
+   * have taken it, and hands its result back unchanged. Only a hit that landed is told, and only
+   * while a combat observer is attached: without one, this is one check and builds nothing.
+   *
+   * @param result what the hit did
+   * @param dealer what counts the hit, or null for none
+   * @param cause what the hit came from, or null for none
+   * @param asked the amount the entry was handed
+   * @param hitPointsBefore the entity's hit points before the hit
+   * @param shieldBefore its shield before the hit
+   * @return the result, unchanged
+   */
+  private DamageResult reportHit(
+      DamageResult result,
+      WorldEntity dealer,
+      SpawnHost cause,
+      int asked,
+      int hitPointsBefore,
+      int shieldBefore) {
+    if (world.getEvents().combatListening() && result.landed()) {
+      world
+          .getEvents()
+          .hit(
+              this,
+              dealer,
+              cause,
+              asked,
+              hitPointsBefore - hitPoints.getHitPoints(),
+              shieldBefore - hitPoints.getShield());
+    }
     return result;
   }
 

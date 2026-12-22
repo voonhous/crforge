@@ -691,6 +691,14 @@ public class BattleWorld implements HolderPasses {
   }
 
   /**
+   * Attaches a combat observer; it is told about every hit that lands and every death a hit causes
+   * from the next one on (see {@link CombatObserver}).
+   */
+  public void addCombatObserver(CombatObserver observer) {
+    events.addCombat(observer);
+  }
+
+  /**
    * Whether a hooking projectile has lost its target, which ends it: the projectile's visit ends it
    * as it ends one that lost its owner, without a step, a release where it stands or an impact,
    * once its target has left the battle or was let go (as a deflection lets it go), or has hit

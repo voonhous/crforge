@@ -46,6 +46,8 @@ How `conformance` checks a reference battle is drawn in [How a case is checked](
 
 `battle` and `pathfinding` may import each other, `fidelity` and `util`, and nothing else from this code base. See [the dependency rule](battle-core.md#the-dependency-rule) in The Battle Core.
 
+A battle is watched from outside the tick in two ways, neither of which the battle reads: a `WorldObserver` is told every event of the arena, which the conformance traces are built from, and a `CombatObserver` only each hit that lands, with who dealt it and what it took, and each death a hit causes, with its killer, for analysis such as damage and kills per unit (see the `unit/` classes in [The Battle Core](battle-core.md)).
+
 The step and the entity tick are described in [One step](battle-core.md#one-step), with a diagram of the battle core's inside. A player's command runs 20 steps after it is given; see [When a player's command runs](battle-core.md#when-a-players-command-runs).
 
 ---
