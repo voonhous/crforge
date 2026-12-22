@@ -153,7 +153,7 @@ The plays are the replay's own: cards cannot be selected or played in the viewer
 | `desktop`     | LibGDX debug visualizer for watching and interacting with matches                           |
 | `conformance` | Checks the battle core against recorded reference battles ([README](conformance/README.md)) |
 | `env`         | The reinforcement learning environment: a vector of battles behind flat buffers ([docs](docs/environment.md)) |
-| `stats`       | Sums a battle's damage, shield damage, tower damage and kills per troop                     |
+| `stats`       | Sums a battle's damage, shield damage, tower damage and kills per troop, per card play and per card |
 | `tables`      | The table decoder: builds the game tables of a data version from the game's files           |
 | `python/`     | The `crforge-env` Python package: the environment's vector and wrappers for Python trainers, and a minimal PPO trainer as an example ([README](python/README.md)) |
 

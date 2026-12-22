@@ -48,7 +48,7 @@ How `conformance` checks a reference battle is drawn in [How a case is checked](
 
 A battle is watched from outside the tick in two ways, neither of which the battle reads: a `WorldObserver` is told every event of the arena, which the conformance traces are built from, and a `CombatObserver` only each hit that lands, with who dealt it and what it took, and each death a hit causes, with its killer, for analysis such as damage and kills per unit (see the `unit/` classes in [The Battle Core](battle-core.md)).
 
-The `stats` module (`org.crforge.stats`) sums those facts for one battle: damage (hit points), shield damage, tower damage (the damage on a crown tower) and kills, per object or per side and unit name. `CombatStats.attach` attaches it to a battle before it runs; it records each hit and kill as a `Credit` with the object it counts for, and `Tally` sums the credits by any key of a credit (`Groupings` has the two, of the object it counts for; a credit also carries what the hit came from, the projectile of a spell for one). Hits and kills with no source, and those an entity deals itself (a Kamikaze unit's own kill and drain, a kill action an entity runs on itself), go to two buckets of their own, so the keys and the two buckets add up to every hit point the hits took. Who a hit counts for is written in the javadoc of `CombatStats`.
+The `stats` module (`org.crforge.stats`) sums those facts for one battle: damage (hit points), shield damage, tower damage (the damage on a crown tower) and kills, per object, per side and unit name, per card play or per card. `CombatStats.attach` attaches it to a battle before it runs; it records each hit and kill as a `Credit` with the object it counts for, and `Tally` sums the credits by any key of a credit (`Groupings` has four: two of the object it counts for, two of the card play it traces back to; a credit also carries what the hit came from, the projectile of a spell for one). Hits and kills with no source, and those an entity deals itself (a Kamikaze unit's own kill and drain, a kill action an entity runs on itself), go to two buckets of their own, so the keys and the two buckets add up to every hit point the hits took. Who a hit counts for is written in the javadoc of `CombatStats`.
 
 ```java
 Standard1v1Battle battle = ...;
@@ -59,6 +59,16 @@ perTroop.byKey().forEach((troop, totals) ->
     System.out.println(troop + ": " + totals.damage() + " damage, " + totals.towerDamage()
         + " on towers, " + totals.kills() + " kills"));
 Tally.Totals unknown = perTroop.noSource();
+```
+
+Two more groupings sum per card, read from the card play identity every object carries (see [The card play identity](battle-core.md#the-card-play-identity)): `perCardPlay()`, one play of a card by a side (side 0's third play), keyed by the side, the cast id and the deck slot (`CardPlay`); and `perCard()`, every play of one deck card of a side together (side 0's Golem, however often it was played), keyed by the side and the deck slot (`DeckCard`). A credit takes the identity of what the hit came from, when it has one, else of the object it counts for: a spell's damage counts for the spell's play, not for the king tower that deals it, and what a death spawn or a periodic spawn does counts for the play of the unit that made it. What a clone does counts for the Clone's play and what a deflected projectile does for the deflector's, as in the game. The towers, their shots and what a tower makes sum under a no-play key of their side, and an object whose identity is not modelled under a key of its own, never under a card. `DeckCard.name(battle)` gives the card's name from the battle's deck.
+
+```java
+Tally<DeckCard> perCard = stats.by(Groupings.perCard());
+perCard.byKey().forEach((card, totals) ->
+    System.out.println(card.name(battle).orElse(card.origin() + " of side " + card.side())
+        + ": " + totals.damage() + " damage, " + totals.towerDamage() + " on towers, "
+        + totals.kills() + " kills"));
 ```
 
 The step and the entity tick are described in [One step](battle-core.md#one-step), with a diagram of the battle core's inside. A player's command runs 20 steps after it is given; see [When a player's command runs](battle-core.md#when-a-players-command-runs).
