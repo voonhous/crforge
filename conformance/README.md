@@ -68,6 +68,12 @@ Each case ends in one of four outcomes:
 
 The expectations file records the outcome every case has today, mismatches included. The test fails when any case's outcome changes, a case that newly matches included, so every gain and every regression shows up as a reviewed diff of that file. `diagnostic_match` is agreement with a recorded battle on the observation schema, not a release pass.
 
+## The card play identity
+
+A reference battle of schema `crforge.native-battle-smoke.v3` (observation scope `.../entity-identity`, with or without `stopped`) carries four more fields on every entity: `deck_slot`, `cast_id`, `variant` and `card_id`, the card play the entity traces back to ([The card play identity](../docs/battle-core.md#the-card-play-identity)). `SmokeSchema.V3` and `SmokeSchema.V3_TERMINAL` write them, and the run's schema is chosen from the reference's own fields: a reference with `executed_ticks` is held to the terminal scope. An entity whose identity the battle core does not model refuses the observation, so such a case ends `unsupported`. References of schema v1 and v2 do not carry the fields and are compared as before.
+
+The listings `entity-identity-v1` and `entity-identity-generated-v1` hold the identity on both lock versions. Recordings of the other reference scenarios that carry the identity, not added to the reference set, match too.
+
 ## Running
 
 ```bash

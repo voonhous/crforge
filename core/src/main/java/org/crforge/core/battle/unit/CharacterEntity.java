@@ -68,6 +68,7 @@ import org.crforge.core.battle.projectile.CaptureHost;
 import org.crforge.core.battle.projectile.CaptureRun;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -905,8 +906,15 @@ public class CharacterEntity extends WorldEntity {
    * @param level the child's level, counted from 1
    */
   static CharacterEntity spawned(
-      BattleWorld world, UnitData data, String name, int side, int x, int y, int level) {
-    return spawned(world, data, name, side, x, y, level, -1);
+      BattleWorld world,
+      UnitData data,
+      String name,
+      int side,
+      int x,
+      int y,
+      int level,
+      PlayIdentity identity) {
+    return spawned(world, data, name, side, x, y, level, -1, identity);
   }
 
   /**
@@ -923,12 +931,20 @@ public class CharacterEntity extends WorldEntity {
    * @param lane the lane the spawner gives it, or -1 for the lane of the road nearest to it
    */
   static CharacterEntity spawned(
-      BattleWorld world, UnitData data, String name, int side, int x, int y, int level, int lane) {
+      BattleWorld world,
+      UnitData data,
+      String name,
+      int side,
+      int x,
+      int y,
+      int level,
+      int lane,
+      PlayIdentity identity) {
     if (data.spawnAttach()) {
       throw new UnsupportedOperationException(
           data.name() + " is spawned and would make its riders as it deploys, which is not held");
     }
-    return made(world, data, name, side, x, y, level, lane);
+    return made(world, data, name, side, x, y, level, lane, identity);
   }
 
   /**
@@ -945,14 +961,31 @@ public class CharacterEntity extends WorldEntity {
    * @param level the clone's level, counted from 1
    */
   static CharacterEntity cloned(
-      BattleWorld world, UnitData data, String name, int side, int x, int y, int level) {
-    return made(world, data, name, side, x, y, level, -1);
+      BattleWorld world,
+      UnitData data,
+      String name,
+      int side,
+      int x,
+      int y,
+      int level,
+      PlayIdentity identity) {
+    return made(world, data, name, side, x, y, level, -1, identity);
   }
 
   /** A character made as a spawn makes it: walking with a speed, standing without, deployed. */
   private static CharacterEntity made(
-      BattleWorld world, UnitData data, String name, int side, int x, int y, int level, int lane) {
+      BattleWorld world,
+      UnitData data,
+      String name,
+      int side,
+      int x,
+      int y,
+      int level,
+      int lane,
+      PlayIdentity identity) {
     CharacterEntity child = new CharacterEntity(world, data, name, side, x, y, level, lane, -1);
+    // Its maker hands it its identity as it makes it.
+    child.setIdentity(identity);
     // The level setter leaves a unit with a speed walking and one without standing.
     child.getView().setState(data.speed() >= 1 ? GridEntityState.MOVING : GridEntityState.STANDING);
     child.getView().setDeployCountdown(0);
@@ -3560,6 +3593,8 @@ public class CharacterEntity extends WorldEntity {
             PackedLevel.level(old.getPackedLevel()),
             from.getLane(),
             -1);
+    // The new object takes the old one's identity.
+    made.setIdentity(old.identity().castBuffsUnheld());
     GridEntity view = made.getView();
     view.setState(GridEntityState.STANDING);
     view.setDeployCountdown(0);

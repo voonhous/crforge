@@ -162,7 +162,7 @@ public final class ProjectileLauncher {
       int hy = t.getLastReferenceY() + offset[1];
       launchOne(projectile, launcher, unit, targetEntity, hx, hy, angleBase, fan + half);
       // Each projectile of the volley is stamped with its shooter's cast as it is made.
-      projectile.setCastId(launcher.castId());
+      projectile.setIdentity(launcher.identity());
       if (group != null) {
         projectile.joinGroup(group);
       }

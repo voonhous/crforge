@@ -381,15 +381,17 @@ public final class EntityDeaths {
       // It is created as every game object is, its point kept the creation's inset inside each
       // edge of the arena: a unit pushed onto the edge leaves its area effect the inset inside it.
       AreaEffectEntity deathArea =
-          world.createAreaEffect(
-              data.deathAreaEffect(),
-              CharacterSpawns.inset(dying.getView().getX(), world.getTileMap().width()),
-              CharacterSpawns.inset(dying.getView().getY(), world.getTileMap().height()),
-              dying.side(),
-              dying.getPackedLevel(),
-              null,
-              "death",
-              dying.name());
+          AreaEffectEntity.identified(
+              world.createAreaEffect(
+                  data.deathAreaEffect(),
+                  CharacterSpawns.inset(dying.getView().getX(), world.getTileMap().width()),
+                  CharacterSpawns.inset(dying.getView().getY(), world.getTileMap().height()),
+                  dying.side(),
+                  dying.getPackedLevel(),
+                  null,
+                  "death",
+                  dying.name()),
+              dying.identity().castBuffsUnheld());
       // The death slot gives its area effect the dying object's clone answer.
       if (CharacterSpawns.isClone(dying)) {
         deathArea.markClone();
@@ -545,6 +547,8 @@ public final class EntityDeaths {
       int dx = FixedMath.div(FixedMath.sine1024(angle) * radius, 1024);
       int dy = FixedMath.div(FixedMath.sine1024(angle + 90) * radius, 1024);
       ProjectileEntity projectile = new ProjectileEntity(world, row, dying.side());
+      // It carries the identity of the dying unit, as every object its maker makes does.
+      projectile.setIdentity(dying.identity().castBuffsUnheld());
       ProjectileLauncher.launchOnDeath(
           projectile, dying, bottom ? x - dx : x + dx, bottom ? y + dy : y - dy);
       if (clone) {

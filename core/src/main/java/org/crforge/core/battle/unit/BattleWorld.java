@@ -53,6 +53,7 @@ import org.crforge.core.battle.projectile.ProjectileChain;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.projectile.ProjectileLauncher;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -1088,6 +1089,8 @@ public class BattleWorld implements HolderPasses {
   public ProjectileEntity launchChainHop(
       WorldEntity launcher, ProjectileData data, WorldEntity target) {
     ProjectileEntity projectile = new ProjectileEntity(this, data, launcher.side());
+    // It carries the identity of its launcher, as every object its maker makes does.
+    projectile.setIdentity(launcher.identity().castBuffsUnheld());
     ProjectileLauncher.launchAt(projectile, launcher, target);
     launch(projectile);
     return projectile;
@@ -1109,6 +1112,8 @@ public class BattleWorld implements HolderPasses {
   public ProjectileEntity launchChainHop(
       WorldEntity launcher, ProjectileData data, WorldEntity target, int sx, int sy, int sz) {
     ProjectileEntity projectile = new ProjectileEntity(this, data, launcher.side());
+    // It carries the identity of its launcher, as every object its maker makes does.
+    projectile.setIdentity(launcher.identity().castBuffsUnheld());
     ProjectileLauncher.launchThrown(projectile, launcher, target, sx, sy, sz);
     launch(projectile);
     return projectile;
@@ -1152,6 +1157,8 @@ public class BattleWorld implements HolderPasses {
   ProjectileEntity launchFromUnit(
       CharacterEntity unit, ProjectileData data, int sx, int sy, int sz, int hx, int hy) {
     ProjectileEntity projectile = new ProjectileEntity(this, data, unit.side());
+    // It carries the identity of its unit, as every object its maker makes does.
+    projectile.setIdentity(unit.identity().castBuffsUnheld());
     projectile.launchFromUnit(unit, unit.getDeployIndex(), sx, sy, sz, hx, hy);
     launch(projectile);
     return projectile;
@@ -1167,6 +1174,8 @@ public class BattleWorld implements HolderPasses {
    */
   public void launchAt(WorldEntity launcher, ProjectileData data, WorldEntity friend) {
     ProjectileEntity projectile = new ProjectileEntity(this, data, launcher.side());
+    // It carries the identity of its launcher, as every object its maker makes does.
+    projectile.setIdentity(launcher.identity().castBuffsUnheld());
     ProjectileLauncher.launchAt(projectile, launcher, friend);
     launch(projectile);
   }
@@ -1247,15 +1256,17 @@ public class BattleWorld implements HolderPasses {
    * @param unit the unit whose hit it is
    */
   void areaEffectOnHit(WorldEntity unit) {
-    createAreaEffect(
-        unit.getData().areaEffectOnHit(),
-        unit.getView().getX(),
-        unit.getView().getY(),
-        unit.side(),
-        unit.getPackedLevel(),
-        null,
-        "area_effect_on_hit",
-        unit.name());
+    AreaEffectEntity.identified(
+        createAreaEffect(
+            unit.getData().areaEffectOnHit(),
+            unit.getView().getX(),
+            unit.getView().getY(),
+            unit.side(),
+            unit.getPackedLevel(),
+            null,
+            "area_effect_on_hit",
+            unit.name()),
+        unit.identity().castBuffsUnheld());
   }
 
   /**
@@ -1752,17 +1763,19 @@ public class BattleWorld implements HolderPasses {
    */
   AreaEffectEntity goblinsteinDeathArea(AreaEffectEntity owner, String row, int x, int y) {
     AreaEffectEntity deathArea =
-        createAreaEffect(
-            row,
-            x,
-            y,
-            owner.side(),
-            owner.packedLevel(),
-            null,
-            "goblinstein_death",
-            owner.name(),
-            owner,
-            null);
+        AreaEffectEntity.identified(
+            createAreaEffect(
+                row,
+                x,
+                y,
+                owner.side(),
+                owner.packedLevel(),
+                null,
+                "goblinstein_death",
+                owner.name(),
+                owner,
+                null),
+            owner.identity().castBuffsUnheld());
     // Made by the shared spawn, which asks the run's area effect whether it is a clone's.
     if (owner.isClone()) {
       deathArea.markClone();
@@ -1979,15 +1992,25 @@ public class BattleWorld implements HolderPasses {
    * @param name the play's name, which a cast area effect names as its source
    * @param play the play, by its king's count of card plays before it, which each projectile cast
    *     carries; -1 outside a match
-   * @param castId the play's cast id (see {@link SpawnHost#castId()}), which the cast stamps on its
-   *     area effect and on each of its projectiles
+   * @param identity the play's identity (see {@link PlayIdentity}), which the cast stamps on its
+   *     area effect, and on each of its projectiles with the card id of the deck card the play was
+   *     made from
+   * @param deckCardId the card id of the deck card the play was made from
    */
   public void castSpell(
-      DeployCard card, int cardLevel, int side, int x, int y, String name, int play, int castId) {
+      DeployCard card,
+      int cardLevel,
+      int side,
+      int x,
+      int y,
+      String name,
+      int play,
+      PlayIdentity identity,
+      int deckCardId) {
     AreaEffectEntity areaEffect = null;
     if (card.areaEffect() != null) {
       areaEffect = createAreaEffect(card.areaEffect(), x, y, side, cardLevel, null, "cast", name);
-      areaEffect.setCastId(castId);
+      areaEffect.setIdentity(identity);
     }
     ProjectileEntity firstProjectile = null;
     if (card.projectile() != null) {
@@ -2002,7 +2025,9 @@ public class BattleWorld implements HolderPasses {
       }
       TowerEntity king = kingTower(side);
       checkState(king != null, () -> "side " + side + " has no king tower to cast from");
-      firstProjectile = castProjectiles(card, data, king, cardLevel, side, x, y, play, castId);
+      firstProjectile =
+          castProjectiles(
+              card, data, king, cardLevel, side, x, y, play, identity.withCardId(deckCardId));
     }
     if (card.onExecuteAction() != null) {
       // The cast's last step: the action runs on the king at once, with the first object the cast
@@ -2050,6 +2075,8 @@ public class BattleWorld implements HolderPasses {
     int aimX = homing ? sourceTarget.getView().getX() : source.getAimX();
     int aimY = homing ? sourceTarget.getView().getY() : source.getAimY();
     ProjectileEntity projectile = new ProjectileEntity(this, data, source.side());
+    // It carries the identity of its source, as every object its maker makes does.
+    projectile.setIdentity(source.identity().castBuffsUnheld());
     projectile.castMirrored(source, tileMap.width() * TileMap.CELL_UNITS - aimX, aimY);
     holder.add(projectile);
     registrationPass(projectile);
@@ -2096,6 +2123,8 @@ public class BattleWorld implements HolderPasses {
       int sx = source.getX() + across[0];
       int sy = source.getY() + across[1];
       ProjectileEntity projectile = new ProjectileEntity(this, data, source.side());
+      // It carries the identity of its source, as every object its maker makes does.
+      projectile.setIdentity(source.identity().castBuffsUnheld());
       projectile.launchAcross(source, sx, sy, sx + travel[0], sy + travel[1]);
       holder.add(projectile);
       registrationPass(projectile);
@@ -2124,7 +2153,7 @@ public class BattleWorld implements HolderPasses {
       int x,
       int y,
       int play,
-      int castId) {
+      PlayIdentity identity) {
     int count = Math.max(card.multipleProjectiles(), 1);
     int waves = Math.max(card.projectileWaves(), 1);
     boolean ring = card.name().equals(ARROWS) && !DEFLECT_ARROWS_AS_WHOLE;
@@ -2198,7 +2227,7 @@ public class BattleWorld implements HolderPasses {
           projectile.cast(
               king, cardLevel, kx + (vec[0] >> 2), vec[1] + ky, height, tx, ty, delay, play);
         }
-        projectile.setCastId(castId);
+        projectile.setIdentity(identity);
         holder.add(projectile);
         registrationPass(projectile);
         if (chain != null) {
@@ -2271,7 +2300,7 @@ public class BattleWorld implements HolderPasses {
                 ? projectile.getTarget()
                 : null);
     // The impact stamps it with the projectile's cast.
-    areaEffect.setCastId(projectile.castId());
+    areaEffect.setIdentity(projectile.identity());
     events.projectileAreaEffect(projectile, areaEffect);
   }
 
@@ -2588,17 +2617,19 @@ public class BattleWorld implements HolderPasses {
           "a clone makes " + row + ", whose clone byte nothing the battle models reads");
     }
     AreaEffectData data = records.areaEffect(row);
-    return createAreaEffect(
-        row,
-        x,
-        y,
-        unit.side(),
-        unit.getPackedLevel(),
-        null,
-        "resetable",
-        unit.name(),
-        unit,
-        data.followsParent() ? unit : null);
+    return AreaEffectEntity.identified(
+        createAreaEffect(
+            row,
+            x,
+            y,
+            unit.side(),
+            unit.getPackedLevel(),
+            null,
+            "resetable",
+            unit.name(),
+            unit,
+            data.followsParent() ? unit : null),
+        unit.identity().castBuffsUnheld());
   }
 
   /**
@@ -2673,17 +2704,19 @@ public class BattleWorld implements HolderPasses {
    */
   AreaEffectEntity abilityAreaEffect(CharacterEntity unit, String row) {
     AreaEffectData data = records.areaEffect(row);
-    return createAreaEffect(
-        row,
-        CharacterSpawns.inset(unit.getView().getX(), tileMap.width()),
-        CharacterSpawns.inset(unit.getView().getY(), tileMap.height()),
-        unit.side(),
-        unit.getPackedLevel(),
-        null,
-        "ability",
-        unit.name(),
-        unit,
-        data.followsParent() ? unit : null);
+    return AreaEffectEntity.identified(
+        createAreaEffect(
+            row,
+            CharacterSpawns.inset(unit.getView().getX(), tileMap.width()),
+            CharacterSpawns.inset(unit.getView().getY(), tileMap.height()),
+            unit.side(),
+            unit.getPackedLevel(),
+            null,
+            "ability",
+            unit.name(),
+            unit,
+            data.followsParent() ? unit : null),
+        unit.identity().castBuffsUnheld());
   }
 
   /**
@@ -3014,7 +3047,7 @@ public class BattleWorld implements HolderPasses {
             source,
             records.areaEffect(row).followsParent() ? owner : null);
     // The spawn stamps it with its source's cast, as it takes its source's side and level.
-    areaEffect.setCastId(source.castId());
+    areaEffect.setIdentity(source.identity());
     // The spawn sets the area effect's clone mark from its source's clone answer after handing it
     // to the holder.
     if (CharacterSpawns.isClone(source)) {
@@ -3098,6 +3131,8 @@ public class BattleWorld implements HolderPasses {
       sy += toward[1];
     }
     ProjectileEntity projectile = new ProjectileEntity(this, data, owner.side());
+    // It carries the identity of its owner, as every object its maker makes does.
+    projectile.setIdentity(owner.identity().castBuffsUnheld());
     ProjectileLauncher.launchFromAction(projectile, owner, target, sx, sy, sz, hx, hy);
     launch(projectile);
     events.actionProjectileLaunched(owner, action, phase, projectile);
@@ -3398,7 +3433,7 @@ public class BattleWorld implements HolderPasses {
         createAreaEffect(
             row, x, y, owner.side(), owner.getPackedLevel(), null, "barrage", owner.name());
     // The barrage stamps it with its character's cast.
-    areaEffect.setCastId(owner.castId());
+    areaEffect.setIdentity(owner.identity());
     return areaEffect;
   }
 
@@ -3446,17 +3481,19 @@ public class BattleWorld implements HolderPasses {
           ghost.name() + " makes " + row + ", which follows its parent, not modelled");
     }
     AreaEffectEntity area =
-        createAreaEffect(
-            row,
-            x,
-            y,
-            ghost.side(),
-            ghost.getPackedLevel(),
-            null,
-            "ghost_evo",
-            ghost.name(),
-            ghost,
-            null);
+        AreaEffectEntity.identified(
+            createAreaEffect(
+                row,
+                x,
+                y,
+                ghost.side(),
+                ghost.getPackedLevel(),
+                null,
+                "ghost_evo",
+                ghost.name(),
+                ghost,
+                null),
+            ghost.identity().castBuffsUnheld());
     events.ghostAreaMade(ghost, area, target);
     return area;
   }
@@ -3485,17 +3522,19 @@ public class BattleWorld implements HolderPasses {
       throw new UnsupportedOperationException(
           action + " drops " + row + ", which follows its parent, not modelled");
     }
-    return createAreaEffect(
-        row,
-        x,
-        y,
-        owner.side(),
-        owner.getPackedLevel(),
-        null,
-        "pop_balloon",
-        owner.name(),
-        owner,
-        null);
+    return AreaEffectEntity.identified(
+        createAreaEffect(
+            row,
+            x,
+            y,
+            owner.side(),
+            owner.getPackedLevel(),
+            null,
+            "pop_balloon",
+            owner.name(),
+            owner,
+            null),
+        owner.identity().castBuffsUnheld());
   }
 
   /**
@@ -3516,17 +3555,19 @@ public class BattleWorld implements HolderPasses {
   AreaEffectEntity indicate(CharacterEntity unit, String row, WorldEntity target) {
     GridEntity at = target.getView();
     AreaEffectEntity signal =
-        createAreaEffect(
-            row,
-            at.getX(),
-            at.getY(),
-            unit.side(),
-            unit.packedLevel(),
-            null,
-            "target_indicator",
-            unit.name(),
-            unit,
-            null);
+        AreaEffectEntity.identified(
+            createAreaEffect(
+                row,
+                at.getX(),
+                at.getY(),
+                unit.side(),
+                unit.packedLevel(),
+                null,
+                "target_indicator",
+                unit.name(),
+                unit,
+                null),
+            unit.identity().castBuffsUnheld());
     if (unit.isClone()) {
       signal.markClone();
     }
@@ -3549,6 +3590,8 @@ public class BattleWorld implements HolderPasses {
   ProjectileEntity launchAtSignal(
       CharacterEntity unit, String row, AreaEffectEntity signal, int sx, int sy, int sz) {
     ProjectileEntity projectile = new ProjectileEntity(this, records.projectile(row), unit.side());
+    // It carries the identity of its unit, as every object its maker makes does.
+    projectile.setIdentity(unit.identity().castBuffsUnheld());
     projectile.launchAtSignal(unit, signal, sx, sy, sz);
     if (unit.isClone()) {
       projectile.markClone();

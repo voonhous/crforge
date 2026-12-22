@@ -6,7 +6,10 @@
 
 package org.crforge.conformance;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * The smoke observation schemas a run can be made in. A run names its schema and observation scope
@@ -33,7 +36,30 @@ public enum SmokeSchema {
   V2(
       "crforge.native-battle-smoke.v2",
       "tick/rng/live-entity-position/character-hp-state/hand-elixir/stopped",
+      true),
+
+  /**
+   * The exact-horizon contract of {@link #V1} with every entity's card play identity: each entity
+   * also carries its deck slot, cast id, variant and card id ({@code deck_slot}, {@code cast_id},
+   * {@code variant}, {@code card_id}).
+   */
+  V3(
+      "crforge.native-battle-smoke.v3",
+      "tick/rng/live-entity-position/character-hp-state/hand-elixir/entity-identity",
+      false),
+
+  /**
+   * The terminal-aware contract of {@link #V2} with every entity's card play identity, as {@link
+   * #V3} adds it. A reference of the schema names no scope: one that records its executed steps and
+   * termination is of this contract, one that records neither of {@link #V3}'s.
+   */
+  V3_TERMINAL(
+      "crforge.native-battle-smoke.v3",
+      "tick/rng/live-entity-position/character-hp-state/hand-elixir/stopped/entity-identity",
       true);
+
+  /** The scope's last part in a schema that observes every entity's card play identity. */
+  private static final String IDENTITY_SCOPE = "/entity-identity";
 
   private final String id;
   private final String observationScope;
@@ -43,6 +69,29 @@ public enum SmokeSchema {
     this.id = id;
     this.observationScope = observationScope;
     this.terminal = terminal;
+  }
+
+  /** Whether every entity's observation carries its card play identity. */
+  public boolean identity() {
+    return observationScope.endsWith(IDENTITY_SCOPE);
+  }
+
+  /**
+   * The schema of a reference or a run, from its fields: its {@code schema}, and for a schema of
+   * two contracts whether it records its executed steps ({@code executed_ticks}), which only a
+   * terminal-aware run does.
+   *
+   * @param manifest the reference's or the run's fields
+   * @return the schema, or empty for one not supported
+   */
+  public static Optional<SmokeSchema> ofManifest(JsonNode manifest) {
+    String schemaId = manifest.path("schema").asText();
+    boolean executed = manifest.has("executed_ticks");
+    List<SmokeSchema> named = Arrays.stream(values()).filter(s -> s.id.equals(schemaId)).toList();
+    if (named.size() <= 1) {
+      return named.stream().findFirst();
+    }
+    return named.stream().filter(s -> s.terminal == executed).findFirst();
   }
 
   /** The schema's name, as a manifest's {@code schema} field gives it. */

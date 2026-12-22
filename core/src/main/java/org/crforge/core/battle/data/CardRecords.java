@@ -33,6 +33,9 @@ final class CardRecords extends RowReader {
 
   private static final String SPELLS_HERO_FORM = "spells_hero_form";
 
+  /** The ids a table's rows take: its number times this, plus the row's index. */
+  private static final int IDS_PER_TABLE = 1_000_000;
+
   /** The card tables a card row is looked up in, in turn. */
   private static final List<String> CARD_TABLES =
       List.of(SPELLS_CHARACTERS, SPELLS_BUILDINGS, SPELLS_OTHER, SPELLS_EVOLVED, SPELLS_HERO_FORM);
@@ -293,6 +296,12 @@ final class CardRecords extends RowReader {
         false,
         set(row, "OnExecuteAction") ? row.string("OnExecuteAction") : null,
         false);
+  }
+
+  /** The id the game gives a card row: its table's number times a million plus its index. */
+  int cardId(String name) {
+    GameTable table = tables.table(cardTable(name));
+    return Integer.parseInt(table.id()) * IDS_PER_TABLE + table.row(name).index();
   }
 
   /** A card's row, looked up in the card tables in turn. */

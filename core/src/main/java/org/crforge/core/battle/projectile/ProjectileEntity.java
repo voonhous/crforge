@@ -31,6 +31,7 @@ import org.crforge.core.battle.action.RollingProjectile;
 import org.crforge.core.battle.action.TakeDamage;
 import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.filter.GameObjectFilter;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.battle.unit.AreaEffectEntity;
@@ -198,8 +199,8 @@ public class ProjectileEntity extends BattleEntity
    */
   @Getter private int deployIndex = -1;
 
-  /** The cast it belongs to; see {@link #castId()}. */
-  private int castId = UNMODELLED_CAST_ID;
+  /** The card play it traces back to; see {@link #identity()}. */
+  private PlayIdentity identity = PlayIdentity.NOT_MODELLED;
 
   /** The projectile's variables, which its actions write and its expressions read. */
   private final Map<Integer, Integer> variables = new HashMap<>();
@@ -359,19 +360,19 @@ public class ProjectileEntity extends BattleEntity
   }
 
   /**
-   * The cast the projectile belongs to (see {@link SpawnHost#castId()}): a spell's cast stamps it,
-   * a unit's shot, a barrage's bomb and a projectile an impact spawns take their maker's, and a
-   * deflection hands it the deflector's; any other projectile carries none here.
+   * The card play the projectile traces back to (see {@link PlayIdentity}): a spell's cast stamps
+   * it, every other maker hands on its own as it makes the projectile, and a deflection hands it
+   * the deflector's.
    *
-   * @param castId the cast id
+   * @param identity the identity
    */
-  public void setCastId(int castId) {
-    this.castId = castId;
+  public void setIdentity(PlayIdentity identity) {
+    this.identity = identity;
   }
 
   @Override
-  public int castId() {
-    return castId;
+  public PlayIdentity identity() {
+    return identity;
   }
 
   /** The projectile's name in logs, refusals and the visualizer: its kind's prefix and its id. */
@@ -615,7 +616,7 @@ public class ProjectileEntity extends BattleEntity
     areaTarget = area;
     speedOverride = speed;
     // The drop stamps it with the cast of the area effect it is dropped onto, its maker.
-    castId = area.castId();
+    identity = area.identity();
   }
 
   /**
@@ -720,7 +721,7 @@ public class ProjectileEntity extends BattleEntity
     spawnChain = parent.spawnChain - 1;
     deployIndex = parent.deployIndex;
     // The impact stamps it with the parent's cast as it makes it.
-    castId = parent.castId;
+    identity = parent.identity;
   }
 
   /**
@@ -987,7 +988,7 @@ public class ProjectileEntity extends BattleEntity
     pingpongTimeMs = 0;
     side = deflector.side();
     // The deflector's cast as well: the redirect stamps the projectile with it beside its side.
-    castId = deflector.castId();
+    identity = deflector.identity();
     GridEntity from = deflector.getView();
     place(deflector, deflector, source, packedLevel, x, y, z, px, py, from.getX(), from.getY());
     if (data.randomDelayMs() >= 1) {
@@ -1221,8 +1222,8 @@ public class ProjectileEntity extends BattleEntity
     int before = deflections;
     deflections++;
     side = deflector.side();
-    // Whether the action hands on the deflector's cast with its side is not known.
-    castId = UNMODELLED_CAST_ID;
+    // The deflection hands it the deflector's identity, from the object it takes the side from.
+    identity = deflector.identity().castBuffsUnheld();
     world.getEvents().projectileSelfDeflected(this, action.name(), deflector);
     if (before >= world.globalNumber("MAX_DEFLECTION_TIMES")) {
       release();

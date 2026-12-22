@@ -34,7 +34,18 @@ public interface SpawnHost extends SpawnObject {
    *     none here
    */
   default int castId() {
-    return UNMODELLED_CAST_ID;
+    return identity().castId();
+  }
+
+  /**
+   * The card play the object traces back to (see {@link PlayIdentity}), the cast id among its four
+   * values.
+   *
+   * @return the identity, or {@link PlayIdentity#NOT_MODELLED} for an object made by a path that
+   *     carries none here
+   */
+  default PlayIdentity identity() {
+    return PlayIdentity.NOT_MODELLED;
   }
 
   /** The object's name, which the children it spawns are named after. */

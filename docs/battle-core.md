@@ -685,6 +685,27 @@ Its units are created at their formation places in creation order and handed to 
 
 The placement reads the card's first unit's radius, angle shift and deploy time for every index, and hands the formation the second count as the row sets it. No card's units differ in them.
 
+### The card play identity
+
+Every object of the battle carries the card play it traces back to, as the game keeps it: four values (`PlayIdentity`).
+
+- **Deck slot:** the index of the deck card the play was made from. A Mirror's play carries the Mirror's own slot.
+- **Cast id:** the playing side's count of card plays before this one, each side counting from 0. A Mirror is a play of its own; an ability is not a play.
+- **Variant:** the play's evolution field, 1 for an evolved play and 2 for a hero play, when the deck card has a form of that kind; else 0. A Mirror in a hero slot has no hero form, so its plays carry 0. A variant card's plays carry 0.
+- **Card id:** the id the game gives a card row, its table's number times a million plus its index in the table. A play's characters and area effects carry the row the play is placed as (an evolved or hero play's own row, the card a Mirror repeats, the option a variant card is played as). The projectiles its cast throws carry the deck card the play was made from (the base card of an evolved or hero play, the Mirror for a Mirror's play).
+
+The play writes the identity on what it makes. Every object then hands its own on to what it makes: a death spawn, a periodic spawn, a spawn action, riders, a Graveyard's skeletons, a morph, a clone (the Clone spell's identity), its projectiles and the area effects it leaves. A few objects carry another identity:
+
+- Towers, their shots and what a tower makes carry no play (-1, -1, 0, -1).
+- A buff's death spawn made for the enemy side carries no play.
+- A deflected projectile takes the deflector's identity.
+- A hero Barbarian turned over to the other side as its roll is deflected takes the identity of that side's king tower, so it carries no play.
+- The evolved Dart Goblin's poison areas carry the identity of the dart or the Dart Goblin that started the poison on the object, kept through every later dart's hit.
+
+Not modelled: the identity of a buff's death spawn made for its own side, of a projectile an area effect launches as it updates, and of an object whose side changes (the game keeps its cast id and clears its deck slot). These objects carry an identity that is not modelled, and a check that reads one refuses it.
+
+The cast id is also what a cast-specific buff row matches its instances by. A battle in which such a buff is applied from an object whose identity reached it through a creation path no reference battle holds a cast-specific buff on is refused, as it was before the other paths carried the identity.
+
 ### Contact
 
 A deploying unit is visited by the movement pass with no speed, so only a push moves it. Every entity takes part in contact, the towers included. A tower is a static neighbour of the push pass and an obstacle of the avoidance handler. With a mass of 0 its share of a push is a single unit, so a unit deployed against its king is pushed off it one unit a tick.

@@ -146,7 +146,7 @@ final class BarbReRollRun extends ActionInstance {
   private void turnOver() {
     TowerEntity summoner = facingSummoner();
     unit.getView().setSide(summoner.side());
-    unit.setCastId(summoner.castId());
+    unit.setIdentity(summoner.identity());
     unit.setDeployIndex(NO_PLAY);
     // Its default targets follow the side it is on now: the towers it walks to with nothing in
     // sight are those of its first side.

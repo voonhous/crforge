@@ -50,6 +50,7 @@ import org.crforge.core.battle.projectile.ProjectileAmounts;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.projectile.ProjectileLauncher;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.battle.spawn.SpawnPerform;
@@ -213,11 +214,10 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   private ActionHolder actionHolder;
 
   /**
-   * The cast the entity belongs to (see {@link SpawnHost#castId()}): a unit a card play makes takes
-   * the play's, a unit a projectile's impact makes the projectile's; any other entity carries none
-   * here.
+   * The card play the entity traces back to (see {@link PlayIdentity}): a unit a card play makes
+   * takes the play's, a unit another object makes its maker's, a tower none.
    */
-  @Setter private int castId = UNMODELLED_CAST_ID;
+  @Setter private PlayIdentity identity = PlayIdentity.NOT_MODELLED;
 
   /** The entity's variables, which its actions write and expressions from it read. */
   private final Map<Integer, Integer> variables = new HashMap<>();
@@ -1759,8 +1759,8 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   }
 
   @Override
-  public int castId() {
-    return castId;
+  public PlayIdentity identity() {
+    return identity;
   }
 
   /** The entity's unique name within the battle, as logs, refusals and the visualizer name it. */

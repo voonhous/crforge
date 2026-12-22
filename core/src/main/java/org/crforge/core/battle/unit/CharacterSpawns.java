@@ -25,6 +25,7 @@ import org.crforge.core.battle.deploy.Formation;
 import org.crforge.core.battle.deploy.PlacementSearch;
 import org.crforge.core.battle.projectile.ProjectileData;
 import org.crforge.core.battle.projectile.ProjectileEntity;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnArguments;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.battle.spawn.SpawnPassable;
@@ -226,7 +227,8 @@ public final class CharacterSpawns {
               spawner.side(),
               x,
               y,
-              PackedLevel.level(PackedLevel.pack(spawner.getPackedLevel(), child.rarity())));
+              PackedLevel.level(PackedLevel.pack(spawner.getPackedLevel(), child.rarity())),
+              spawner.identity().castBuffsUnheld());
       // A row whose children deploy sets each deploying for its own deploy time.
       if (data.spawnCharacterWithDeploy()) {
         spawned.startDeploying();
@@ -319,7 +321,8 @@ public final class CharacterSpawns {
             spawner.side(),
             x,
             y,
-            PackedLevel.level(PackedLevel.pack(spawner.getPackedLevel(), child.rarity())));
+            PackedLevel.level(PackedLevel.pack(spawner.getPackedLevel(), child.rarity())),
+            spawner.identity().castBuffsUnheld());
     if (grouped) {
       spawner.linkSpawnIntoChain(spawned);
     }
@@ -394,7 +397,8 @@ public final class CharacterSpawns {
               parent.side(),
               x,
               y,
-              PackedLevel.level(PackedLevel.pack(parent.getPackedLevel(), child.rarity())));
+              PackedLevel.level(PackedLevel.pack(parent.getPackedLevel(), child.rarity())),
+              parent.identity().castBuffsUnheld());
       if (data.deployTimeMs() != 0) {
         rider.deployFor(data.deployTimeMs());
         rider.getView().setDirX(parent.getView().getDirX());
@@ -486,7 +490,9 @@ public final class CharacterSpawns {
               cx,
               cy,
               PackedLevel.level(PackedLevel.pack(projectile.getPackedLevel(), child.rarity())),
-              childLane);
+              childLane,
+              // The impact stamps it with the projectile's identity.
+              projectile.identity());
       // A fixed priority per child: the k-th is taken as (20k)^2 nearer by a selection.
       if (data.spawnConstPriority()) {
         spawned.getView().setSquaredDistanceReduction((i * 20) * (i * 20));
@@ -503,8 +509,6 @@ public final class CharacterSpawns {
       // cleanup's fold, which starts it, scheduling its row's starting action then. It carries the
       // projectile's play, so a champion slot that follows the play follows it.
       spawned.setDeployIndex(projectile.getDeployIndex());
-      // The impact stamps it with the projectile's cast.
-      spawned.setCastId(projectile.castId());
       spawned.startOnAdmission();
       world.getHolder().addRegistered(spawned);
       world.getEvents().characterSpawned(projectile, spawned, cx, cy);
@@ -595,7 +599,10 @@ public final class CharacterSpawns {
                 side,
                 x,
                 y,
-                PackedLevel.level(PackedLevel.pack(instance.getPackedLevel(), child.rarity())));
+                PackedLevel.level(PackedLevel.pack(instance.getPackedLevel(), child.rarity())),
+                // A child made for the enemy side carries no play; which identity a child of the
+                // dying unit's own side carries is not modelled.
+                buff.deathSpawnIsEnemy() ? PlayIdentity.NO_PLAY : PlayIdentity.NOT_MODELLED);
         if (buff.deathSpawnDeployDelay()) {
           spawned.startDeploying();
         }
@@ -776,7 +783,8 @@ public final class CharacterSpawns {
               dying.side(),
               x,
               y,
-              PackedLevel.level(PackedLevel.pack(dying.getPackedLevel(), child.rarity())));
+              PackedLevel.level(PackedLevel.pack(dying.getPackedLevel(), child.rarity())),
+              dying.identity().castBuffsUnheld());
       if (radius != 0 && data.deathSpawnPushback()) {
         spawned.flyBackFrom(fromX, fromY);
       }
@@ -894,7 +902,8 @@ public final class CharacterSpawns {
             areaEffect.side(),
             inset(gx, world.getTileMap().width()),
             inset(gy, world.getTileMap().height()),
-            PackedLevel.level(PackedLevel.pack(areaEffect.getPackedLevel(), row.rarity())));
+            PackedLevel.level(PackedLevel.pack(areaEffect.getPackedLevel(), row.rarity())),
+            areaEffect.identity().castBuffsUnheld());
     guard.actionHolder().list(action.guardRun(guard.guardHost(), x, y));
     world.getHolder().addRegistered(guard);
     world.getEvents().guardRegistered(guard);
@@ -1163,7 +1172,8 @@ public final class CharacterSpawns {
               source.side(),
               x,
               y,
-              PackedLevel.level(PackedLevel.pack(level, data.rarity())));
+              PackedLevel.level(PackedLevel.pack(level, data.rarity())),
+              source.identity().castBuffsUnheld());
       if (arguments.radius() != 0 && pushback) {
         // On the point, flying back to its ring point.
         child.flyBackFrom(arguments.x(), arguments.y());
@@ -1271,7 +1281,8 @@ public final class CharacterSpawns {
             source.side(),
             cx,
             cy,
-            PackedLevel.level(PackedLevel.pack(source.getPackedLevel(), data.rarity())));
+            PackedLevel.level(PackedLevel.pack(source.getPackedLevel(), data.rarity())),
+            source.identity().castBuffsUnheld());
     child.startDeploying();
     world.getHolder().add(child);
     if (BattleWorld.DEATH_SPAWN_IMMUNE_FIRST_TICK) {
@@ -1328,7 +1339,8 @@ public final class CharacterSpawns {
             unit.side(),
             x,
             y,
-            PackedLevel.level(PackedLevel.pack(unit.getPackedLevel(), data.rarity())));
+            PackedLevel.level(PackedLevel.pack(unit.getPackedLevel(), data.rarity())),
+            unit.identity().castBuffsUnheld());
     child.startDeploying();
     world.getHolder().add(child);
     if (BattleWorld.DEATH_SPAWN_IMMUNE_FIRST_TICK) {
@@ -1422,7 +1434,8 @@ public final class CharacterSpawns {
             areaEffect.side(),
             x,
             y,
-            PackedLevel.level(PackedLevel.pack(areaEffect.packedLevel(), data.rarity())));
+            PackedLevel.level(PackedLevel.pack(areaEffect.packedLevel(), data.rarity())),
+            areaEffect.identity().castBuffsUnheld());
     if (row.spawnTimeMs() >= 1) {
       child.deployFor(row.spawnTimeMs());
     }
@@ -1622,7 +1635,8 @@ public final class CharacterSpawns {
             area.side(),
             cx,
             cy,
-            PackedLevel.level(PackedLevel.pack(area.packedLevel(), data.rarity())));
+            PackedLevel.level(PackedLevel.pack(area.packedLevel(), data.rarity())),
+            area.identity().castBuffsUnheld());
     child.startDeploying();
     world.getHolder().add(child);
     world.getEvents().ghostSummonMade(area, child);
@@ -1677,7 +1691,9 @@ public final class CharacterSpawns {
             original.side(),
             inset(fromX, world.getTileMap().width()),
             inset(fromY, world.getTileMap().height()),
-            PackedLevel.level(PackedLevel.pack(instigator.packedLevel(), cloneRow.rarity())));
+            PackedLevel.level(PackedLevel.pack(instigator.packedLevel(), cloneRow.rarity())),
+            // A clone carries the Clone spell's identity, not the original's.
+            instigator.identity().castBuffsUnheld());
     clone.markClone(original);
     // The clone takes the deploy countdown the unit has left, before its setup, or after it for a
     // unit that carries riders.

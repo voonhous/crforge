@@ -16,6 +16,8 @@ import org.crforge.core.battle.action.ActionOwner;
 import org.crforge.core.battle.action.BlowdartController;
 import org.crforge.core.battle.data.GameVersions;
 import org.crforge.core.battle.projectile.ProjectileEntity;
+import org.crforge.core.battle.spawn.PlayIdentity;
+import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
 
@@ -32,7 +34,9 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " match and object-left notice; held by evo_blowdartgoblin_vs_musketeer, and a run"
             + " per thrower on one object by blowdart-evo-two-throwers-v1. Refused: a"
             + " cause other than a character or a projectile, and a stack whose area row index"
-            + " falls below 0.")
+            + " falls below 0. The areas carry the card play identity of the cause that started"
+            + " the run, kept through every re-trigger; held by identity_barbarian_king_pull_ladder_1"
+            + " of entity-identity-v1.")
 public final class BlowdartControllerRun extends ActionInstance {
 
   /** The step the battle takes, in milliseconds, as the run counts its time. */
@@ -81,6 +85,9 @@ public final class BlowdartControllerRun extends ActionInstance {
   /** The side of the areas, the cause's team. */
   private final int side;
 
+  /** The identity of the areas, the cause's as the run starts; a re-trigger keeps it. */
+  private final PlayIdentity identity;
+
   BlowdartControllerRun(BlowdartController controller, WorldEntity owner, ActionHolder instigator) {
     super(controller);
     this.controller = controller;
@@ -104,6 +111,7 @@ public final class BlowdartControllerRun extends ActionInstance {
         cause instanceof WorldEntity unit
             ? unit.actionTeam()
             : ((ProjectileEntity) cause).side() & 1;
+    identity = ((SpawnHost) cause).identity();
     darts++;
     stackStep();
     levelIndex = (maxed ? 1 : 0) + stack - 1;
@@ -251,15 +259,17 @@ public final class BlowdartControllerRun extends ActionInstance {
           controller.name() + " drops an area before its first stack, not modelled");
     }
     AreaEffectEntity area =
-        world.createAreaEffect(
-            rows.get(index),
-            owner.getView().getX(),
-            owner.getView().getY(),
-            side,
-            packedLevel,
-            null,
-            "action",
-            controller.name());
+        AreaEffectEntity.identified(
+            world.createAreaEffect(
+                rows.get(index),
+                owner.getView().getX(),
+                owner.getView().getY(),
+                side,
+                packedLevel,
+                null,
+                "action",
+                controller.name()),
+            identity.castBuffsUnheld());
     area.actionHolder().list(new Copy(controller, levelIndex, thrower, area.getId()));
     areas.add(area.getId());
   }

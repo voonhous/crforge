@@ -43,6 +43,7 @@ import org.crforge.core.battle.match.MatchSide;
 import org.crforge.core.battle.match.MirrorItem;
 import org.crforge.core.battle.match.SpellVariant;
 import org.crforge.core.battle.match.VariantItem;
+import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
@@ -295,6 +296,8 @@ public class Standard1v1Battle {
       int level = data.king() ? towers.kingLevel() : towers.level();
       TowerEntity tower =
           new TowerEntity(world, data, data.name() + "_" + side + "_" + i, side, x, y, level);
+      // No play makes a tower: it carries none, and so does every shot it fires.
+      tower.setIdentity(PlayIdentity.NO_PLAY);
       if (!towersAttack) {
         tower.holdFire();
       }
@@ -2051,6 +2054,84 @@ public class Standard1v1Battle {
   }
 
   /**
+   * The identity a play stamps on what it makes (see {@link PlayIdentity}): in a match the deck
+   * slot of the deck card it was made from (a Mirror's own), the cast id, the play's evolution
+   * field (a Mirror's own; none for a variant card's play) and the card id of the row it is placed
+   * as. A play outside a match has no deck slot and no evolution field.
+   *
+   * <p>The evolution field stands as the variant only when the deck card has a form of that kind: a
+   * Mirror in a hero slot has no hero form, so its plays carry none.
+   *
+   * @param side the playing side
+   * @param placed the row the play is placed as: an evolved or hero play's own row, the card a
+   *     Mirror repeats, the option a variant card is played as, else the deck card
+   */
+  private PlayIdentity playIdentity(
+      int side,
+      DeployCard placed,
+      int castId,
+      MirrorItem mirror,
+      VariantItem variant,
+      EvolutionItem evolution) {
+    int cardId = world.getRecords().cardId(placed.name());
+    if (mirror != null) {
+      return new PlayIdentity(
+          mirror.index(), castId, variant(side, mirror.index(), mirror.field()), cardId);
+    }
+    if (variant != null) {
+      return new PlayIdentity(variant.index(), castId, 0, cardId);
+    }
+    if (evolution != null) {
+      return new PlayIdentity(
+          evolution.index(), castId, variant(side, evolution.index(), evolution.field()), cardId);
+    }
+    return new PlayIdentity(-1, castId, 0, cardId);
+  }
+
+  /**
+   * The variant a play of a deck card carries: its evolution field when it names an evolved or a
+   * hero form the deck card has, else none.
+   *
+   * @param side the playing side
+   * @param index the deck card's index
+   * @param field the play's evolution field
+   */
+  private int variant(int side, int index, int field) {
+    if (field != MatchCard.EVO_FORM && field != MatchCard.HERO_FORM) {
+      return 0;
+    }
+    MatchCard card = match.side(side).deck().get(index);
+    return card.formRow(field) != card ? field : 0;
+  }
+
+  /**
+   * The card id of the deck card a play was made from: the Mirror for a Mirror's play, the variant
+   * card for a variant card's, the base card for an evolved or hero play; outside a match the row
+   * placed.
+   */
+  private int deckCardId(
+      int side,
+      DeployCard placed,
+      MirrorItem mirror,
+      VariantItem variant,
+      EvolutionItem evolution) {
+    int index =
+        mirror != null
+            ? mirror.index()
+            : variant != null ? variant.index() : evolution != null ? evolution.index() : -1;
+    String deckCard = index < 0 ? placed.name() : match.side(side).deck().get(index).name();
+    return world.getRecords().cardId(deckCard);
+  }
+
+  /**
+   * The identity of a placement, which the game has no counterpart of: a cast of its own (see
+   * {@link #nextOwnCastId}), with no deck slot, no evolution field and no card.
+   */
+  private PlayIdentity ownCast() {
+    return new PlayIdentity(-1, nextOwnCastId--, 0, -1);
+  }
+
+  /**
    * Refuses a play of a card its side's deck does not hold as the play runs: in a best-of Duel, a
    * card of another of the player's decks than the one the round plays, which no recorded battle
    * holds. A Ladder match's plays are all of its deck.
@@ -2146,6 +2227,10 @@ public class Standard1v1Battle {
     // The cast id the play stamps on everything it makes: that same count in a match, else a cast
     // of the play's own.
     int castId = match != null ? deployIndex : nextOwnCastId--;
+    // The play's identity, which it stamps on everything it makes, and the card id of the deck
+    // card it was made from, which the projectiles its cast throws carry.
+    PlayIdentity identity = playIdentity(side, card, castId, mirror, variant, evolution);
+    int deckCardId = deckCardId(side, card, mirror, variant, evolution);
     // A play placed or cast pays for itself and cycles its card before anything is made.
     if (pay != null && result.placed()) {
       pay.run();
@@ -2157,7 +2242,8 @@ public class Standard1v1Battle {
     // The cast comes before the units are made: a troop card's projectile is queued ahead of them.
     if (card.casts() && result.placed()) {
       // The card item's level field; the hand is not modelled, so it is the level played, less 1.
-      world.castSpell(card, level - 1, side, result.x(), result.y(), name, deployIndex, castId);
+      world.castSpell(
+          card, level - 1, side, result.x(), result.y(), name, deployIndex, identity, deckCardId);
     }
     List<CharacterEntity> units = new ArrayList<>();
     // A card that is a group links each unit it makes after the one made before it.
@@ -2177,7 +2263,7 @@ public class Standard1v1Battle {
         }
         CharacterEntity tunnelled =
             tunnel(target, unit, level, side, result.x(), result.y(), name, deployIndex);
-        tunnelled.setCastId(castId);
+        tunnelled.setIdentity(identity);
         units.add(tunnelled);
         continue;
       }
@@ -2194,7 +2280,7 @@ public class Standard1v1Battle {
               unit.lane(),
               waits ? unit.start().waitMs() : -1);
       character.setDeployIndex(deployIndex);
-      character.setCastId(castId);
+      character.setIdentity(identity);
       // Linked as it is made, before the setter that sets it deploying.
       if (card.group()) {
         character.linkAfter(previous);
@@ -2224,7 +2310,8 @@ public class Standard1v1Battle {
     // A troop card that makes an area effect as well makes it at the placed point after its units,
     // at the card's level, as the cast's construction comes before its area effect.
     if (!card.spell() && card.areaEffect() != null && result.placed()) {
-      world.castSpell(card, level - 1, side, result.x(), result.y(), name, deployIndex, castId);
+      world.castSpell(
+          card, level - 1, side, result.x(), result.y(), name, deployIndex, identity, deckCardId);
     }
     // The play is sent to every listener of a card play after its units are made: never to those
     // its own units start, which are listed only in their pending pass.
@@ -2429,7 +2516,7 @@ public class Standard1v1Battle {
     }
     CharacterEntity character = new CharacterEntity(world, data, name, side, x, y, level);
     // A placement stands for a cast of its own.
-    character.setCastId(nextOwnCastId--);
+    character.setIdentity(ownCast());
     battle.queue(
         new BattleCommand() {
           @Override
@@ -2482,7 +2569,7 @@ public class Standard1v1Battle {
                     "placed",
                     null);
             // A placement stands for a cast of its own.
-            areaEffect.setCastId(nextOwnCastId--);
+            areaEffect.setIdentity(ownCast());
           }
         });
   }

@@ -373,18 +373,20 @@ public final class BuffComponent implements BattleComponent {
       return;
     }
     int level = PackedLevel.pack(packedLevel, buff.rarity());
-    // A cast-specific row matches by the source's cast id, which every path that makes a source of
-    // one carries; a source made by a path that carries none here is refused.
-    if (buff.castIdSpecificBuff()
-        && source != null
-        && source.castId() == SpawnHost.UNMODELLED_CAST_ID) {
+    // A cast-specific row matches by the source's cast id. A source made by a path that carries
+    // none here is refused, and so is one whose cast id reached it through a path no reference
+    // battle holds a cast-specific buff on.
+    if (buff.castIdSpecificBuff() && source != null && !source.identity().castBuffsHeld()) {
       throw new UnsupportedOperationException(
           buff.name()
               + " is applied to "
               + entity.name()
               + " from "
               + source.name()
-              + ", whose cast id is not modelled, which the row's CastIdSpecificBuff reads");
+              + (source.identity().modelled()
+                  ? ", whose cast id reached it by a path no reference battle holds this on"
+                  : ", whose cast id is not modelled")
+              + ", which the row's CastIdSpecificBuff reads");
     }
     boolean create = true;
     // A buff added as an individual one matches nothing: every application lists a new instance.

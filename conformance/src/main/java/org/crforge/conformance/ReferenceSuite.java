@@ -292,8 +292,8 @@ public final class ReferenceSuite {
     if (entry.schema() != null && !entry.schema().equals(schemaId)) {
       return invalid("the reference is not of the corpus schema " + entry.schema());
     }
-    Optional<SmokeSchema> schema =
-        Stream.of(SmokeSchema.values()).filter(s -> s.id().equals(schemaId)).findFirst();
+    // A schema of two contracts is read in the one the reference's fields name.
+    Optional<SmokeSchema> schema = SmokeSchema.ofManifest(reference);
     if (schema.isEmpty()) {
       return invalid("an unsupported smoke schema: " + schemaId);
     }
