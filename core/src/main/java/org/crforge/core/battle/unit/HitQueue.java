@@ -626,7 +626,7 @@ public final class HitQueue {
         entity.takeDamage(
             damage, 0, directionX, directionY, passesHidden, attacker, attacker, null, noCounter);
     reflect(entity, attacker, before, result, directionX, directionY);
-    world.getEvents().damageDealt(entity, damage, result);
+    world.getEvents().directHitDealt(entity, damage, result);
     if (result.died()) {
       // A hit with no attacker kills for the side it was dealt for, if any.
       entity.die(attacker, attacker != null ? attacker.side() : side);
@@ -832,7 +832,7 @@ public final class HitQueue {
   private void killNow(WorldEntity target, WorldEntity killer, int amount) {
     int before = target.getHitPoints() == null ? 0 : target.getHitPoints().getHitPoints();
     DamageResult result = target.takeKill(amount, null, killer);
-    world.getEvents().damageDealt(target, before, result);
+    world.getEvents().directHitDealt(target, before, result);
     if (result.died()) {
       target.die(killer);
     }

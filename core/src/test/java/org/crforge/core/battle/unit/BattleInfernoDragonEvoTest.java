@@ -139,7 +139,7 @@ class BattleInfernoDragonEvoTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target.side() == WorldEntity.SIDE_TOP) {
                   hits.add(new int[] {tick, damage, target.name().equals(TOWER) ? 1 : 0});

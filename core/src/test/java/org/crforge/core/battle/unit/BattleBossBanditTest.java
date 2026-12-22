@@ -133,7 +133,7 @@ class BattleBossBanditTest {
   private static WorldObserver observer(List<String> log) {
     return new WorldObserver() {
       @Override
-      public void damageDealt(int tick, WorldEntity target, int damage, DamageResult result) {
+      public void directHitDealt(int tick, WorldEntity target, int damage, DamageResult result) {
         log.add("hit " + target.name());
       }
 

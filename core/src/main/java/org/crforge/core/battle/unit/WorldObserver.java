@@ -53,18 +53,23 @@ public interface WorldObserver {
       int tick, List<WorldEntity> present, List<ProjectileEntity> projectiles) {}
 
   /**
-   * The damage of one direct hit was dealt to an entity.
+   * The damage of one direct hit was dealt to an entity. This is not every hit of the battle: it is
+   * told of an attack's direct hit, of a kill action's kill, as a hit of the entity's whole hit
+   * points, and, to an observer that does not tell typed hits apart, of a typed hit (see {@link
+   * #typedHitDealt}). The damage of a projectile, an area, a buff, a tether or a reflection has an
+   * event of its own. It names no dealer either: {@link CombatObserver} is told of every hit that
+   * lands, by any of these, with who dealt it.
    *
    * @param tick the tick the hit landed in
    * @param target the entity the damage was dealt to
    * @param damage hit points the hit dealt, before the target's guards and the clamp to zero
-   * @param result what the damage did to the target
+   * @param result what the damage did to the target; a hit that did not land is told too
    */
-  default void damageDealt(int tick, WorldEntity target, int damage, DamageResult result) {}
+  default void directHitDealt(int tick, WorldEntity target, int damage, DamageResult result) {}
 
   /**
    * A typed hit was dealt to an entity by the drain. An observer that does not tell typed hits
-   * apart hears of it as of any hit dealt.
+   * apart hears of it as of a direct hit ({@link #directHitDealt}).
    *
    * @param tick the tick the hit landed in
    * @param source the entity that dealt it, or null for none or one that has left the battle
@@ -80,7 +85,7 @@ public interface WorldObserver {
       int amount,
       int damageId,
       DamageResult result) {
-    damageDealt(tick, target, amount, result);
+    directHitDealt(tick, target, amount, result);
   }
 
   /**

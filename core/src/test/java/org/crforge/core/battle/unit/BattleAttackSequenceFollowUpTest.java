@@ -69,7 +69,7 @@ class BattleAttackSequenceFollowUpTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int amount, DamageResult result) {
                 if (target instanceof TowerEntity && target.side() == 1) {
                   damage.add(amount);

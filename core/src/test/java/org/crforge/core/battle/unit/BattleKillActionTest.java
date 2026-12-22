@@ -43,7 +43,7 @@ class BattleKillActionTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 deaths.add(target.name() + " " + damage + (result.died() ? " died" : " lived"));
               }

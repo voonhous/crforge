@@ -186,7 +186,7 @@ class BattleBlowdartEvoTest {
               }
 
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target.name().equals(TOWER)) {
                   towerDamage.add(new int[] {tick, damage});

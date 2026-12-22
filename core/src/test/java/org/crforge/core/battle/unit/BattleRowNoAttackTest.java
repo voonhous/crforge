@@ -38,7 +38,7 @@ class BattleRowNoAttackTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target.name().startsWith("Red") || target.name().startsWith("Blue")) {
                   out.add(target.side() == 0 ? 1 : 0);

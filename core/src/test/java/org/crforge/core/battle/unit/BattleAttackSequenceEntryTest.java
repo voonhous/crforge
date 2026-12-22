@@ -81,7 +81,7 @@ class BattleAttackSequenceEntryTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (targets.contains(target)) {
                   out.add(new Hit(tick, target));
@@ -314,7 +314,7 @@ class BattleAttackSequenceEntryTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity target, int damage, DamageResult result) {
                 if (target == golem) {
                   dealt.add(damage);

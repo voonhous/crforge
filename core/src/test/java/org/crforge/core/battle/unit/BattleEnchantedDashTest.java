@@ -129,7 +129,8 @@ class BattleEnchantedDashTest {
           }
 
           @Override
-          public void damageDealt(int tick, WorldEntity target, int damage, DamageResult result) {
+          public void directHitDealt(
+              int tick, WorldEntity target, int damage, DamageResult result) {
             if (target == giant) {
               // The landing's hit is dealt at the drain of the landing's tick.
               hits.add(new Hit(tick, damage, tick == landing[0]));

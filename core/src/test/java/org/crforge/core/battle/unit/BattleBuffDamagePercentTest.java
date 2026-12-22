@@ -77,7 +77,7 @@ class BattleBuffDamagePercentTest {
         .addObserver(
             new WorldObserver() {
               @Override
-              public void damageDealt(
+              public void directHitDealt(
                   int tick, WorldEntity entity, int damage, DamageResult result) {
                 if (entity == struck && result.landed()) {
                   taken.add(result.applied());
