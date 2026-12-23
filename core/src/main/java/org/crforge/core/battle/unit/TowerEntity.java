@@ -8,6 +8,7 @@ package org.crforge.core.battle.unit;
 
 import java.util.ArrayList;
 import java.util.List;
+import lombok.Getter;
 import org.crforge.core.battle.BattleComponent;
 import org.crforge.core.battle.action.ActionHolder;
 import org.crforge.core.battle.action.ActionInstance;
@@ -45,6 +46,7 @@ import org.crforge.core.pathfinding.state.StateTimers;
 import org.crforge.core.pathfinding.state.StateVisitConfig;
 import org.crforge.core.pathfinding.state.StateVisitGlobals;
 import org.crforge.core.pathfinding.target.AttackSequenceEntry;
+import org.crforge.core.pathfinding.target.ReferenceValidator;
 import org.crforge.core.pathfinding.target.SelectionChain;
 import org.crforge.core.pathfinding.target.TargetingConfig;
 import org.crforge.core.pathfinding.target.TargetingVisit;
@@ -113,6 +115,13 @@ public class TowerEntity extends WorldEntity {
   /** True for a tower placed to stand passive: its targeting component never runs. */
   private boolean holdingFire;
 
+  /**
+   * The side whose list of map objects holds the tower: the side it was placed for. A buff that
+   * switches teams moves the tower to the other side and touches no list, so a side's towers, as
+   * the battle and the match count and walk them, are the ones placed for it.
+   */
+  @Getter private final int placedSide;
+
   /** A king's two champion slots, once a match has made them; null before. */
   private final ChampionController[] championSlots = new ChampionController[2];
 
@@ -137,6 +146,7 @@ public class TowerEntity extends WorldEntity {
         createView(world.getTileMap(), data, name, side, x, y),
         targetingConfig(data),
         level);
+    this.placedSide = side;
     if (!data.unmodelledColumns().isEmpty()) {
       throw new UnsupportedOperationException(
           data.name() + " sets columns the battle does not model: " + data.unmodelledColumns());
@@ -165,6 +175,23 @@ public class TowerEntity extends WorldEntity {
       }
       actionHolder().schedule(starting, ActionHolder.OWN_DELAY);
     }
+  }
+
+  /**
+   * A side change keeps every character from targeting the tower until its state visit has counted
+   * past the attack-finish time, as it keeps them from a switched character: a princess tower is a
+   * character of the game. The tower answers askers itself only from its first side change on, so a
+   * tower that never changes side asks nothing more.
+   */
+  @Override
+  protected void sideSwitched() {
+    timers.setSpawnImmune(true);
+    timers.setSpawnImmuneElapsedMs(0);
+    getTargetView()
+        .setAcceptance(
+            (asker, areaQuery) ->
+                !timers.isSpawnImmune()
+                    || (asker != null && asker.getType() != ReferenceValidator.TYPE_CHARACTER));
   }
 
   /**

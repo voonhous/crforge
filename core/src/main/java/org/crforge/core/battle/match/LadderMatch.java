@@ -837,13 +837,16 @@ public final class LadderMatch implements BattleMode {
     return lowestTower(0) == lowestTower(1);
   }
 
-  /** A side's princess towers still in the holder, in placement order. */
+  /**
+   * A side's princess towers still in the holder, in placement order: those placed for the side,
+   * the side's list of map objects, which a buff that switches teams does not change.
+   */
   private List<TowerEntity> princessTowers(int side) {
     List<TowerEntity> towers = new ArrayList<>();
     for (BattleEntity entity : world.getHolder().entities()) {
       if (entity instanceof TowerEntity tower
           && tower.getData().summonerTower()
-          && tower.side() == side) {
+          && tower.getPlacedSide() == side) {
         towers.add(tower);
       }
     }

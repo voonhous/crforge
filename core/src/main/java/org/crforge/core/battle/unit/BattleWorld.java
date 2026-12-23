@@ -358,6 +358,66 @@ public class BattleWorld implements HolderPasses {
     return globalNumbers.computeIfAbsent(name, records::globalNumber);
   }
 
+  /** The published globals' flags the battle has read, each on its first use. */
+  private final Map<String, Boolean> globalBooleans = new HashMap<>();
+
+  /**
+   * The instances of a buff that switches teams that hold their carrier on the other side now, so
+   * that an area effect's maker is asked whether it is one only while any is.
+   */
+  private int switchedCarriers;
+
+  /**
+   * Counts a carrier a buff that switches teams moves to the other side, or moves back.
+   *
+   * @param moved true as it is moved, false as it is moved back
+   */
+  void carrierSwitched(boolean moved) {
+    switchedCarriers += moved ? 1 : -1;
+  }
+
+  /**
+   * Refuses an area effect made by an object a buff that switches teams holds on the other side:
+   * which side and identity the area effect takes from it is not established. A projectile, an area
+   * effect and a card's cast are never moved, and a moved object that dies is refused at its death
+   * when its row leaves an area effect.
+   *
+   * @param maker the object making the area effect
+   * @param row the area effect's row
+   */
+  void refuseSwitchedMaker(SpawnHost maker, String row) {
+    if (switchedCarriers > 0
+        && maker instanceof WorldEntity entity
+        && entity.getBuffs() != null
+        && entity.getBuffs().switched()) {
+      throw new UnsupportedOperationException(
+          entity.name()
+              + " makes the area effect "
+              + row
+              + " while a buff that switches teams holds it on the other side, which is not"
+              + " modelled");
+    }
+  }
+
+  /**
+   * Whether a buff that switches teams moves its carrier: a king tower only under the global
+   * BUF_SWITCH_TEAM_KINGTOWER, a princess tower only under BUF_SWITCH_TEAM_PRINCESSTOWER, anything
+   * else always. Each global is read on its first use, so a battle in which no such buff starts
+   * reads neither.
+   *
+   * @param carrier the entity the buff is listed on
+   */
+  boolean switchesTeam(WorldEntity carrier) {
+    if (carrier.getData().king()) {
+      return globalBooleans.computeIfAbsent("BUF_SWITCH_TEAM_KINGTOWER", records::globalBoolean);
+    }
+    if (carrier.getData().summonerTower()) {
+      return globalBooleans.computeIfAbsent(
+          "BUF_SWITCH_TEAM_PRINCESSTOWER", records::globalBoolean);
+    }
+    return true;
+  }
+
   /**
    * The largest damage reduction, in percent, a carrier's buffs may add up to either way: the
    * global PROTECTION_CAP_PERCENTAGE.
@@ -1256,6 +1316,7 @@ public class BattleWorld implements HolderPasses {
    * @param unit the unit whose hit it is
    */
   void areaEffectOnHit(WorldEntity unit) {
+    refuseSwitchedMaker(unit, unit.getData().areaEffectOnHit());
     AreaEffectEntity.identified(
         createAreaEffect(
             unit.getData().areaEffectOnHit(),
@@ -1297,15 +1358,16 @@ public class BattleWorld implements HolderPasses {
   }
 
   /**
-   * How many princess towers of a side are still in the battle. A destroyed one counts until the
-   * cleanup that removes it.
+   * How many princess towers of a side are still in the battle, counted by the side they were
+   * placed for, whatever side a buff that switches teams has moved one to. A destroyed one counts
+   * until the cleanup that removes it.
    */
   public int princessTowerCount(int side) {
     int count = 0;
     for (WorldEntity entity : known.values()) {
       if (entity instanceof TowerEntity tower
           && tower.getData().summonerTower()
-          && tower.side() == side) {
+          && tower.getPlacedSide() == side) {
         count++;
       }
     }
@@ -1314,14 +1376,15 @@ public class BattleWorld implements HolderPasses {
 
   /**
    * The princess towers of a side still in the battle, in the order the holder lists them: the
-   * side's list of map objects. A destroyed one is listed until the cleanup that removes it.
+   * side's list of map objects, the towers placed for the side, which a buff that switches teams
+   * does not change. A destroyed one is listed until the cleanup that removes it.
    */
   List<TowerEntity> princessTowers(int side) {
     List<TowerEntity> out = new ArrayList<>();
     for (BattleEntity entity : holder.entities()) {
       if (entity instanceof TowerEntity tower
           && tower.getData().summonerTower()
-          && tower.side() == side) {
+          && tower.getPlacedSide() == side) {
         out.add(tower);
       }
     }
@@ -2612,6 +2675,7 @@ public class BattleWorld implements HolderPasses {
    * @return the area effect
    */
   AreaEffectEntity resetableAreaEffect(CharacterEntity unit, String row, int x, int y) {
+    refuseSwitchedMaker(unit, row);
     if (unit.isClone()) {
       throw new UnsupportedOperationException(
           "a clone makes " + row + ", whose clone byte nothing the battle models reads");
@@ -2703,6 +2767,7 @@ public class BattleWorld implements HolderPasses {
    * @return the area effect
    */
   AreaEffectEntity abilityAreaEffect(CharacterEntity unit, String row) {
+    refuseSwitchedMaker(unit, row);
     AreaEffectData data = records.areaEffect(row);
     return AreaEffectEntity.identified(
         createAreaEffect(
@@ -3034,6 +3099,7 @@ public class BattleWorld implements HolderPasses {
       int offsetX,
       int offsetY,
       int phase) {
+    refuseSwitchedMaker(owner, row);
     AreaEffectEntity areaEffect =
         createAreaEffect(
             row,
@@ -3429,6 +3495,7 @@ public class BattleWorld implements HolderPasses {
    * @return the area effect
    */
   AreaEffectEntity barrageAreaEffect(CharacterEntity owner, String row, int x, int y) {
+    refuseSwitchedMaker(owner, row);
     AreaEffectEntity areaEffect =
         createAreaEffect(
             row, x, y, owner.side(), owner.getPackedLevel(), null, "barrage", owner.name());
@@ -3514,6 +3581,7 @@ public class BattleWorld implements HolderPasses {
    */
   AreaEffectEntity containerAreaEffect(
       CharacterEntity owner, String action, String row, int x, int y) {
+    refuseSwitchedMaker(owner, row);
     if (owner.isClone()) {
       throw new UnsupportedOperationException(
           "a clone's " + action + " drops " + row + ", whose clone byte nothing modelled reads");

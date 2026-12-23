@@ -322,9 +322,12 @@ public final class HitQueue {
   /**
    * A travelling hit of a projectile flying to a point waiting for the drain: dealt as {@link
    * #dealProjectileDamage(ProjectileEntity, WorldEntity, int, int, int, int)} deals it at once,
-   * from the direction of the pass's centre, with nothing after it. A deflection's hit on the
-   * deflector's parent goes to the same entry, without a direction, and is followed by the
-   * projectile's after-damage target buff, as a queued impact is (see {@link
+   * from the direction of the pass's centre, and followed by the projectile's after-damage target
+   * buff, as a queued impact is (see {@link #drainProjectileBuff}); the one such buff a row may
+   * name is one that switches its carrier's side, the others being refused with the row. The
+   * initial collision check's hit of a projectile that does not fly to a point has nothing after
+   * it. A deflection's hit on the deflector's parent goes to the same entry, without a direction,
+   * and is followed by the projectile's after-damage target buff, as a queued impact is (see {@link
    * #drainProjectileBuff}): the deflection queues the hit with the projectile as its source, and
    * the drain buffs the victim of every hit it lets through whose source is a projectile.
    *
@@ -1270,6 +1273,19 @@ public final class HitQueue {
     if (projectile.getHitIds().contains(id)) {
       return false;
     }
+    // The one flying body with a target buff after its damage is one whose buff switches teams
+    // (the others are refused with the row): whether it lands on a hidden or underground object
+    // is not established.
+    if (data.targetBuff() != null
+        && data.homingLike()
+        && (entity.hidden() || entity.underground())) {
+      throw new UnsupportedOperationException(
+          data.name()
+              + " meets "
+              + entity.name()
+              + ", hidden or underground, on its way, and the buff that switches teams it lands"
+              + " after its damage is not modelled on such an object");
+    }
     // An entity its volley's group has doomed is passed over, and not listed as hit.
     if (projectile.getGroup() != null && projectile.getGroup().dooms(id)) {
       return false;
@@ -1584,7 +1600,9 @@ public final class HitQueue {
                 hit.hitId(),
                 hit.directionX(),
                 hit.directionY());
-        if (hit.deflection()) {
+        // A deflection's hit, and each hit of a projectile that flies to a point, are followed by
+        // the projectile's after-damage target buff.
+        if (hit.deflection() || hit.projectile().getData().homingLike()) {
           drainProjectileBuff(hit.projectile(), hit.target(), result);
         }
         continue;

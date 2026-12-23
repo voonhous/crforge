@@ -95,6 +95,9 @@ final class BuffRecords extends RowReader {
           "SpawnNumber",
           "SpawnPauseTime",
           "SpawnerAliveRequired",
+          // Read by the apply, which moves the carrier to the side the instance is applied for as
+          // it is listed, and by the removal and the carrier's death, which move it back.
+          "SwitchTeam",
           // Resolved when the tables are derived: a row that names a base already carries every
           // column it inherits.
           "Base");
@@ -277,6 +280,7 @@ final class BuffRecords extends RowReader {
         .spawnNumber(row.intValue("SpawnNumber"))
         .spawnPauseTimeMs(row.intValue("SpawnPauseTime"))
         .spawnerAliveRequired(row.bool("SpawnerAliveRequired"))
+        .switchTeam(row.bool("SwitchTeam"))
         .unmodelledColumns(unmodelled)
         .build();
   }

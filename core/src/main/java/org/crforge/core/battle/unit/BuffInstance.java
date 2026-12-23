@@ -86,6 +86,13 @@ public final class BuffInstance {
   /** How many firings the spawner has left, from the buff's limit as the instance is listed. */
   private int spawnsLeft;
 
+  /**
+   * The side the carrier stood on as a buff that switches teams moved it to the side the instance
+   * was applied for, which its removal, or the carrier's death, moves it back to; -1 for an
+   * instance that moved nothing, and once it has moved the carrier back.
+   */
+  private int switchedFrom = -1;
+
   BuffInstance(String key, BuffData buff, int time, int packedLevel, SpawnHost source, int side) {
     this(key, buff, time, packedLevel, source, side, null);
   }
@@ -149,6 +156,25 @@ public final class BuffInstance {
       copy.spawnsLeft = spawnsLeft;
     }
     return copy;
+  }
+
+  /**
+   * Records the side the carrier stood on as the instance moved it.
+   *
+   * @param side the carrier's side before the move
+   */
+  void switchedFrom(int side) {
+    switchedFrom = side;
+  }
+
+  /**
+   * The side the instance moved its carrier from, forgotten as it is handed back: -1 when it moved
+   * nothing or has moved the carrier back already.
+   */
+  int takeSwitchedFrom() {
+    int side = switchedFrom;
+    switchedFrom = -1;
+    return side;
   }
 
   /**
