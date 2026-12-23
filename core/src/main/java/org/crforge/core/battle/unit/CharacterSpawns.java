@@ -541,10 +541,12 @@ public final class CharacterSpawns {
    * is made at the instance's level re-based on the child's rarity, for the dying object's opponent
    * when the row spawns for the enemy, else for its side; it deploys when the row delays its
    * deploy, and for the child's own deploy time, facing the way the dying object faced; it has no
-   * first-tick immunity. It is registered with its registration visit inside the pass of the death
-   * and joins the live list at the tick's closing cleanup, whose fold starts it as it starts any
-   * object the spawner queued: its row's starting action - the Witch Mother's curse hog's jump
-   * check - is scheduled then and runs in its first pending pass of the next tick.
+   * first-tick immunity. A child made for the enemy side carries no card play; one made for the
+   * dying object's own side carries the dying object's card play, not the one of whatever applied
+   * the buff. It is registered with its registration visit inside the pass of the death and joins
+   * the live list at the tick's closing cleanup, whose fold starts it as it starts any object the
+   * spawner queued: its row's starting action - the Witch Mother's curse hog's jump check - is
+   * scheduled then and runs in its first pending pass of the next tick.
    *
    * <p>Refused rather than guessed: a ring (a death spawn radius), and a child that is a building
    * or paths to its point. A dying row that spawns the same unit instead is refused with the death
@@ -600,9 +602,13 @@ public final class CharacterSpawns {
                 x,
                 y,
                 PackedLevel.level(PackedLevel.pack(instance.getPackedLevel(), child.rarity())),
-                // A child made for the enemy side carries no play; which identity a child of the
-                // dying unit's own side carries is not modelled.
-                buff.deathSpawnIsEnemy() ? PlayIdentity.NO_PLAY : PlayIdentity.NOT_MODELLED);
+                // A child made for the enemy side carries no play. A child of the dying object's
+                // own side carries the dying object's identity, as a unit's own death spawn does,
+                // whatever applied the buff; no reference battle holds a cast-specific buff applied
+                // from such a child.
+                buff.deathSpawnIsEnemy()
+                    ? PlayIdentity.NO_PLAY
+                    : dying.identity().castBuffsUnheld());
         if (buff.deathSpawnDeployDelay()) {
           spawned.startDeploying();
         }

@@ -14,7 +14,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.battle.Shipped;
@@ -29,13 +31,20 @@ import org.junit.jupiter.api.io.TempDir;
  * The card play identity every object carries: the play writes it on what it makes, and every
  * object hands it on to the objects it makes. A hand-written Goblin Party Hut row, cheap and short
  * lived, is played in a Ladder match; its death spawn and its death area effect are made by the
- * hut.
+ * hut. A curse written for the test, whose only columns are a death spawn of one Skeleton, is put
+ * on two Knights of two card plays as they die.
  */
 class BattlePlayIdentityTest {
 
   private static final int LEVEL = Standard1v1Battle.DEFAULT_LEVEL;
 
   private static final String HUT = "GoblinPartyHut";
+
+  /** The curse written for the test. */
+  private static final String CURSE = "Test_Death_Spawn_Curse";
+
+  /** The curse's time, far past the scenes' end. */
+  private static final int CURSE_MS = 10_000;
 
   @TempDir Path folder;
 
@@ -80,6 +89,75 @@ class BattlePlayIdentityTest {
         10000,
         "Hut");
     return battle;
+  }
+
+  /**
+   * The tables with the Knight costing one elixir and the curse written, a death spawn of one
+   * Skeleton for its holder's own side or, when asked, for the enemy side.
+   */
+  private GameTables curseTables(boolean forTheEnemy) throws IOException {
+    GameData.altered(
+        folder,
+        "character_buffs",
+        rows -> {
+          ObjectNode row = rows.putObject(CURSE);
+          row.put("index", rows.size() - 1);
+          row.put("class", "LogicCharacterBuffData");
+          ObjectNode columns = row.putObject("columns");
+          columns.put("DeathSpawn", "Skeleton");
+          columns.put("DeathSpawnCount", 1);
+          columns.put("DeathSpawnIsEnemy", forTheEnemy);
+          columns.put("Rarity", "Common");
+        });
+    GameData.alterLoaded(
+        folder, "spells_characters", rows -> GameData.columns(rows, "Knight").put("ManaCost", 1));
+    return GameTables.load(folder);
+  }
+
+  /**
+   * Side 0's two Knight plays, one in each lane, in a Ladder match of eight Knights a side; once
+   * both stand, each is given the curse from the side it spawns for, with no source, and killed.
+   * Returns what the curse made of each Knight, by the Knight's identity as it died.
+   */
+  private static Map<PlayIdentity, List<CharacterEntity>> cursedKnights(
+      GameTables tables, boolean forTheEnemy) {
+    Standard1v1Battle battle = new Standard1v1Battle(tables);
+    battle.startLadderMatch(
+        Collections.nCopies(8, "Knight"), Collections.nCopies(8, "Knight"), 0, 0);
+    int first = Shipped.startCooldownTicks() + 20;
+    battle.play(first, battle.getWorld().getRecords().card("Knight"), LEVEL, 0, 3500, 8000, "K");
+    battle.play(
+        first + 10, battle.getWorld().getRecords().card("Knight"), LEVEL, 0, 14500, 8000, "L");
+    Map<PlayIdentity, List<CharacterEntity>> made = new LinkedHashMap<>();
+    battle
+        .getWorld()
+        .addObserver(
+            new WorldObserver() {
+              @Override
+              public void buffDeathSpawn(
+                  int tick, WorldEntity dying, BuffInstance buff, List<CharacterEntity> spawned) {
+                made.put(dying.identity(), List.copyOf(spawned));
+              }
+            });
+    while (battle.getBattle().getTick() < first + 60) {
+      battle.getBattle().step();
+    }
+    BuffData curse = battle.getWorld().getRecords().buff(CURSE);
+    List<CharacterEntity> knights = new ArrayList<>();
+    for (CharacterEntity unit : all(battle, CharacterEntity.class)) {
+      if (unit.side() == 0 && unit.getData().name().equals("Knight")) {
+        knights.add(unit);
+      }
+    }
+    assertThat(knights).hasSize(2);
+    for (CharacterEntity knight : knights) {
+      knight.getBuffs().apply(curse, CURSE_MS, 0, null, forTheEnemy ? 1 : 0);
+      battle.getWorld().getHits().kill(knight, null);
+    }
+    while (battle.getBattle().getTick() < first + 80) {
+      battle.getBattle().step();
+    }
+    return made;
   }
 
   private static <T extends BattleEntity> List<T> all(Standard1v1Battle battle, Class<T> kind) {
@@ -136,6 +214,50 @@ class BattlePlayIdentityTest {
     assertThat(goblins)
         .hasSize(2)
         .allSatisfy(goblin -> assertThat(values(goblin.identity())).isEqualTo(values(played)));
+  }
+
+  @Test
+  @DisplayName(
+      "a buff's death spawn for its holder's own side carries the dying holder's deck slot, cast"
+          + " id, variant and card id")
+  void anOwnSideBuffDeathSpawnCarriesItsHoldersPlay() throws IOException {
+    Map<PlayIdentity, List<CharacterEntity>> made = cursedKnights(curseTables(false), false);
+
+    assertThat(made).hasSize(2);
+    assertThat(made.keySet())
+        .extracting(PlayIdentity::castId)
+        .as("the side's first and second card plays")
+        .containsExactlyInAnyOrder(0, 1);
+    made.forEach(
+        (holder, skeletons) ->
+            assertThat(skeletons)
+                .hasSize(1)
+                .allSatisfy(
+                    skeleton -> {
+                      assertThat(skeleton.side()).isZero();
+                      assertThat(values(skeleton.identity())).isEqualTo(values(holder));
+                      // The path is newly carried: no reference battle holds a cast-specific
+                      // buff applied from what it makes.
+                      assertThat(skeleton.identity().castBuffsHeld()).isFalse();
+                    }));
+  }
+
+  @Test
+  @DisplayName("a buff's death spawn for the enemy side carries no card play")
+  void anEnemySideBuffDeathSpawnCarriesNoPlay() throws IOException {
+    Map<PlayIdentity, List<CharacterEntity>> made = cursedKnights(curseTables(true), true);
+
+    assertThat(made).hasSize(2);
+    assertThat(made.values())
+        .allSatisfy(
+            skeletons ->
+                assertThat(skeletons)
+                    .hasSize(1)
+                    .allSatisfy(
+                        skeleton -> {
+                          assertThat(skeleton.side()).isOne();
+                          assertThat(skeleton.identity()).isEqualTo(PlayIdentity.NO_PLAY);
+                        }));
   }
 
   @Test
