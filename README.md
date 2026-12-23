@@ -153,7 +153,7 @@ The plays are the replay's own: cards cannot be selected or played in the viewer
 | `desktop`     | LibGDX debug visualizer for watching and interacting with matches                           |
 | `conformance` | Checks the battle core against recorded reference battles ([README](conformance/README.md)) |
 | `env`         | The reinforcement learning environment: a vector of battles behind flat buffers ([docs](docs/environment.md)) |
-| `stats`       | Sums a battle's damage, shield damage, tower damage and kills per troop, per card play and per card |
+| `stats`       | Sums a battle's damage, shield damage, tower damage and kills per troop, per card play and per card ([docs](docs/combat-stats.md)) |
 | `tables`      | The table decoder: builds the game tables of a data version from the game's files           |
 | `python/`     | The `crforge-env` Python package: the environment's vector and wrappers for Python trainers, and a minimal PPO trainer as an example ([README](python/README.md)) |
 
@@ -171,6 +171,7 @@ The docs are also published as a site: [voonhous.github.io/crforge](https://voon
 | [Troop Pathfinding](docs/pathfinding.md)                     | Routing grid, cell costs, routes and movement rules                  |
 | [Game Tables and Reference Battles](docs/game-tables.md)     | The tables the battle core reads and the battles it is held to       |
 | [The Environment](docs/environment.md)                       | The RL environment: its schema, mask, faults, benchmark and Python package |
+| [Combat Stats](docs/combat-stats.md)                       | Damage, tower damage and kills per unit and per card, and how to read a hit |
 
 See [docs/architecture.md](docs/architecture.md) for the full documentation index.
 

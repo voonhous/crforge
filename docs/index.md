@@ -49,6 +49,7 @@ crforge does not ship the game's data. The build makes the game tables on your m
 | [Troop Pathfinding](pathfinding.md) | The routing grid, cell costs, the route search, endpoints and lanes, and the movement, targeting and state rules |
 | [Game Tables and Reference Battles](game-tables.md) | The game tables the battle core reads, how they are built, and the recorded battles it is held to |
 | [The Environment](environment.md) | The reinforcement learning environment: the observation schema, the action space and mask, the faults, the vector environment and its benchmark, and the Python package |
+| [Combat Stats](combat-stats.md) | How to get damage, tower damage and kills out of a battle, per unit, per card play and per card, and how to read the attacker and the card play of a hit |
 | [Compatibility](compatibility.md) | The client the simulator follows, the client versions that share its battle rules, and the data it runs |
 | [Game Versions](game-versions.md) | Which data versions each game client version has run |
 | [Performance](performance.md) | The headless tick benchmark, how to profile it and the current baseline |
