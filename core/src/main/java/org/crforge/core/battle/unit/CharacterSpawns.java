@@ -822,6 +822,7 @@ public final class CharacterSpawns {
         spawned.startSpawnImmunity();
       }
       world.getEvents().characterSpawned(dying, spawned, madeX, madeY);
+      world.getEvents().characterDeathSpawned(dying, spawned);
     }
   }
 

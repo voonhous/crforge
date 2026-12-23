@@ -81,6 +81,9 @@ public final class BattleSession {
 
   @Getter private final AreaHitLog areaHits = new AreaHitLog();
 
+  /** What has happened to each character, which the frames carry. */
+  @Getter private final ViewEventLog viewEvents;
+
   /** The messages kept, oldest first, each naming its side when it has one. */
   private final Deque<Message> messages = new ArrayDeque<>();
 
@@ -140,6 +143,7 @@ public final class BattleSession {
     this.landing = new LandingTiles(battle);
     // Attached before the first step, so it hears every tick of the battle.
     battle.getWorld().addObserver(areaHits);
+    this.viewEvents = ViewEventLog.attach(battle);
   }
 
   /**

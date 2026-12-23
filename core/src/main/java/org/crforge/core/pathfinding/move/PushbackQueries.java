@@ -36,6 +36,16 @@ public interface PushbackQueries {
   /** Resumes the entity out of a dash wind-up and resets its dash chain. */
   default void resumeDashWindup() {}
 
+  /**
+   * Told once the setter has aimed a pushback with at least one game unit to fly. It must change
+   * nothing: it is there for an observer to hear of the push.
+   *
+   * @param directionX the direction pushed along the width: the entity less the point it is pushed
+   *     from, or, when it stands on that point, 1 for an even id and -1 for an odd one
+   * @param directionY the same along the length, 0 when it stands on that point
+   */
+  default void pushbackStarted(int directionX, int directionY) {}
+
   /** The longest pushback the battle allows, in game units. */
   default int maxPushbackLength() {
     return PushbackRequest.MAX_PUSHBACK_LENGTH;

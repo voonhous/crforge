@@ -2304,6 +2304,7 @@ public class Standard1v1Battle {
       // pending pass of the play tick, before its first component visit. Starting it here queues
       // the same entry for the same pass.
       world.getEvents().characterPlayed(character);
+      world.getEvents().characterPlacedInFormation(character, unit);
       character.start();
       units.add(character);
     }

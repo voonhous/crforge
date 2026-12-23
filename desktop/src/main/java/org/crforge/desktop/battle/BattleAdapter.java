@@ -96,7 +96,7 @@ public final class BattleAdapter {
     List<EntityView> entities = new ArrayList<>();
     BattleRecords records = session.getBattle().getWorld().getRecords();
     for (BattleEntity entity : session.getBattle().getBattle().getHolder().entities()) {
-      EntityView view = entity(entity, records);
+      EntityView view = entity(entity, records, session.getViewEvents());
       if (view != null) {
         entities.add(view);
       }
@@ -150,8 +150,15 @@ public final class BattleAdapter {
    * @param records the battle's records, or null to read no view column
    */
   public static EntityView entity(BattleEntity entity, BattleRecords records) {
+    return entity(entity, records, null);
+  }
+
+  /** As the overload above, with a character's events from the log, or none without one. */
+  private static EntityView entity(
+      BattleEntity entity, BattleRecords records, ViewEventLog events) {
     if (entity instanceof WorldEntity world) {
-      return character(world, records);
+      return character(
+          world, records, events == null ? EntityView.Events.NONE : events.events(world));
     }
     if (entity instanceof ProjectileEntity projectile) {
       return projectile(projectile);
@@ -162,7 +169,8 @@ public final class BattleAdapter {
     return null;
   }
 
-  private static EntityView character(WorldEntity entity, BattleRecords records) {
+  private static EntityView character(
+      WorldEntity entity, BattleRecords records, EntityView.Events events) {
     UnitData data = entity.getData();
     GridEntity view = entity.getView();
     EntityView.Kind kind =
@@ -220,16 +228,19 @@ public final class BattleAdapter {
         data.hitSpeedMs(),
         view.getZTotal(),
         character == null ? 0 : character.getUnit().movement().getMoveTimeMs(),
-        drawing(view, character));
+        drawing(entity, character, events));
   }
 
   /**
    * A character's further state for a drawing.
    *
-   * @param view the character's or tower's grid entity, which holds its deploy countdown and tags
+   * @param entity the character or tower, whose grid entity holds its deploy countdown and tags
    * @param character the character, or null for a tower, which has no movement, spawner or slot
+   * @param events what has happened to it
    */
-  private static EntityView.Drawing drawing(GridEntity view, CharacterEntity character) {
+  private static EntityView.Drawing drawing(
+      WorldEntity entity, CharacterEntity character, EntityView.Events events) {
+    GridEntity view = entity.getView();
     boolean inactive = (view.getFlags() & view.getFlagBits().inactive()) != 0;
     boolean noDamage = (view.getFlags() & view.getFlagBits().noDamage()) != 0;
     return new EntityView.Drawing(
@@ -243,7 +254,10 @@ public final class BattleAdapter {
         0,
         character != null && character.isActiveChampion(),
         character != null && character.underground(),
-        0);
+        0,
+        0,
+        entity.getLevelChange(),
+        events);
   }
 
   /**
@@ -418,7 +432,10 @@ public final class BattleAdapter {
             projectile.getStartY(),
             false,
             false,
-            projectile.getDelayMs()));
+            projectile.getDelayMs(),
+            projectile.getPreviousZ(),
+            0,
+            EntityView.Events.NONE));
   }
 
   private static EntityView areaEffect(AreaEffectEntity area) {

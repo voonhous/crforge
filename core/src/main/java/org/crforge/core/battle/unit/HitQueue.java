@@ -1351,6 +1351,7 @@ public final class HitQueue {
     queuedHits.add(
         new TravellingHitDue(
             projectile, entity, damage, hitId, view.getX() - x, view.getY() - y, false));
+    world.getEvents().travellingHitQueued(projectile, entity, view.getX() - x, view.getY() - y);
     if (projectile.getGroup() != null && queuedKill(entity)) {
       projectile.getGroup().doom(id);
     }

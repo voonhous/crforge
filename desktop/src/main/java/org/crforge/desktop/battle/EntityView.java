@@ -155,6 +155,12 @@ public record EntityView(
    *     route its ability sent it on that its row does not show; false for anything else
    * @param delayMs the time a projectile still waits before its flight moves in milliseconds, such
    *     as a later wave's of a spell; 0 for anything else
+   * @param previousZ a projectile's height before its last move, its launch height before the
+   *     first; 0 for anything else
+   * @param levelChange the sum of the level changes a character has taken, in levels: above 0 after
+   *     a net rise, below 0 after a net fall; 0 for anything but a character
+   * @param events what has happened to a character (see {@link Events}); {@link Events#NONE} for
+   *     anything but a character
    */
   public record Drawing(
       int deployCountdownMs,
@@ -167,11 +173,112 @@ public record EntityView(
       int startY,
       boolean activeChampion,
       boolean underground,
-      int delayMs) {
+      int delayMs,
+      int previousZ,
+      int levelChange,
+      Events events) {
 
     /** The state of an entity none of it applies to. */
-    public static final Drawing NONE = new Drawing(0, 0, false, 0, 0, false, 0, 0, false, false, 0);
+    public static final Drawing NONE =
+        new Drawing(0, 0, false, 0, 0, false, 0, 0, false, false, 0, 0, 0, Events.NONE);
   }
+
+  /**
+   * What has happened to a character in the battle, the last of each kind of event, as the battle
+   * told it ({@link ViewEventLog}). An age is the battle time since the event in milliseconds: 0
+   * for one in the step the frame was read after, -1 for none yet.
+   *
+   * @param collects how many payouts an elixir collector has made
+   * @param collectAgeMs the age of the last payout
+   * @param spawns how many times a spawner has fired
+   * @param spawnAgeMs the age of the last firing
+   * @param launchAgeMs the age of the last projectile launched as its own, wherever that projectile
+   *     started: each later hop of a chain attack is one, launched from where the chain stands and
+   *     not from the attacker. The spell of a card, thrown from its side's king tower, is not one
+   * @param targetShakeAgeMs the age of the last hit on a troop, landed or not, by a projectile
+   *     whose row shakes its targets; -1 for a building or a tower
+   * @param kickAgeMs the age of a troop's last launch of a projectile whose row shakes its shooter,
+   *     counted as {@code launchAgeMs} counts a launch; -1 for a building or a tower
+   * @param shakeDirX the direction along the width of the later of those two: for a hit, the troop
+   *     less the projectile in game units, where both stand as the hit is dealt, which is 0 and 0
+   *     for a projectile that has come to stand on the troop it homes on; for a launch, from the
+   *     projectile's aim towards the troop, as long as the row says
+   * @param shakeDirY the same along the length
+   * @param damageAgeMs the age of the last hit that landed on it and left it alive, a hit its
+   *     shield took included; a loss of hit points that is no hit, as a building's over its
+   *     lifetime, is not one
+   * @param hitAgeMs the age of the last hit or push with a direction dealt to it: an attack's hit
+   *     on its one target, a projectile's on its one target or on what its body reached, a carried
+   *     push's or a tether's damage, or any pushback that started, its own recoil included. An
+   *     area's damage without a push has no direction and is not one, and a dash landing's hit is
+   *     not told. Such a hit is counted as it is dealt, even when it then does not land
+   * @param hitDirX the direction of that hit or push along the width, unscaled
+   * @param hitDirY the same along the length
+   * @param arrival how it came into the battle (see {@link Arrival})
+   */
+  public record Events(
+      int collects,
+      int collectAgeMs,
+      int spawns,
+      int spawnAgeMs,
+      int launchAgeMs,
+      int targetShakeAgeMs,
+      int kickAgeMs,
+      int shakeDirX,
+      int shakeDirY,
+      int damageAgeMs,
+      int hitAgeMs,
+      int hitDirX,
+      int hitDirY,
+      Arrival arrival) {
+
+    /** No event yet. */
+    public static final Events NONE =
+        new Events(0, -1, 0, -1, -1, -1, -1, 0, 0, -1, -1, 0, 0, Arrival.NONE);
+  }
+
+  /** The ways a unit comes into the battle that are told apart. */
+  public enum Origin {
+    /** None of the others: a tower, a spawner's child, a clone and so on. */
+    NONE,
+    /** Made by a card play. */
+    PLAYED,
+    /** Made by the death spawn a dying object's row names. */
+    DEATH_SPAWN,
+    /** Made by a projectile, as the units a thrown barrel lands with are. */
+    PROJECTILE_SPAWN
+  }
+
+  /**
+   * How a unit came into the battle.
+   *
+   * @param origin what made it; with {@link Origin#NONE} nothing else here is told
+   * @param row the row of what spawned it: the dying object's or the projectile's; null for a unit
+   *     a card play made
+   * @param ageMs the battle time since it was made in milliseconds, 0 for the step it was made in;
+   *     -1 for none
+   * @param deploying whether it was deploying as it was made, or being set up as a clone; false for
+   *     one that waited its turn to deploy, tunnelled or could act at once
+   * @param play its place in the card play that made it (see {@link Play}); null for any other unit
+   */
+  public record Arrival(Origin origin, String row, int ageMs, boolean deploying, Play play) {
+
+    /** Not told. */
+    public static final Arrival NONE = new Arrival(Origin.NONE, null, -1, false, null);
+  }
+
+  /**
+   * A unit's place in the card play that made it.
+   *
+   * @param index its place in the play's formation, 0 for the first unit; -1 for a unit that
+   *     tunnelled, whose place is not told
+   * @param waited whether it had to wait its turn before it deployed
+   * @param tunnelled whether it tunnelled to its placement
+   * @param dx its offset from the placed point along the width in game units, before it is kept
+   *     inside the arena; 0 for a unit that tunnelled
+   * @param dy the same along the length
+   */
+  public record Play(int index, boolean waited, boolean tunnelled, int dx, int dy) {}
 
   public boolean hasStatus(UnitStatus.Kind kind) {
     return statuses.stream().anyMatch(status -> status.kind() == kind);

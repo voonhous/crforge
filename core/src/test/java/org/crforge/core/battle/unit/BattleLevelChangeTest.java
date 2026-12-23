@@ -323,6 +323,34 @@ class BattleLevelChangeTest {
 
   @Test
   @DisplayName(
+      "the level changes a unit took are summed from 0: a rise adds, a fall takes away, and a"
+          + " change to the level it has adds nothing")
+  void theLevelChangesAreSummed() {
+    Standard1v1Battle match = new Standard1v1Battle(GameData.tables(), 11, false);
+    CharacterEntity knight = knight(match, 11, "Knight", 3500);
+    CharacterEntity other = knight(match, 11, "Other", 14500);
+    match.getBattle().step();
+    assertThat(knight.getLevelChange()).isZero();
+
+    knight.actionHolder().start(relative(2), knight.actionHolder());
+    assertThat(knight.getLevelChange()).isEqualTo(2);
+    knight.actionHolder().start(relative(-3), knight.actionHolder());
+    assertThat(knight.getLevelChange()).isEqualTo(-1);
+    // The absolute form to the level it stands at changes nothing.
+    knight
+        .actionHolder()
+        .start(
+            new SetCharacterLevel(ActionRow.named("level"), 0, knight.level()),
+            knight.actionHolder());
+    assertThat(knight.getLevelChange()).isEqualTo(-1);
+    knight.actionHolder().start(relative(1), knight.actionHolder());
+    assertThat(knight.getLevelChange()).isZero();
+    assertThat(knight.level()).isEqualTo(11);
+    assertThat(other.getLevelChange()).as("another unit's").isZero();
+  }
+
+  @Test
+  @DisplayName(
       "a dead cause, or none, is left alone, and a princess-slot tower's level change is refused")
   void whatIsLeftAloneOrRefused() {
     Standard1v1Battle match = new Standard1v1Battle(GameData.tables(), 11, false);

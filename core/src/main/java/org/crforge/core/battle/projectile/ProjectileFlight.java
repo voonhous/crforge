@@ -713,5 +713,6 @@ final class ProjectileFlight {
     int directionY = p.getAimY() - p.getStartY();
     // Queued for the damage drain.
     world.getHits().dealProjectileHit(p, p.getTarget(), dealt, hitId, directionX, directionY);
+    world.getEvents().projectileHitAimed(p, p.getTarget(), directionX, directionY);
   }
 }
