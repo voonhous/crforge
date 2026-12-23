@@ -38,7 +38,7 @@ class AreaDamageTest {
   private final AreaDamage.Queries queries =
       (victim, damage, hitId) -> {
         dealt.put(victim.name(), damage);
-        return new DamageResult(true, damage, false);
+        return new DamageResult(true, damage, damage, false);
       };
 
   @BeforeEach

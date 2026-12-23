@@ -34,7 +34,7 @@ class DamageApplicationTest {
   void aHitLowersTheHitPoints() {
     DamageResult result = damage(202);
 
-    assertThat(result).isEqualTo(new DamageResult(true, 202, false));
+    assertThat(result).isEqualTo(new DamageResult(true, 202, 202, false));
     assertThat(hitPoints.getHitPoints()).isEqualTo(798);
     assertThat(hitPoints.alive()).isTrue();
   }
@@ -61,7 +61,7 @@ class DamageApplicationTest {
   void anExactKillingHit() {
     DamageResult result = damage(1000);
 
-    assertThat(result).isEqualTo(new DamageResult(true, 1000, true));
+    assertThat(result).isEqualTo(new DamageResult(true, 1000, 1000, true));
     assertThat(hitPoints.getHitPoints()).isZero();
   }
 
@@ -70,12 +70,12 @@ class DamageApplicationTest {
   void aShieldTakesTheDamageFirst() {
     hitPoints.setShield(300);
 
-    assertThat(damage(200)).isEqualTo(new DamageResult(true, 200, false));
+    assertThat(damage(200)).isEqualTo(new DamageResult(true, 200, 200, false));
     assertThat(hitPoints.getShield()).isEqualTo(100);
     assertThat(hitPoints.getHitPoints()).isEqualTo(1000);
 
     // Whatever a breaking shield cannot absorb is lost with it.
-    assertThat(damage(400)).isEqualTo(new DamageResult(true, 100, false));
+    assertThat(damage(400)).isEqualTo(new DamageResult(true, 400, 100, false));
     assertThat(hitPoints.getShield()).isZero();
     assertThat(hitPoints.getHitPoints()).isEqualTo(1000);
   }
@@ -252,7 +252,7 @@ class DamageApplicationTest {
 
     DamageResult result = damage(202);
 
-    assertThat(result).isEqualTo(new DamageResult(true, 0, false));
+    assertThat(result).isEqualTo(new DamageResult(true, 202, 0, false));
     assertThat(hitPoints.getHitPoints()).isZero();
   }
 

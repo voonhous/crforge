@@ -73,10 +73,12 @@ public final class WorldEvents {
       WorldEntity dealer,
       SpawnHost cause,
       int asked,
+      int reached,
       int hitPointsLost,
       int shieldLost) {
     CombatObserver.Hit hit =
-        new CombatObserver.Hit(tick(), target, dealer, cause, asked, hitPointsLost, shieldLost);
+        new CombatObserver.Hit(
+            tick(), target, dealer, cause, asked, reached, hitPointsLost, shieldLost);
     for (CombatObserver observer : combatObservers) {
       observer.hit(hit);
     }
