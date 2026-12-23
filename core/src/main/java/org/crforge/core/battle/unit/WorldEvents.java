@@ -899,18 +899,6 @@ public final class WorldEvents {
     }
   }
 
-  void cloneBuffGateAsked(
-      AreaEffectEntity areaEffect,
-      String buff,
-      CharacterEntity clone,
-      String path,
-      int query,
-      boolean refused) {
-    for (WorldObserver observer : observers) {
-      observer.cloneBuffGateAsked(tick(), areaEffect, buff, clone, path, query, refused);
-    }
-  }
-
   void cloneMoveStarted(CharacterEntity unit, int targetX, int targetY) {
     for (WorldObserver observer : observers) {
       observer.cloneMoveStarted(tick(), unit, targetX, targetY);
@@ -1078,26 +1066,6 @@ public final class WorldEvents {
     }
   }
 
-  /**
-   * Tells the observers of an area effect's launch on a step whose hit count rose.
-   *
-   * @param areaEffect the area effect
-   * @param hit the hits due by the end of the step
-   * @param bound the hits due by its start
-   * @param choice what its chooser saw, or null for a row that drops its projectile on its point
-   * @param projectile the projectile launched, or null when the chooser found nobody
-   */
-  void areaEffectLaunched(
-      AreaEffectEntity areaEffect,
-      int hit,
-      int bound,
-      AreaEffectEntity.Choice choice,
-      ProjectileEntity projectile) {
-    for (WorldObserver observer : observers) {
-      observer.areaEffectLaunched(tick(), areaEffect, hit, bound, choice, projectile);
-    }
-  }
-
   /** Tells the observers an area effect was admitted. */
   void areaEffectAdmitted(AreaEffectEntity areaEffect) {
     for (WorldObserver observer : observers) {
@@ -1115,14 +1083,6 @@ public final class WorldEvents {
       List<Integer> damages) {
     for (WorldObserver observer : observers) {
       observer.areaEffectUpdated(tick(), areaEffect, before, after, hits, radius, damages);
-    }
-  }
-
-  /** Tells the observers what one hit of an area effect did. */
-  void areaEffectDamaged(
-      AreaEffectEntity areaEffect, AreaDamage.Area area, AreaDamage.Outcome outcome) {
-    for (WorldObserver observer : observers) {
-      observer.areaEffectDamaged(tick(), areaEffect, area, outcome);
     }
   }
 
@@ -1173,14 +1133,6 @@ public final class WorldEvents {
   void areaEffectCreated(AreaEffectEntity areaEffect, String how, String source) {
     for (WorldObserver observer : observers) {
       observer.areaEffectCreated(tick(), areaEffect, how, source);
-    }
-  }
-
-  /** One victim's share of an area effect's hit, once it is dealt. */
-  void areaEffectHit(
-      AreaEffectEntity areaEffect, WorldEntity victim, int damage, DamageResult result) {
-    for (WorldObserver observer : observers) {
-      observer.areaEffectHit(tick(), areaEffect, victim, damage, result);
     }
   }
 

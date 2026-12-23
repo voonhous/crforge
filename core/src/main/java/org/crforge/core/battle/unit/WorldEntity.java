@@ -1480,27 +1480,9 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     return false;
   }
 
-  /**
-   * Whether an area or a buff passes the entity by: while it is hidden, unless it comes from an
-   * area effect that reaches hidden units. Such an area effect reaching an entity hidden in a way
-   * the battle does not model is refused.
-   *
-   * @param reachesHidden true for an area effect's that reaches hidden units
-   */
-  public boolean passedBy(boolean reachesHidden) {
-    if (!hidden()) {
-      return false;
-    }
-    if (reachesHidden) {
-      if (!reachableWhileHidden()) {
-        throw new UnsupportedOperationException(
-            "an area effect that reaches hidden units reaches "
-                + name()
-                + ", which is not modelled");
-      }
-      return false;
-    }
-    return true;
+  /** Whether an area or a buff passes the entity by: while it is hidden. */
+  public boolean passedBy() {
+    return hidden();
   }
 
   /**
@@ -1513,12 +1495,12 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
    * entity only.
    */
   public boolean passedByAreaCollection() {
-    return passedBy(false) || untouchable(true);
+    return passedBy() || untouchable(true);
   }
 
   /**
-   * Whether an area effect that reaches hidden units reaches the entity while it is hidden, as the
-   * battle models it. A tower never hides.
+   * Whether a damage that reaches hidden units reaches the entity while it is hidden, as the battle
+   * models it. A tower never hides.
    */
   protected boolean reachableWhileHidden() {
     return false;

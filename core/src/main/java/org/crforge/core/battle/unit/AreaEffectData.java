@@ -23,10 +23,6 @@ import org.crforge.core.pathfinding.combat.RarityTable;
  * @param hitSpeedOffsetMs how far into its life its hit schedule is moved
  * @param damage the damage of one hit at the first level
  * @param crownTowerDamagePercent how much more or less a crown tower takes, in percent
- * @param hitsAir whether its hits reach air units
- * @param hitsGround whether its hits reach ground units and buildings
- * @param onlyEnemies true when its hits spare its own side
- * @param ignoreBuildings true when its hits spare buildings
  * @param pushback how far a hit pushes its victims; 0 for none
  * @param pushbackAll in the filter form, true when its push lifts the gates that would refuse it:
  *     the object's row ignoring pushback, a buff, its no-pushback flag and its being dragged
@@ -44,27 +40,20 @@ import org.crforge.core.pathfinding.combat.RarityTable;
  * @param buffTimeMs how long the buff it applies lasts
  * @param capBuffTimeToAreaEffectTime true when the buff lasts no longer than its own life and one
  *     hit speed more
- * @param onlyOwnTroops true when its buff reaches only its own side
  * @param spawnAreaEffectObject the area effect it creates at its point on its first update, or null
- * @param projectile the projectile it launches on each update whose hit count rose, or null for
- *     none
- * @param hitBiggestTargets true when it drops each projectile onto the enemy in its circle with the
- *     most hit points and shield it has not struck yet; false to drop it onto its own point. In the
- *     filter form, true when its list is taken with the most hit points and shield first
+ * @param projectile the projectile the filter form launches with each hit, or null for none
+ * @param hitBiggestTargets in the filter form, true when its list is taken with the most hit points
+ *     and shield first
  * @param projectileStartHeight the height its projectiles start at
  * @param targetProjectiles in the filter form, true (as a row leaves it) to launch its projectile
  *     onto each object a hit reaches, false to launch one a hit onto its own point
- * @param affectsHidden true when it reaches a hidden unit, which nothing else does
  * @param controlsBuff true when its slot that removes the instances it is the parent of acts; no
  *     path the battle models reaches that slot, and a parent's instances go as the parent leaves
- * @param cloning true for a Clone: its on-hit action passes a clone, a unit a Clone passes by and
- *     one tagged against clones by
- * @param onHitAction the action each of its hits schedules on every unit in its circle it reaches,
- *     or in its rectangle for a shaped one, or on every object the filter form lists, or null for
- *     none; for a row with hit switches only a Clone's, a group of buff spawns, a buff spawn, a
- *     taunt and, for a shaped one, a choice by team are modelled
- * @param oneHitPerTarget true when its hit action reaches each object once in its life; in the
- *     filter form, when each hit passes by an object an earlier one reached
+ * @param onHitAction the action each of its hits schedules on every object the filter form lists,
+ *     or on every object a shaped row of the other form lists in its shape, or null for none;
+ *     outside the filter form only a shaped row's choice by team or between buff spawns is modelled
+ * @param oneHitPerTarget in the filter form, true when each hit passes by an object an earlier one
+ *     reached
  * @param onHitSelfAction the action the filter form schedules on itself once a hit, as the first
  *     object it hits is reached, that object the cause; null for none
  * @param expireOnTrigger true when the filter form ends with the first object it hits: its
@@ -97,10 +86,9 @@ import org.crforge.core.pathfinding.combat.RarityTable;
  * @param damageType the damage type a shaped row's damage is queued with as a typed hit, or null
  * @param filter the game object filter the shape's list passes its objects through, or, for the
  *     filter form, the one its circle's or its shape's list does; null for none
- * @param filterHits true for the filter form: a row that names a filter and neither hit switch, and
- *     for a shaped row no damage type column either, which lists in its circle, or in its shape for
- *     a shaped row, the objects its filter passes, nearest first, and deals its damage to each as
- *     its damage type
+ * @param filterHits true for the filter form: a row that names a filter, and for a shaped row no
+ *     damage type column either, which lists in its circle, or in its shape for a shaped row, the
+ *     objects its filter passes, nearest first, and deals its damage to each as its damage type
  * @param typedDamage the damage type the filter form deals to each object it lists, or null for
  *     none
  * @param unmodelledColumns the columns its row sets that the battle does not model
@@ -116,10 +104,6 @@ public record AreaEffectData(
     int hitSpeedOffsetMs,
     int damage,
     int crownTowerDamagePercent,
-    boolean hitsAir,
-    boolean hitsGround,
-    boolean onlyEnemies,
-    boolean ignoreBuildings,
     int pushback,
     boolean pushbackAll,
     boolean relativePushback,
@@ -131,15 +115,12 @@ public record AreaEffectData(
     String buff,
     int buffTimeMs,
     boolean capBuffTimeToAreaEffectTime,
-    boolean onlyOwnTroops,
     String spawnAreaEffectObject,
     String projectile,
     boolean hitBiggestTargets,
     int projectileStartHeight,
     boolean targetProjectiles,
-    boolean affectsHidden,
     boolean controlsBuff,
-    boolean cloning,
     String onHitAction,
     boolean oneHitPerTarget,
     String onHitSelfAction,

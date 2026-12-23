@@ -17,11 +17,10 @@ import org.crforge.core.pathfinding.combat.AreaDamage;
 /**
  * Collects the area of every area hit the battle deals, for the visualizer's area damage
  * indicators: an entity's splash and a death's area (the world's {@code areaDamaged}), each hit of
- * an area effect, with hit switches ({@code areaEffectDamaged}) or in the filter form ({@code
- * areaEffectFilterHit}), and the impact of a projectile whose row has an area ({@code
- * projectileAreaDamaged}), which the world tells only when the impact dealt its area. An area is a
- * circle, or a box for an area effect shaped as a rectangle. It only listens; the screen drains
- * what it collected after each frame's steps.
+ * an area effect in the filter form ({@code areaEffectFilterHit}), and the impact of a projectile
+ * whose row has an area ({@code projectileAreaDamaged}), which the world tells only when the impact
+ * dealt its area. An area is a circle, or a box for an area effect shaped as a rectangle. It only
+ * listens; the screen drains what it collected after each frame's steps.
  */
 public final class AreaHitLog implements WorldObserver {
 
@@ -54,12 +53,6 @@ public final class AreaHitLog implements WorldObserver {
   public void areaDamaged(
       int tick, WorldEntity owner, AreaDamage.Area area, AreaDamage.Outcome outcome) {
     pending.add(new AreaHit(tick, owner.side(), area.x(), area.y(), area.radius()));
-  }
-
-  @Override
-  public void areaEffectDamaged(
-      int tick, AreaEffectEntity areaEffect, AreaDamage.Area area, AreaDamage.Outcome outcome) {
-    pending.add(new AreaHit(tick, areaEffect.side(), area.x(), area.y(), area.radius()));
   }
 
   /**

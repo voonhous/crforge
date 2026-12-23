@@ -96,16 +96,10 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - an evolved Mega Knight placed directly, which pushes nobody and casts nothing
 - `SpellCardTest` reads a spell card - its projectile or area effect, the Goblin Barrel's search for its Goblin, Arrows' waves, and The Log thrown with the rolling projectile it spawns. Rage, which summons a character, stays a troop play, and so does Heal, which deploys as a spell. The Electro and Ice Wizards, which list their wizard and make an area effect, deploy as spells: each lists its wizard with the delay its row's list gives and makes its area effect.
 - `BattleAreaEffectLaunchTest` holds an area effect's launch where the Lightning and Royal Delivery runs do not take it:
-  - each hit striking the enemy with the most hit points and shield not struck before, the first of equals kept and a Recruit's shield lifting it above a Musketeer
-  - a friend and a unit outside the circle passed by, and a hit with nobody left launching nothing
-  - a hidden Tesla no candidate
-  - a hit with nobody in the circle lost, a unit placed after it struck by the next
-  - an update whose launch found nobody ending without its life-end action
-  - the area effect as the projectile's launcher and the cause it names, forgotten as it leaves
+  - the area effect as the Royal Delivery projectile's launcher and the cause it names, forgotten as it leaves
   - an area effect whose projectile sets a column its impact does not model refused as it is created
 - `BattleElectroGiantTest` holds the Electro Giant's reflect where its runs do not take it:
   - a shot from strictly inside its reach struck back, and one from exactly that far not
-  - a Zap, an area effect, never struck back, and nothing struck back while its stun holds
   - every pellet of one Hunter attack re-applying the buff while only the first deals the damage
   - the hit that kills it still struck back, but not a second hit on that tick, which finds it with no hit points
   - a Cannon, no crown tower, taking the reflect's damage
@@ -199,11 +193,11 @@ The tests and reference battles that hold the battle core, as they landed. How a
   - A Knight written with a lifetime whose drain takes a hit point or more a visit cloned: the clone's drain step from the full maximum, the clone dead in its registration visit, its move apart starting no move, the Knight moving apart alone.
   - The copies of a Knight's written buffs listed on its clone with no start action and no charge reset. A copy of a row that is not cloned is taken off with its remove action, the walk passing over the copy moved down onto its index. A copy running out on the clone runs its remove action, as its unit's does.
   - Written area effects a clone's action spawns marked a clone's and dealing the damage the original's deals, one they spawn in turn marked too and the Knight they spawn a clone of 1 of 1. An area effect that only hits is chained unmarked, and one that runs an action refused. A clone's death area is marked and spawns a clone where the original's spawns a plain Knight.
-  - Area effects with a buff over a Knight's and a Minion's clones: a Rage buffing both, a Heal Spirit's area refusing both, a Zap killing both before its buff, a Tornado's pull asking the test before its buff, and an Earthquake buffing the ground clone until it dies and refusing the air one by its air test after the buff test.
 - `BattleHealSpiritTest` holds the Heal Spirit's area effect where its run does not take it:
   - Made by the impact at the impact point, for the projectile's side, at its level re-based on the area effect's rarity, after the impact's damage, and first updated on the next tick.
   - Its one hit healing the own troops in its circle - a hurt Knight, a Minion up to its maximum, a Knight at full hit points, a Knight still deploying - while an own Cannon, an own princess tower and the enemy are left out.
 - `BattleAreaEffectTest` reads an area effect's row and its buff's, and refuses one whose buff sets a column not modelled.
+- `BattleAreaEffectHitSwitchTest` refuses, on a hand-written row, an area effect that sets an air or ground hit switch (HitsAir, HitsGround) as it is read, naming the row and the switch. A row with neither a filter nor a shape has a damage, a push, a buff, a projectile, a hit action and a Clone switch refused, and is read without refusal when it sets none.
 - `BuffComponentTest` holds how the listed buffs scale a speed: the largest boost times what the strongest slow leaves, Rage and Poison making 60 66, a stun making every step 0. It also holds:
   - The damage over time at a level, on a unit and a crown tower.
   - A refresh keeping the longer time, and two reducing buffs counting only the larger.

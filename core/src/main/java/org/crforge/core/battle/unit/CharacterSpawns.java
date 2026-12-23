@@ -142,7 +142,7 @@ public final class CharacterSpawns {
       if (entity instanceof ProjectileEntity projectile && projectile.getHitIds().contains(held)) {
         list = "the hit list of " + projectile.name();
       } else if (entity instanceof AreaEffectEntity areaEffect
-          && (areaEffect.struckListHolds(held) || areaEffect.reachedListHolds(held))) {
+          && areaEffect.reachedListHolds(held)) {
         list = "the hit-once list of " + areaEffect.name();
       }
       if (list != null) {
@@ -829,11 +829,10 @@ public final class CharacterSpawns {
    * A child taking a dying object's place in the id lists: every other object of the live list
    * whose id list holds the dying object's id lists the child's too. The objects that keep such a
    * list are a projectile, the ids its flying body has hit (with the riders of a carrier it hit)
-   * and its chained hops' targets, and an area effect, the ids its projectiles were dropped onto;
-   * the list of any other object is written only by such hand-overs - this one, a rider let go
-   * under its parent's inherited list, a morph - so it never holds an id. Refused rather than
-   * guessed: an area effect's list holding the dying object, which no run holds (the only rows that
-   * hand their place over are riders, which no area effect chooses).
+   * and its chained hops' targets; the list of any other object but an area effect is written only
+   * by such hand-overs - this one, a rider let go under its parent's inherited list, a morph - so
+   * it never holds an id. An area effect's list of the objects the filter form reaches once is not
+   * handed over here.
    *
    * @param dying the dying object
    * @param child the child made in its place
@@ -845,19 +844,8 @@ public final class CharacterSpawns {
       if (entity == child) {
         continue;
       }
-      if (entity instanceof ProjectileEntity projectile) {
-        if (projectile.getHitIds().contains(held)) {
-          projectile.getHitIds().add(added);
-        }
-      } else if (entity instanceof AreaEffectEntity areaEffect
-          && areaEffect.struckListHolds(held)) {
-        throw new UnsupportedOperationException(
-            child.name()
-                + " would join the id list of "
-                + areaEffect.name()
-                + " in place of "
-                + dying.name()
-                + ", which is not modelled");
+      if (entity instanceof ProjectileEntity projectile && projectile.getHitIds().contains(held)) {
+        projectile.getHitIds().add(added);
       }
     }
   }

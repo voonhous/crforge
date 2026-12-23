@@ -945,8 +945,8 @@ class BattleRecordsTest {
 
   @Test
   @DisplayName(
-      "an area effect launching from its source, or spreading its projectiles over several hits,"
-          + " is listed as not modelled")
+      "an area effect launching from its source is listed as not modelled, and a filter form row"
+          + " with one hit and a projectile is not")
   void anAreaEffectLaunchNotModelled(@TempDir Path folder) throws IOException {
     GameTables tables =
         GameData.altered(
@@ -954,17 +954,6 @@ class BattleRecordsTest {
             "area_effect_objects",
             rows -> {
               GameData.columns(rows, "Lightning").put("ProjectileStartHeight", -1);
-              // Two hits over its life, without HitBiggestTargets, written in the hit-switch form
-              // whose hit pass spreads them: the configured row is in the filter form.
-              ObjectNode delivery = GameData.columns(rows, "RoyalDeliveryArea");
-              delivery.remove("Filter");
-              delivery.put("HitsAir", true);
-              delivery.put("HitsGround", true);
-              delivery.put("OnlyEnemies", true);
-              delivery.put("IgnoreBuildings", true);
-              delivery.put("HitSpeed", 1000);
-              // A hit-switch row puts a projectile onto each object it hits unless it says not.
-              delivery.remove("TargetProjectiles");
               // One hit only, the projectile on its own point.
               GameData.columns(rows, "Zap").put("Projectile", "RoyalDeliveryProjectile");
             });
@@ -972,8 +961,6 @@ class BattleRecordsTest {
 
     assertThat(altered.areaEffect("Lightning").unmodelledColumns())
         .containsExactly("ProjectileStartHeight");
-    assertThat(altered.areaEffect("RoyalDeliveryArea").unmodelledColumns())
-        .containsExactly("Projectile");
     assertThat(altered.areaEffect("Zap").unmodelledColumns()).isEmpty();
   }
 
@@ -1003,11 +990,9 @@ class BattleRecordsTest {
           + " modelled")
   void cloneColumns(@TempDir Path folder) throws IOException {
     AreaEffectData clone = records.areaEffect("Clone");
-    assertThat(clone.cloning()).isTrue();
     assertThat(clone.onHitAction())
         .isEqualTo(text(row("area_effect_objects", "Clone"), "OnHitAction"));
     assertThat(clone.unmodelledColumns()).isEmpty();
-    assertThat(records.areaEffect("Zap").cloning()).isFalse();
     // The Goblin Curse's base spawns two buffs with each hit and the Blowdart Goblin's evolution
     // starts its poison damage; the Knight's hero taunts with a group of taunts.
     AreaEffectData curse = records.areaEffect("GoblinCurseBase");
@@ -1025,8 +1010,7 @@ class BattleRecordsTest {
     assertThat(records.buff("Clone").unmodelledColumns()).isEmpty();
 
     // The configured Clone is in the filter form, which refuses a number damage by its Damage
-    // column; written in the hit-switch form, whose hit pass reads the Clone switch, it is refused
-    // by its Clone column.
+    // column.
     GameTables tables =
         GameData.altered(
             folder,
@@ -1034,21 +1018,6 @@ class BattleRecordsTest {
             rows -> GameData.columns(rows, "Clone").put("Damage", 100));
     assertThat(new BattleRecords(tables).areaEffect("Clone").unmodelledColumns())
         .containsExactly("Damage");
-    GameTables switches =
-        GameData.altered(
-            Files.createDirectories(folder.resolve("switches")),
-            "area_effect_objects",
-            rows -> {
-              ObjectNode columns = GameData.columns(rows, "Clone");
-              columns.remove("Filter");
-              columns.put("HitsAir", true);
-              columns.put("HitsGround", true);
-              columns.put("OnlyOwnTroops", true);
-              columns.put("IgnoreBuildings", true);
-              columns.put("Damage", 100);
-            });
-    assertThat(new BattleRecords(switches).areaEffect("Clone").unmodelledColumns())
-        .containsExactly("Clone");
   }
 
   @Test
@@ -1849,13 +1818,10 @@ class BattleRecordsTest {
             folder,
             "area_effect_objects",
             rows -> {
-              // The configured Zap chooses by a filter; written with its hit switches instead.
+              // The configured Zap chooses by a filter; written without it, and without the
+              // damage and buff its hits would reach nothing with.
               ObjectNode zap = GameData.columns(rows, "Zap");
-              zap.remove("Filter");
-              zap.put("Damage", 75);
-              zap.put("HitsAir", true);
-              zap.put("HitsGround", true);
-              zap.put("OnlyEnemies", true);
+              zap.remove(List.of("Filter", "Damage", "Buff", "BuffTime"));
               zap.put("OneHitPerTarget", true);
             });
     assertThat(new BattleRecords(tables).areaEffect("Zap").unmodelledColumns())

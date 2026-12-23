@@ -800,25 +800,6 @@ public interface WorldObserver {
       int tick, AreaEffectEntity areaEffect, String how, String source) {}
 
   /**
-   * An area effect launched its projectile, after the hits of a step whose hit count rose, or found
-   * nobody to drop it onto.
-   *
-   * @param tick the battle tick
-   * @param areaEffect the area effect
-   * @param hit the hits due by the end of the step
-   * @param bound the hits due by its start
-   * @param choice what its chooser saw, or null for a row that drops its projectile on its point
-   * @param projectile the projectile launched, or null when the chooser found nobody
-   */
-  default void areaEffectLaunched(
-      int tick,
-      AreaEffectEntity areaEffect,
-      int hit,
-      int bound,
-      AreaEffectEntity.Choice choice,
-      ProjectileEntity projectile) {}
-
-  /**
    * An area effect's hit pulled units toward its centre, before its buff was applied: each pulled
    * unit with the vector to the centre and its push accumulators before and after.
    *
@@ -870,14 +851,6 @@ public interface WorldObserver {
       int hits,
       int radius,
       List<Integer> damages) {}
-
-  /** One victim's share of an area effect's hit, once it is dealt. */
-  default void areaEffectHit(
-      int tick, AreaEffectEntity areaEffect, WorldEntity victim, int damage, DamageResult result) {}
-
-  /** What one hit of an area effect did, once its victims are dealt and pushed. */
-  default void areaEffectDamaged(
-      int tick, AreaEffectEntity areaEffect, AreaDamage.Area area, AreaDamage.Outcome outcome) {}
 
   /**
    * One hit of an area effect's filter form fell: the area it lists what it reaches in, told once
@@ -1709,27 +1682,6 @@ public interface WorldObserver {
    * @param copy the clone's new instance
    */
   default void buffCopied(int tick, WorldEntity original, WorldEntity clone, BuffInstance copy) {}
-
-  /**
-   * An area effect with a buff asked its filter's buff test of a clone: the buff row's
-   * HealPerSecond, a clone refused when it is 1 or more.
-   *
-   * @param tick the battle tick
-   * @param areaEffect the area effect
-   * @param buff its buff row's name
-   * @param clone the clone
-   * @param path what asked: "area_damage", "area_buff", "pull", "on_hit_action" or "chooser"
-   * @param query the buff row's HealPerSecond
-   * @param refused whether the clone was refused
-   */
-  default void cloneBuffGateAsked(
-      int tick,
-      AreaEffectEntity areaEffect,
-      String buff,
-      CharacterEntity clone,
-      String path,
-      int query,
-      boolean refused) {}
 
   /**
    * An expression read attack_count, the hit count of its context's current attack.

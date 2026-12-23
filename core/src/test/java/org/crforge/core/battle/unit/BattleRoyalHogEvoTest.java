@@ -78,13 +78,12 @@ class BattleRoyalHogEvoTest {
   private static final String GROUNDED = "RoyalHog_EV1_Grounded";
 
   /**
-   * What one run saw: the hog's hits and the area hits on side 1's tower, the landing areas made
-   * with the step each was made, the hog, the step it took its grounded row and whether it was an
-   * air unit after each step.
+   * What one run saw: the hog's hits on side 1's tower, the landing areas made with the step each
+   * was made, the hog, the step it took its grounded row and whether it was an air unit after each
+   * step.
    */
   private record Fall(
       List<int[]> hits,
-      List<int[]> areaHits,
       List<Integer> landings,
       CharacterEntity hog,
       int groundedAt,
@@ -97,7 +96,6 @@ class BattleRoyalHogEvoTest {
   private static Fall fall(int towerLevel, boolean towersAttack, int ticks) {
     Standard1v1Battle match = new Standard1v1Battle(tables, towerLevel, towersAttack);
     List<int[]> hits = new ArrayList<>();
-    List<int[]> areaHits = new ArrayList<>();
     List<Integer> landings = new ArrayList<>();
     CharacterEntity hog =
         match.deploy(0, match.getWorld().getRecords().unit(HOG), LEVEL, 0, 14500, 21000);
@@ -130,25 +128,13 @@ class BattleRoyalHogEvoTest {
                   }
                 }
               }
-
-              @Override
-              public void areaEffectHit(
-                  int tick,
-                  AreaEffectEntity areaEffect,
-                  WorldEntity victim,
-                  int damage,
-                  DamageResult result) {
-                if (victim.name().equals(TOWER)) {
-                  areaHits.add(new int[] {tick, damage});
-                }
-              }
             });
     List<Boolean> air = new ArrayList<>();
     for (int tick = 0; tick < ticks; tick++) {
       match.getBattle().step();
       air.add(hog.getView().isAir());
     }
-    return new Fall(hits, areaHits, landings, hog, grounded[0], air);
+    return new Fall(hits, landings, hog, grounded[0], air);
   }
 
   @Test
@@ -170,7 +156,6 @@ class BattleRoyalHogEvoTest {
     int fallSteps = (Shipped.number("RoyalHog_EV1_To_Ground", "TransitionDuration") + 49) / 50;
     assertThat(landing).as("the step it lands").isEqualTo(firstHit + fallSteps + 1);
     // The landing area is in the filter form: its hit on the tower is a typed hit, a step later.
-    assertThat(fall.areaHits()).isEmpty();
     int landingDamage =
         Shipped.column(
                 Shipped.row("area_effect_objects", "RoyalHog_EV1_Landing_Damage_Area"), "Damage")

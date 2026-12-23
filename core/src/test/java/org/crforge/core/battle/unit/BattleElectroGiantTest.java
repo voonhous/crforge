@@ -144,51 +144,6 @@ class BattleElectroGiantTest {
 
   @Test
   @DisplayName(
-      "a Zap written in the hit-switch form, an area effect, is not struck back, and while its stun"
-          + " holds the Giant strikes back at nothing")
-  void anAreaEffectAndAStun(@TempDir Path folder) throws IOException {
-    // The configured Zap is in the filter form, whose damage is a typed hit (see
-    // aFilterFormZapIsStruckBack); written with its hit switches it deals a plain area hit.
-    GameTables tables =
-        GameData.altered(
-            folder,
-            "area_effect_objects",
-            rows -> {
-              ObjectNode zap = GameData.columns(rows, "Zap");
-              zap.remove("Filter");
-              zap.put("HitsAir", true);
-              zap.put("HitsGround", true);
-              zap.put("OnlyEnemies", true);
-              zap.put("Damage", 75);
-              zap.put("CrownTowerDamagePercent", -70);
-            });
-    Scene scene = new Scene(tables);
-    CharacterEntity knight = scene.still(0, 1, "Knight", X, Y + 1500, "knight");
-    // Hold the Knight back until the Zap has landed.
-    knight.setActive(CharacterEntity.TARGETING_SLOT, false);
-    scene.step(25);
-    scene.match.placeAreaEffect(scene.tick, "Zap", LEVEL, 1, X, Y, "Z");
-    scene.step(1);
-
-    assertThat(scene.reflections).hasSize(1);
-    Reflection zap = scene.reflections.get(0);
-    assertThat(zap.attacker()).isInstanceOf(AreaEffectEntity.class);
-    assertThat(zap.source()).isNull();
-    assertThat(zap.buff()).isNull();
-    assertThat(knight.getHitPoints().getHitPoints()).isEqualTo(knight.getHitPoints().getMaximum());
-
-    scene.step(30);
-    List<Reflection> knights = scene.from("knight");
-    assertThat(knights).isNotEmpty();
-    // The Zap's stun lasts ten visits; a hit while it holds is reflected by nothing.
-    assertThat(knights.stream().filter(r -> r.hitSpeed() < 1))
-        .allSatisfy(r -> assertThat(r.buff()).isNull());
-    assertThat(knights.stream().filter(r -> r.hitSpeed() >= 1))
-        .allSatisfy(r -> assertThat(r.damage()).isEqualTo(reflectedDamage()));
-  }
-
-  @Test
-  @DisplayName(
       "the configured Zap, of the filter form, whose damage is a typed hit with the area effect as"
           + " its attacker, is not struck back: nothing in reach takes the buff or the damage")
   void aFilterFormZapIsNotStruckBack() {

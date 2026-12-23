@@ -29,12 +29,11 @@ final class AreaEffectRecords extends RowReader {
    * area effect is created. A buff that boosts one target or lasts longer by level, the life
    * condition, the tags other than the one that hides the pushback's presentation, the per-level
    * lifetime and the push's floor; its gate lift only in the filter form, whose load reads it. Its
-   * projectile is modelled, but not a launch from its source or a spread one; for a row with hit
-   * switches its hit action only for a Clone, as a buff spawn, a group of buff spawns and a taunt,
-   * and on a shaped row as a choice by team, one hit per target only with a hit action, and neither
-   * the hit action on itself nor the end on its first hit (both only in the filter form); following
-   * only its parent; its spawns only in a shuffled order; and its shape only as a rectangle with a
-   * filter whose hits do nothing but their hit action.
+   * projectile is modelled, but not a launch from its source; outside the filter form its hit
+   * action only on a shaped row, as a choice by team or between buff spawns, one hit per target
+   * only with a hit action, and neither the hit action on itself nor the end on its first hit (both
+   * only in the filter form); following only its parent; its spawns only in a shuffled order; and
+   * its shape only as a rectangle with a filter whose hits do nothing but their hit action.
    */
   private static final List<String> UNMODELLED_AREA_EFFECT_COLUMNS =
       List.of(
@@ -90,6 +89,13 @@ final class AreaEffectRecords extends RowReader {
   private static final Set<String> INERT_AREA_EFFECT_COLUMNS =
       Set.of("Name", "Base", "BuffNumber", "SpawnMaxRadius");
 
+  /**
+   * The air and ground hit switches. A row without a filter would choose what its hits reach by
+   * them; no area effect row of the client range sets either, and a row that sets one is refused as
+   * it is read.
+   */
+  private static final List<String> HIT_SWITCHES = List.of("HitsAir", "HitsGround");
+
   /** The columns of an area effect's row whose role is not yet established: none now. */
   private static final Set<String> PENDING_AREA_EFFECT_COLUMNS = Set.of();
 
@@ -100,7 +106,8 @@ final class AreaEffectRecords extends RowReader {
   /**
    * An area effect as the battle reads it, from the area effect objects table. A starting or
    * life-end action written inline, as Dark Magic's are, is the actions table's row named after the
-   * area effect and the column.
+   * area effect and the column. A row that sets an air or ground hit switch is refused here, naming
+   * the row and the switch.
    *
    * @param name the row's name
    */
@@ -108,22 +115,31 @@ final class AreaEffectRecords extends RowReader {
     GameTable table = tables.table(AREA_EFFECT_OBJECTS);
     checkArgument(table.has(name), () -> "the game tables have no area effect " + name);
     GameRow row = table.row(name).tracking();
+    for (String column : HIT_SWITCHES) {
+      if (row.bool(column)) {
+        throw new UnsupportedOperationException(
+            "the area effect "
+                + name
+                + " sets "
+                + column
+                + ", a hit switch that no area effect row of the client range sets, which is not"
+                + " modelled");
+      }
+    }
     List<String> unmodelled = new ArrayList<>();
     for (String column : UNMODELLED_AREA_EFFECT_COLUMNS) {
       if (sets(row, column) && !(column.equals("Tags") && presentationTags(row))) {
         unmodelled.add(column);
       }
     }
-    // The filter form: a row that names a filter and neither hit switch, as every shipped area
-    // effect row is, its class having no hit switches. It chooses what it
-    // reaches by the filter alone and deals its damage as a damage type. A shaped row is of the
-    // form when it names no damage type column either, which that class does not have: its Damage
-    // column is its damage type, and it lists what it reaches in its shape.
-    boolean filterHits =
-        (!sets(row, "Shape") || !sets(row, "DamageType"))
-            && sets(row, "Filter")
-            && !row.bool("HitsAir")
-            && !row.bool("HitsGround");
+    // The filter form: a row that names a filter, as every shipped area effect row that hits does,
+    // its class having no hit switches. It chooses what it reaches by the filter alone and deals
+    // its damage as a damage type. A shaped row is of the form when it names no damage type column
+    // either, which that class does not have: its Damage column is its damage type, and it lists
+    // what it reaches in its shape.
+    boolean filterHits = (!sets(row, "Shape") || !sets(row, "DamageType")) && sets(row, "Filter");
+    // The Clone switch: the filter form's hit pass does not read it, and no other hit pass does.
+    boolean clone = row.bool("Clone");
     AreaEffectData data =
         AreaEffectData.builder()
             .name(row.name())
@@ -135,11 +151,6 @@ final class AreaEffectRecords extends RowReader {
             .hitSpeedOffsetMs(row.intValue("HitSpeedOffset"))
             .damage(filterHits ? 0 : row.intValue("Damage"))
             .crownTowerDamagePercent(row.intValue("CrownTowerDamagePercent"))
-            .hitsAir(row.bool("HitsAir"))
-            .hitsGround(row.bool("HitsGround"))
-            .onlyEnemies(row.bool("OnlyEnemies"))
-            .ignoreBuildings(row.bool("IgnoreBuildings"))
-            .affectsHidden(row.bool("AffectsHidden"))
             .controlsBuff(row.bool("ControlsBuff"))
             .pushback(row.intValue("Pushback"))
             .pushbackAll(row.bool("PushbackAll"))
@@ -152,7 +163,6 @@ final class AreaEffectRecords extends RowReader {
             .buff(row.string("Buff").isEmpty() ? null : row.string("Buff"))
             .buffTimeMs(row.intValue("BuffTime"))
             .capBuffTimeToAreaEffectTime(row.bool("CapBuffTimeToAreaEffectTime"))
-            .onlyOwnTroops(row.bool("OnlyOwnTroops"))
             .spawnAreaEffectObject(
                 row.string("SpawnAreaEffectObject").isEmpty()
                     ? null
@@ -162,7 +172,6 @@ final class AreaEffectRecords extends RowReader {
             .projectileStartHeight(row.intValue("ProjectileStartHeight"))
             // On unless the row turns it off.
             .targetProjectiles(!row.has("TargetProjectiles") || row.bool("TargetProjectiles"))
-            .cloning(row.bool("Clone"))
             .onHitAction(actionName(row, "OnHitAction"))
             .oneHitPerTarget(row.bool("OneHitPerTarget"))
             .onHitSelfAction(actionName(row, "OnHitSelfAction"))
@@ -181,10 +190,7 @@ final class AreaEffectRecords extends RowReader {
             .stayAfterParentDies(row.bool("StayAfterParentDies"))
             .linkToInstigatorLife(row.bool("LinkToInstigatorLife"))
             .shaped(sets(row, "Shape"))
-            .filter(
-                (sets(row, "Shape") || filterHits) && sets(row, "Filter")
-                    ? row.string("Filter")
-                    : null)
+            .filter(sets(row, "Filter") ? row.string("Filter") : null)
             .filterHits(filterHits)
             .typedDamage(filterHits ? areaDamageType(row, unmodelled) : null)
             .unmodelledColumns(unmodelled)
@@ -204,25 +210,9 @@ final class AreaEffectRecords extends RowReader {
         unmodelled.add("Shape");
       }
     }
-    // For a row with hit switches, the hit action is modelled for a Clone, a Clone row whose hit
-    // action clones, and which neither deals damage nor applies a buff, as the shipped Clone does;
-    // and for a row that is not a Clone's whose hit action is a buff spawn, as the evolved Tesla's
-    // ring's is, a group of buff spawns, as the Goblin Curse's base is, a taunt, as the Goblin
-    // Demolisher's is, a group of taunts, as the hero Knight's is, or the evolved Dart Goblin's
-    // poison damage. The filter form's hit pass schedules any hit action on each object it lists,
-    // as it is built for that object, so it takes every one.
-    boolean cloning =
-        data.onHitAction() != null
-            && tables.action(data.onHitAction()).classType().equals("ActionClone");
-    boolean buffSpawns = data.onHitAction() != null && buffSpawnGroup(data.onHitAction());
-    boolean taunt = data.onHitAction() != null && tauntGroup(data.onHitAction());
-    // The evolved Dart Goblin's poison areas start its poison damage on what they reach.
-    boolean poison =
-        data.onHitAction() != null
-            && tables
-                .action(data.onHitAction())
-                .classType()
-                .equals("ActionBlowdartGoblinEvoDamage");
+    // The filter form's hit pass schedules any hit action on each object it lists, as it is built
+    // for that object, so it takes every one. Outside it only a shaped row's hit pass schedules
+    // one.
     // A shaped row's hit pass schedules a choice by team, as the evolved Baby Dragon's wind does.
     boolean byTeam =
         data.onHitAction() != null
@@ -235,17 +225,11 @@ final class AreaEffectRecords extends RowReader {
             && data.shaped()
             && data.shapeRadius() >= 1
             && buffSelect(data.onHitAction());
-    if (data.onHitAction() != null
-        && !data.filterHits()
-        && !(data.cloning() && cloning)
-        && !(!data.cloning() && !data.shaped() && (buffSpawns || taunt || poison))
-        && !byTeam
-        && !circleBuffs) {
+    if (data.onHitAction() != null && !data.filterHits() && !byTeam && !circleBuffs) {
       unmodelled.add("OnHitAction");
     }
-    // For a row with hit switches one hit per target is read by the hit action's loop; whether
-    // anything else reads it is not established. The filter form's hit pass reads it for every
-    // object it lists.
+    // Outside the filter form one hit per target is not read without a hit action; the filter
+    // form's hit pass reads it for every object it lists.
     if (data.oneHitPerTarget() && data.onHitAction() == null && !data.filterHits()) {
       unmodelled.add("OneHitPerTarget");
     }
@@ -262,22 +246,29 @@ final class AreaEffectRecords extends RowReader {
     if (sets(row, "FollowBehaviour") && !data.followsParent() && !data.followsTarget()) {
       unmodelled.add("FollowBehaviour");
     }
-    // The Filter is read only by the Shape path, which a row without a Shape never enters: a row
-    // without one hits by its air and ground switches, whatever filter it names, as the taunt
-    // cancelling rows do. A row that sets neither switch and names a filter would choose what it
-    // reaches by the filter alone, which is not modelled; read as its switches, it would reach
-    // nothing.
+    // A row with neither a filter nor a shape would choose what its hits reach by its air and
+    // ground switches, which it cannot set: its hits reach nothing, so what a hit would do is
+    // refused. Such a row still counts its hits, runs its actions, follows, spawns and chains.
     if (!data.shaped() && !data.filterHits()) {
-      if (sets(row, "Filter") && !data.hitsAir() && !data.hitsGround()) {
-        unmodelled.add("Filter");
+      if (data.damage() != 0) {
+        unmodelled.add("Damage");
+      }
+      if (data.pushback() != 0) {
+        unmodelled.add("Pushback");
+      }
+      if (data.buff() != null) {
+        unmodelled.add("Buff");
+      }
+      if (data.projectile() != null) {
+        unmodelled.add("Projectile");
       }
     }
     if (data.filterHits()) {
       filterForm(data, unmodelled);
     } else {
-      // The push columns beyond its distance are read only by the filter form's hit pass: a row
-      // with hit switches pushes by its own path, which lifting the gates, the separation and
-      // keeping the longer push are not held for.
+      // The push columns beyond its distance are read only by the filter form's hit pass: a shaped
+      // circle of the other form pushes by its own path, which lifting the gates, the separation
+      // and keeping the longer push are not held for.
       if (data.pushbackAll()) {
         unmodelled.add("PushbackAll");
       }
@@ -289,28 +280,13 @@ final class AreaEffectRecords extends RowReader {
       }
     }
     // The filter form's hit pass does not read the Clone switch: what a Clone reaches is its
-    // filter's choice, and what it does its hit action's.
-    if (data.cloning()
-        && !data.filterHits()
-        && (!cloning || data.damage() != 0 || data.buff() != null)) {
+    // filter's choice, and what it does its hit action's. No other hit pass reads it.
+    if (clone && !data.filterHits()) {
       unmodelled.add("Clone");
     }
     // Whether a projectile goes onto each object hit is read only by the filter form's hit pass.
     if (!data.targetProjectiles() && !data.filterHits()) {
       unmodelled.add("TargetProjectiles");
-    }
-    if (data.projectile() != null && !data.filterHits()) {
-      // A start height of -1 launches from the area effect's source at height 1000, which no row
-      // carried here does.
-      if (data.projectileStartHeight() == -1) {
-        unmodelled.add("ProjectileStartHeight");
-      }
-      // Without HitBiggestTargets every projectile from the second hit on is spread about the
-      // point by two battle draws; no shipped row has two hits without it.
-      int lifeHits = data.hitSpeedMs() == 0 ? 1 : data.lifeDurationMs() / data.hitSpeedMs();
-      if (!data.hitBiggestTargets() && lifeHits >= 2) {
-        unmodelled.add("Projectile");
-      }
     }
     // Without SpawnRandomizeSequence the spawner turns each direction by a fixed step from the side
     // the area effect is on, which no reference holds.
@@ -340,11 +316,12 @@ final class AreaEffectRecords extends RowReader {
    *
    * <p>A deflection (DeflectProjectilesEnabled, the Monk's Deflect) is not the hit pass's: the
    * deflection pass of a flying projectile reads only that switch, the area effect's radius and its
-   * team, never its filter or hit switches, so a filter form row deflects as a row with switches.
+   * team, never its filter, so a filter form row deflects as a row without a filter does.
    *
    * <p>Nor is the spawner (SpawnCharacter, the Skeleton King's graveyard): the update runs it after
    * its counters and before its hit pass, for a row of either form, reading only the spawn columns,
-   * its lifetime and its radius, so a filter form row makes its characters as a row with switches.
+   * its lifetime and its radius, so a filter form row makes its characters as a row without a
+   * filter does.
    */
   private void filterForm(AreaEffectData data, List<String> unmodelled) {
     if (data.projectile() != null && data.projectileStartHeight() < 0) {
@@ -474,48 +451,6 @@ final class AreaEffectRecords extends RowReader {
       unmodelled.add("Shape");
     }
     return data.toBuilder().shapeRadius(row.intValue("Radius")).build();
-  }
-
-  /**
-   * Whether a hit action is a taunt, or a group whose every part is a taunt: the hero Knight's
-   * checks its start gate on the unit it reaches, then schedules its taunt there.
-   */
-  private boolean tauntGroup(String action) {
-    GameAction row = tables.action(action);
-    if (row.classType().equals("ActionTaunt")) {
-      return true;
-    }
-    if (!row.classType().equals("ActionGroup")) {
-      return false;
-    }
-    for (JsonNode part : row.fields().path("SubActions")) {
-      if (!tables.action(part.path("action").asText()).classType().equals("ActionTaunt")) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Whether an action row spawns buffs only: a buff spawn, as the evolved Tesla's ring runs, or a
-   * group whose every part spawns a buff.
-   */
-  private boolean buffSpawnGroup(String action) {
-    GameAction row = tables.action(action);
-    if (row.classType().equals("ActionSpawn")) {
-      return row.fields().path("SpawnType").asText("").equals("BuffType");
-    }
-    if (!row.classType().equals("ActionGroup")) {
-      return false;
-    }
-    for (JsonNode part : row.fields().path("SubActions")) {
-      GameAction sub = tables.action(part.path("action").asText());
-      if (!sub.classType().equals("ActionSpawn")
-          || !sub.fields().path("SpawnType").asText("").equals("BuffType")) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
