@@ -54,6 +54,10 @@ import org.crforge.stats.Groupings.SideAndName;
  * counts for no one. Only deaths a hit causes are kills: a lifetime that runs out, a bomb removed
  * at the end of its deploy and a rider let go are not.
  *
+ * <p>A hit or a kill that counts for an object whose card play identity the battle core does not
+ * model is refused as it is told ({@link CardPlay#of}): no path of a battle makes such an object,
+ * and it is never summed under a guessed key.
+ *
  * <p>Nothing in the battle reads it: it watches from outside the tick, as a combat observer and as
  * a world observer, the latter for the projectiles' launches alone.
  */
