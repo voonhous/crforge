@@ -420,6 +420,8 @@
   "enchant-visual-stop-v1/enchant_visual_stop_valkyrie_hero_captured": {"outcome": "diagnostic_match"},
   "entity-identity-generated-v1/identity_roll_third_deflect": {"outcome": "diagnostic_match"},
   "entity-identity-v1/identity_barbarian_king_pull_ladder_1": {"outcome": "diagnostic_match"},
+  "entity-identity-v1/identity_buff_death_spawn_enemy_side": {"outcome": "diagnostic_match"},
+  "entity-identity-v1/identity_buff_death_spawn_own_side": {"outcome": "diagnostic_match"},
   "entity-identity-v1/identity_challenge_twenty_win": {"outcome": "diagnostic_match"},
   "entity-identity-v1/identity_clone_chain_drill": {"outcome": "diagnostic_match"},
   "entity-identity-v1/identity_evo_skeletons_refused_then_plain": {"outcome": "diagnostic_match"},

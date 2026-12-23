@@ -698,15 +698,15 @@ The play writes the identity on what it makes. Every object then hands its own o
 
 - Towers, their shots and what a tower makes carry no play (-1, -1, 0, -1).
 - A buff's death spawn made for the enemy side carries no play.
+- A buff's death spawn made for its holder's own side carries the identity of the holder that dies, as the holder's own death spawn does, not the identity of what applied the buff. On data versions 17.456.261212 and 17.456.261213 the buffs that have one are applied by event game modes (`Event_MysteryBuff`, `Event_TrickOrTreat`), by `GoblinPartyRocket`, a card whose row is not visible (`NotVisible`), and by an area effect whose projectile nothing launches, so no card a player can put in a deck reaches it.
 - A deflected projectile takes the deflector's identity.
 - A hero Barbarian turned over to the other side as its roll is deflected takes the identity of that side's king tower, so it carries no play.
 - The evolved Dart Goblin's poison areas carry the identity of the dart or the Dart Goblin that started the poison on the object, kept through every later dart's hit.
 
-Not modelled: the identity of a buff's death spawn made for its own side, of a projectile an area effect launches as it updates, and of an object whose side changes (the game keeps its cast id and clears its deck slot). These objects carry an identity that is not modelled, and a check that reads one refuses it.
+Not modelled: the identity of a projectile an area effect launches as it updates, and of an object whose side changes (the game keeps its cast id and clears its deck slot). These objects carry an identity that is not modelled, and a check that reads one refuses it.
 
-On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches any of the three:
+On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches either of the two:
 
-- **A buff's death spawn for its own side.** The buffs that have one are applied by event game modes (`Event_MysteryBuff`, `Event_TrickOrTreat`), by `GoblinPartyRocket`, a card whose row is not visible (`NotVisible`), and by an area effect whose projectile nothing launches.
 - **A projectile an area effect launches as it updates.** This is the launch of an area effect that hits by its air and ground switches (`HitsAir`, `HitsGround`), and no area effect row sets either. Every area effect that launches a projectile, the Lightning's and the Royal Delivery's among them, lists what it hits by its filter, and that launch carries the identity.
 - **A side change.** The buffs that switch their holder's side (`SwitchTeam`) are applied by `SuperEliteArcher`, a card whose row is not visible and which an event game mode puts in the deck (`Event_SuperMagicArcher`), and by the area effect of an action nothing uses.
 
