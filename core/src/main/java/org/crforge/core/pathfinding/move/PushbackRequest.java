@@ -160,6 +160,7 @@ public final class PushbackRequest {
       m.setTargetX(m.getTargetX() + distance * dx / length);
       m.setTargetY(m.getTargetY() + distance * dy / length);
       m.setPushbackInFlight(1);
+      queries.pushbackStarted(dx, dy);
     } else {
       m.setPushbackInFlight(0);
       m.setAttackPushback(0);

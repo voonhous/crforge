@@ -12,6 +12,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import org.crforge.core.battle.GameData;
 import org.crforge.core.pathfinding.EntityFlags;
 import org.crforge.core.pathfinding.GridEntity;
@@ -114,5 +116,43 @@ class PushbackRequestTest {
       started += answer;
     }
     assertThat(started).as("requests that reached the setter").isEqualTo(748);
+  }
+
+  /** What an entity of an id at (1000, 1000) is told as the setter pushes it from a point. */
+  private static List<int[]> started(int id, int x, int y, int distance, boolean subtract) {
+    List<int[]> told = new ArrayList<>();
+    GridEntity owner = new GridEntity();
+    owner.setFlagBits(BITS);
+    owner.setX(1000);
+    owner.setY(1000);
+    owner.setId(id);
+    PushbackQueries queries =
+        new PushbackQueries() {
+          @Override
+          public boolean ignoresPushback() {
+            return false;
+          }
+
+          @Override
+          public void pushbackStarted(int directionX, int directionY) {
+            told.add(new int[] {directionX, directionY});
+          }
+        };
+    PushbackRequest.set(
+        new MovementState(), owner, queries, x, y, distance, false, subtract, false);
+    return told;
+  }
+
+  @Test
+  @DisplayName(
+      "a started pushback is told with the entity less the point it is pushed from, or 1 or -1"
+          + " across by its id when it stands on the point; one with nothing to fly is not told")
+  void aStartedPushbackIsToldWithItsDirection() {
+    assertThat(started(6, 400, 1300, 500, false)).containsExactly(new int[] {600, -300});
+    assertThat(started(6, 1000, 1000, 500, false)).containsExactly(new int[] {1, 0});
+    assertThat(started(7, 1000, 1000, 500, false)).containsExactly(new int[] {-1, 0});
+    // The separation of 600 taken off the 600 leaves nothing to fly.
+    assertThat(started(6, 400, 1000, 600, true)).isEmpty();
+    assertThat(started(6, 400, 1000, 0, false)).isEmpty();
   }
 }

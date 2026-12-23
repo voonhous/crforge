@@ -201,6 +201,13 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   /** The entity's level, packed against its rarity; see {@link PackedLevel}. */
   @Getter private int packedLevel;
 
+  /**
+   * The sum of the level changes the entity has taken since it was made ({@link
+   * #changeLevel(int)}), in levels: above 0 after a net rise, below 0 after a net fall. Only
+   * another level change moves it, and nothing in the battle reads it.
+   */
+  @Getter private int levelChange;
+
   /** The entity's hit points, or null when its hit points at its level are not positive. */
   @Getter private final HitPoints hitPoints;
 
@@ -891,6 +898,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
           TargetView target, int damage, int hitId, int directionX, int directionY) {
         // Queued for the damage drain.
         world.getHits().dealDirectHit(WorldEntity.this, target, damage, directionX, directionY);
+        world.getEvents().directHitQueued(WorldEntity.this, target, directionX, directionY);
       }
 
       @Override
@@ -2594,6 +2602,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
           "changing the level of " + name() + ", a princess-slot tower, is not established");
     }
     packedLevel = PackedLevel.pack(packed, data.rarity());
+    levelChange += delta;
     targetView.setPendingDamageKey(packedLevel);
     damage = damageAt(packedLevel);
     if (hitPoints == null) {

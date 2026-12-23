@@ -15,6 +15,7 @@ import org.crforge.core.battle.action.Berserk;
 import org.crforge.core.battle.action.GoblinHutLifeState;
 import org.crforge.core.battle.action.ShapeSelector;
 import org.crforge.core.battle.action.TargetIndicatorAttack;
+import org.crforge.core.battle.deploy.CardPlacement;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.pathfinding.combat.AreaDamage;
@@ -105,6 +106,71 @@ public interface WorldObserver {
    */
   default void projectileImpacted(
       int tick, ProjectileEntity projectile, WorldEntity target, int damage, DamageResult result) {}
+
+  /**
+   * A projectile without an area arrived at its one target and queued its hit for the damage drain.
+   * What the hit did is told as the drain deals it ({@link #projectileImpacted}).
+   *
+   * @param tick the tick of the arrival
+   * @param projectile the projectile, standing at its aim
+   * @param target the entity the hit is queued for
+   * @param directionX the hit's direction along the width: the projectile's aim less its start
+   * @param directionY the same along the length
+   */
+  default void projectileHitAimed(
+      int tick, ProjectileEntity projectile, WorldEntity target, int directionX, int directionY) {}
+
+  /**
+   * A projectile queued a hit on an entity a query found, such as one its flying body reached on
+   * its way, for the damage drain, whose guards may still turn it away.
+   *
+   * @param tick the tick of the hit
+   * @param projectile the projectile
+   * @param target the entity the hit is queued for
+   * @param directionX the hit's direction along the width: the entity less the query's centre
+   * @param directionY the same along the length
+   */
+  default void travellingHitQueued(
+      int tick, ProjectileEntity projectile, WorldEntity target, int directionX, int directionY) {}
+
+  /**
+   * An attack queued its direct hit on its one target for the damage drain, whose guards may still
+   * turn it away. Neither an area's hits nor the hit of a dash's landing is told here.
+   *
+   * @param tick the tick of the hit
+   * @param attacker the entity whose hit it is
+   * @param target the entity the hit is queued for, or null for one that has left the battle
+   * @param directionX the hit's direction along the width: where the attacker's target stood at the
+   *     start of its targeting visit, less the attacker
+   * @param directionY the same along the length
+   */
+  default void directHitQueued(
+      int tick, WorldEntity attacker, WorldEntity target, int directionX, int directionY) {}
+
+  /**
+   * A push a unit carries queued its damage on an object it reached for the damage drain, whose
+   * guards may still turn it away.
+   *
+   * @param tick the tick of the hit
+   * @param unit the unit that carries the push
+   * @param target the object the damage is queued for
+   * @param directionX the hit's direction along the width: the object less the unit
+   * @param directionY the same along the length
+   */
+  default void carriedPushHitQueued(
+      int tick, CharacterEntity unit, WorldEntity target, int directionX, int directionY) {}
+
+  /**
+   * A pushback started on a unit, whatever asked for it, its own recoil after a launch included,
+   * with at least one game unit to fly.
+   *
+   * @param tick the battle tick
+   * @param unit the unit pushed
+   * @param directionX the direction it is pushed along the width: the unit less the point it is
+   *     pushed from, or, when it stands on that point, 1 for an even id and -1 for an odd one
+   * @param directionY the same along the length, 0 when it stands on that point
+   */
+  default void pushbackStarted(int tick, WorldEntity unit, int directionX, int directionY) {}
 
   /**
    * An arena entity left the battle. Every remaining entity has been told of it, so what the
@@ -649,6 +715,28 @@ public interface WorldObserver {
    * @param unit the unit, with its id
    */
   default void characterPlayed(int tick, CharacterEntity unit) {}
+
+  /**
+   * A card play made a unit at a place in the play's formation, told just after {@link
+   * #characterPlayed}. A unit that tunnels to its placement is not told here.
+   *
+   * @param tick the battle tick
+   * @param unit the unit, with its id
+   * @param placed the unit as the play placed it: its place in the formation, its offset from the
+   *     placed point and whether it deploys at once or waits its turn
+   */
+  default void characterPlacedInFormation(
+      int tick, CharacterEntity unit, CardPlacement.Unit placed) {}
+
+  /**
+   * A dying object's death spawn, the one its own row names, made a child, told just after {@link
+   * #characterSpawned}. The spawn of a buff it died carrying is told as {@link #buffDeathSpawn}.
+   *
+   * @param tick the tick the spawn ran on
+   * @param dying the dying object
+   * @param child the child
+   */
+  default void characterDeathSpawned(int tick, WorldEntity dying, CharacterEntity child) {}
 
   /**
    * A unit that surfaced was morphed into a new object, which is queued and deploying.

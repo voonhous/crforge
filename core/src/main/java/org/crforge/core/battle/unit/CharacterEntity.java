@@ -385,6 +385,12 @@ public class CharacterEntity extends WorldEntity {
           return getBuffs().ignoresPushBack();
         }
 
+        /** Tells the world's observers of the pushback; nothing in the battle hears of it. */
+        @Override
+        public void pushbackStarted(int directionX, int directionY) {
+          world.getEvents().pushbackStarted(CharacterEntity.this, directionX, directionY);
+        }
+
         /**
          * The character's own hidden test: a request that does not reach hidden units refuses one
          * that waits its turn to deploy, tunnels, routes underground or hides, whatever gates the

@@ -132,6 +132,13 @@ final class DamagingPushBackRun extends ActionInstance {
               object.getView().getX() - view.getX(),
               object.getView().getY() - view.getY(),
               columns.noCounter());
+      world
+          .getEvents()
+          .carriedPushHitQueued(
+              unit,
+              object,
+              object.getView().getX() - view.getX(),
+              object.getView().getY() - view.getY());
       if (!noticed) {
         unit.actionHolder().attackEnded();
         noticed = true;

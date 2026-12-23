@@ -243,6 +243,12 @@ public class ProjectileEntity extends BattleEntity
   /** Height above the ground, in game units. */
   @Getter private int z;
 
+  /**
+   * The height before the projectile's last move, in game units; its launch height before its first
+   * move. Nothing in the battle reads it.
+   */
+  @Getter private int previousZ;
+
   /** Where the flight started. */
   @Getter private int startX;
 
@@ -744,6 +750,7 @@ public class ProjectileEntity extends BattleEntity
     this.x = sx;
     this.y = sy;
     this.z = sz;
+    this.previousZ = sz;
     this.target = target;
     this.owner = launcher;
     this.ownerId = launcher == null ? 0 : launcher.getId();
@@ -812,6 +819,7 @@ public class ProjectileEntity extends BattleEntity
       // runs from it to the aim height, which a homing projectile's re-aim still moves onto its
       // target's. No hit test reads a height, so it moves no hit and no arrival.
       z = data.constantHeight();
+      previousZ = z;
       startZ = z;
       aimZ = z;
     }
@@ -1001,6 +1009,7 @@ public class ProjectileEntity extends BattleEntity
 
   /** Moves the projectile. */
   void moveTo(int newX, int newY, int newZ) {
+    previousZ = z;
     x = newX;
     y = newY;
     z = newZ;

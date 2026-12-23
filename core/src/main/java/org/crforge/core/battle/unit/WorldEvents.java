@@ -20,6 +20,7 @@ import org.crforge.core.battle.action.GoblinHutLifeState;
 import org.crforge.core.battle.action.ShapeSelector;
 import org.crforge.core.battle.action.SpawnGuard;
 import org.crforge.core.battle.action.TargetIndicatorAttack;
+import org.crforge.core.battle.deploy.CardPlacement;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.pathfinding.combat.AreaDamage;
@@ -136,6 +137,20 @@ public final class WorldEvents {
     }
   }
 
+  /** Tells every observer the unit's place in the formation of the card play that made it. */
+  void characterPlacedInFormation(CharacterEntity unit, CardPlacement.Unit placed) {
+    for (WorldObserver observer : observers) {
+      observer.characterPlacedInFormation(tick(), unit, placed);
+    }
+  }
+
+  /** Tells every observer a dying object's death spawn made the child. */
+  void characterDeathSpawned(WorldEntity dying, CharacterEntity child) {
+    for (WorldObserver observer : observers) {
+      observer.characterDeathSpawned(tick(), dying, child);
+    }
+  }
+
   /** Tells every observer a unit's ability was requested, and whether it is cast at once. */
   void abilityRequested(CharacterEntity unit, boolean now) {
     for (WorldObserver observer : observers) {
@@ -159,6 +174,45 @@ public final class WorldEvents {
   void kamikazeHitEnded(WorldEntity unit, boolean kills) {
     for (WorldObserver observer : observers) {
       observer.kamikazeHitEnded(tick(), unit, kills);
+    }
+  }
+
+  /** Tells every observer a projectile queued its hit on its one target. */
+  public void projectileHitAimed(
+      ProjectileEntity projectile, WorldEntity target, int directionX, int directionY) {
+    for (WorldObserver observer : observers) {
+      observer.projectileHitAimed(tick(), projectile, target, directionX, directionY);
+    }
+  }
+
+  /** Tells every observer a projectile queued its hit on an entity a query found. */
+  void travellingHitQueued(
+      ProjectileEntity projectile, WorldEntity target, int directionX, int directionY) {
+    for (WorldObserver observer : observers) {
+      observer.travellingHitQueued(tick(), projectile, target, directionX, directionY);
+    }
+  }
+
+  /** Tells every observer an attack queued its direct hit; the target is looked up only then. */
+  void directHitQueued(WorldEntity attacker, TargetView target, int directionX, int directionY) {
+    for (WorldObserver observer : observers) {
+      observer.directHitQueued(
+          tick(), attacker, world.entityOf(target.getEntity()), directionX, directionY);
+    }
+  }
+
+  /** Tells every observer a carried push queued its damage on an object. */
+  void carriedPushHitQueued(
+      CharacterEntity unit, WorldEntity target, int directionX, int directionY) {
+    for (WorldObserver observer : observers) {
+      observer.carriedPushHitQueued(tick(), unit, target, directionX, directionY);
+    }
+  }
+
+  /** Tells every observer a pushback started on a unit. */
+  void pushbackStarted(WorldEntity unit, int directionX, int directionY) {
+    for (WorldObserver observer : observers) {
+      observer.pushbackStarted(tick(), unit, directionX, directionY);
     }
   }
 
