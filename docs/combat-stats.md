@@ -90,6 +90,8 @@ The name in a `SideAndName` is the name of the game's row the object was made fr
 
 A card play includes everything it made, and everything those made in turn: the Golemites and the death blast count for the Golem's play.
 
+The side, the name and the card play of an entry are those of the moment of the hit. An object can change afterwards: a hero Barbarian turned over stands on the other side and carries no play, and a deflected projectile carries its deflector's play. What it did before the change stays with the side and the play it had then.
+
 ## Who a hit counts for
 
 | The hit | Per object and per name | Per card play and per card |
@@ -199,7 +201,7 @@ The battle core has two observers. `CombatObserver` is the one for analysis.
 
 ## Your own grouping
 
-A grouping is any function of a `Credit`: one hit or one kill, with the object it counts for (`by()`), what it came from (`cause()`), its target and its tick.
+A grouping is any function of a `Credit`: one hit or one kill, with the object it counts for (`by()`), what it came from (`cause()`), its target and its tick. It also keeps the two keys read at the hit, `sideAndName()` and `cardPlay()`.
 
 ```java
 // Damage per minute of the battle: 1200 ticks are 60 seconds.
@@ -210,6 +212,8 @@ Tally<SideAndName> taken = stats.by(credit -> SideAndName.of(credit.target()));
 ```
 
 `stats.credits()` gives the credits themselves, in the order they happened.
+
+The objects of a credit are the battle's own, so `credit.by().side()` or `SideAndName.of(credit.target())` read them as they stand when you sum, not as they stood at the hit. For the side, the name and the card play a hit counts for, use `credit.sideAndName()` and `credit.cardPlay()`.
 
 ## Limits
 

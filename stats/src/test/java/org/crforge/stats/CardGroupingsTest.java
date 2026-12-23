@@ -325,4 +325,43 @@ class CardGroupingsTest {
         .forEach((play, totals) -> rolledUp.merge(play.card(), totals, Totals::plus));
     assertThat(rolledUp).isEqualTo(perCard.byKey());
   }
+
+  @Test
+  @DisplayName(
+      "a hit keeps the side, the name and the card play of the time it landed, whatever becomes"
+          + " of the object it counts for")
+  void aHitKeepsTheKeysOfTheTimeItLanded() {
+    Scene scene = new Scene(Collections.nCopies(8, "Knight"), false);
+    CharacterEntity red = scene.still(1, "Knight", 3500, 14000, "red");
+    scene.step(scene.match().getStartCooldownTicks());
+    int before = hitPoints(red);
+
+    Play play = scene.play("Knight", 3500, 12000);
+    CharacterEntity knight = play.units().get(0);
+    for (int i = 0; i < 400 && hitPoints(red) == before; i++) {
+      scene.step(1);
+    }
+    int lost = before - hitPoints(red);
+    assertThat(lost).isPositive();
+    Totals hit = new Totals(lost, 0, 0, 0);
+    CardPlay knightPlay = played(0, play, 0);
+    SideAndName blueKnight = new SideAndName(0, "Knight");
+    assertThat(scene.perCardPlay().of(knightPlay)).isEqualTo(hit);
+    assertThat(scene.stats.by(Groupings.perSideAndName()).of(blueKnight)).isEqualTo(hit);
+
+    // The Knight goes over to side 1 and carries no play from then on, as a hero Barbarian turned
+    // over does.
+    knight.getView().setSide(1);
+    knight.setIdentity(PlayIdentity.NO_PLAY);
+
+    // Its hit still counts for side 0's Knights, for the play that made it and for its card.
+    assertThat(scene.stats.by(Groupings.perSideAndName()).of(blueKnight)).isEqualTo(hit);
+    assertThat(scene.perCardPlay().of(knightPlay)).isEqualTo(hit);
+    assertThat(scene.perCard().of(knightPlay.card())).isEqualTo(hit);
+    assertThat(scene.perCardPlay().of(new CardPlay(1, Origin.NO_PLAY, -1, -1)))
+        .isEqualTo(Totals.NONE);
+    // Read from the object now, the keys are those of where it stands.
+    assertThat(SideAndName.of(knight)).isEqualTo(new SideAndName(1, "Knight"));
+    assertThat(CardPlay.of(knight)).isEqualTo(new CardPlay(1, Origin.NO_PLAY, -1, -1));
+  }
 }

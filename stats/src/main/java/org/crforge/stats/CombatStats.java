@@ -18,6 +18,8 @@ import org.crforge.core.battle.unit.BattleWorld;
 import org.crforge.core.battle.unit.CombatObserver;
 import org.crforge.core.battle.unit.WorldEntity;
 import org.crforge.core.battle.unit.WorldObserver;
+import org.crforge.stats.Groupings.CardPlay;
+import org.crforge.stats.Groupings.SideAndName;
 
 /**
  * Records, for one battle, every hit that lands and every kill a hit makes, each with the object it
@@ -108,14 +110,13 @@ public final class CombatStats implements CombatObserver, WorldObserver {
   public void hit(Hit hit) {
     lastHit = hit;
     credits.add(
-        new Credit(
+        credit(
             hit.tick(),
             countsFor(hit.dealer(), hit.cause()),
             hit.cause(),
             hit.target(),
             hit.hitPointsLost(),
             hit.shieldLost(),
-            crownTower(hit.target()),
             false));
   }
 
@@ -127,16 +128,32 @@ public final class CombatStats implements CombatObserver, WorldObserver {
             ? killing.dealer()
             : null;
     SpawnHost killer = death.killer() instanceof SpawnHost host ? host : null;
-    credits.add(
-        new Credit(
-            death.tick(),
-            countsFor(dealer, killer),
-            killer,
-            death.dying(),
-            0,
-            0,
-            crownTower(death.dying()),
-            true));
+    credits.add(credit(death.tick(), countsFor(dealer, killer), killer, death.dying(), 0, 0, true));
+  }
+
+  /**
+   * A credit, with the side, the name and the card play it counts for read now, as the hit lands or
+   * the kill is made: an object's side and identity can change later.
+   */
+  private static Credit credit(
+      int tick,
+      SpawnHost by,
+      SpawnHost cause,
+      WorldEntity target,
+      int damage,
+      int shieldDamage,
+      boolean kill) {
+    return new Credit(
+        tick,
+        by,
+        cause,
+        target,
+        damage,
+        shieldDamage,
+        crownTower(target),
+        kill,
+        by == null ? null : SideAndName.of(by),
+        by == null ? null : CardPlay.of(cause != null ? cause : by));
   }
 
   /** Who a hit or a kill counts for, by the rule in the class comment; null for no source. */

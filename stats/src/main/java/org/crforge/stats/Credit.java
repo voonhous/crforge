@@ -8,10 +8,18 @@ package org.crforge.stats;
 
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.battle.unit.WorldEntity;
+import org.crforge.stats.Groupings.CardPlay;
+import org.crforge.stats.Groupings.SideAndName;
 
 /**
  * One hit that landed, or one kill, and the object it counts for: the fact {@link CombatStats}
  * records and {@link Tally} sums. A hit and the kill it makes are two credits.
+ *
+ * <p>A credit holds the objects themselves, and an object can change after the hit: a hero
+ * Barbarian turned over stands on the other side and carries no play, a deflected projectile
+ * carries the deflector's play. So the side, the name and the card play a credit counts for are
+ * read as it is recorded and kept here ({@link #sideAndName}, {@link #cardPlay}): what an object
+ * did before such a change stays with the side and the play it had then.
  *
  * @param tick the battle tick of the hit or the kill
  * @param by the object the hit or the kill counts for (see {@link CombatStats} for the rule): a
@@ -26,6 +34,10 @@ import org.crforge.core.battle.unit.WorldEntity;
  * @param shieldDamage the shield hit points it lost to the hit; 0 for a kill
  * @param onCrownTower whether the target is a crown tower, the king tower or a princess tower
  * @param kill true for the kill, false for the hit
+ * @param sideAndName the side and the row name of the object it counts for, as they stood at the
+ *     hit or the kill; null for no source
+ * @param cardPlay the card play it counts for, read at the hit or the kill from the object {@link
+ *     Groupings#identifiedBy} names; null for no source
  */
 public record Credit(
     int tick,
@@ -35,7 +47,9 @@ public record Credit(
     int damage,
     int shieldDamage,
     boolean onCrownTower,
-    boolean kill) {
+    boolean kill,
+    SideAndName sideAndName,
+    CardPlay cardPlay) {
 
   /** True for a hit or a kill with no source: no dealer and no cause. */
   public boolean noSource() {
