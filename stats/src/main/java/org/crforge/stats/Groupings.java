@@ -33,16 +33,16 @@ import org.crforge.core.battle.unit.WorldEntity;
  * object {@link #identifiedBy} names: what the hit came from, the credit's cause, when it has one
  * (for a kill, its killer), else the object it counts for. So a spell's projectile, whose dealer is
  * its side's king tower, counts for the spell's play, and what a death spawn or a periodic spawn
- * does counts for the play of the unit that made it. The identity is the game's own, followed as it
- * stands: what a clone does counts for the Clone's play, what a deflected projectile does for the
- * deflector's play.
+ * does counts for the play of the unit that made it. The identity is the game's own, read as the
+ * hit lands or the kill is made: what a clone does counts for the Clone's play, what a deflected
+ * projectile does from its deflection on for the deflector's play.
  *
  * <p>The game keeps the side on the object, not in the identity: a key's side is the side of the
- * object its identity is read from. In what the battle core models that is always the side of the
- * play: a deflected projectile and a hero Barbarian turned over take their new side's identity with
- * the side, a buff's death spawn made for the enemy side carries no play, the Clone copies units of
- * its own side, and an object whose side changes otherwise carries an identity that is not
- * modelled.
+ * object its identity is read from, at the hit or the kill as the identity is. In what the battle
+ * core models that is always the side of the play: a deflected projectile and a hero Barbarian
+ * turned over take their new side's identity with the side, a buff's death spawn made for the enemy
+ * side carries no play, the Clone copies units of its own side, and an object whose side changes
+ * otherwise carries an identity that is not modelled.
  *
  * <p>An object no card play made (a tower, its shots, what a tower makes) and an object whose
  * identity is not modelled each sum under a key of their own per side ({@link Origin}), never under
@@ -61,7 +61,7 @@ public final class Groupings {
    */
   public record SideAndName(int side, String name) {
 
-    /** The side and row name of an object. */
+    /** The side and row name of an object, as it stands now. */
     public static SideAndName of(SpawnHost object) {
       return new SideAndName(object.side(), rowName(object));
     }
@@ -72,9 +72,12 @@ public final class Groupings {
     return Credit::by;
   }
 
-  /** Per side and row name: every Knight of side 0 together. */
+  /**
+   * Per side and row name: every Knight of side 0 together. The side and the name are those of the
+   * object a credit counts for at the hit or the kill.
+   */
   public static Function<Credit, SideAndName> perSideAndName() {
-    return credit -> SideAndName.of(credit.by());
+    return Credit::sideAndName;
   }
 
   /**
@@ -121,7 +124,7 @@ public final class Groupings {
    */
   public record CardPlay(int side, Origin origin, int castId, int deckSlot) {
 
-    /** The card play an object traces back to, from its identity and its side. */
+    /** The card play an object traces back to, from its identity and its side as they stand now. */
     public static CardPlay of(SpawnHost object) {
       PlayIdentity identity = object.identity();
       Origin origin = Origin.of(identity);
@@ -149,7 +152,7 @@ public final class Groupings {
    */
   public record DeckCard(int side, Origin origin, int deckSlot) {
 
-    /** The deck card an object traces back to, from its identity and its side. */
+    /** The deck card an object traces back to, from its identity and its side as they stand now. */
     public static DeckCard of(SpawnHost object) {
       return CardPlay.of(object).card();
     }
@@ -170,14 +173,17 @@ public final class Groupings {
     }
   }
 
-  /** Per card play: one play of a card by a side, all it made and all they made. */
+  /**
+   * Per card play: one play of a card by a side, all it made and all they made. The play is the one
+   * the object {@link #identifiedBy} names traced back to at the hit or the kill.
+   */
   public static Function<Credit, CardPlay> perCardPlay() {
-    return credit -> CardPlay.of(identifiedBy(credit));
+    return Credit::cardPlay;
   }
 
-  /** Per card: every play of one deck card of a side together. */
+  /** Per card: every play of one deck card of a side together, each play read as per card play. */
   public static Function<Credit, DeckCard> perCard() {
-    return credit -> DeckCard.of(identifiedBy(credit));
+    return credit -> credit.cardPlay().card();
   }
 
   /**
