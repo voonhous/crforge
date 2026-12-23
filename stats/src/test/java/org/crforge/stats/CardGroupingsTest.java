@@ -7,6 +7,7 @@
 package org.crforge.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -276,29 +277,20 @@ class CardGroupingsTest {
   @Test
   @DisplayName(
       "per card play and per card add up to the totals per object, with the same no-source and"
-          + " to-itself buckets, and an object whose identity is not modelled has its own key")
+          + " to-itself buckets")
   void bothAddUpToPerObject() {
     Scene scene = new Scene(KNIGHTS, true);
     scene.still(1, "Knight", 3500, 14000, "red");
     CharacterEntity doomed = scene.still(1, "Knight", 14500, 22000, "doomed");
     CharacterEntity self = scene.still(1, "Knight", 9000, 22000, "self");
-    CharacterEntity unknown = scene.still(1, "Knight", 9000, 24000, "unknown");
-    CharacterEntity victim = scene.still(0, "Knight", 14500, 3000, "victim");
     scene.step(40);
-    // The identity of what made this unit is not modelled.
-    unknown.setIdentity(PlayIdentity.NOT_MODELLED);
     Play knight = scene.play("Knight", 3500, 12000);
     scene.step(200);
     int doomedHitPoints = hitPoints(doomed);
     int selfHitPoints = hitPoints(self);
-    int victimBefore = hitPoints(victim);
-    scene.battle.getWorld().getHits().dealDirectHit(unknown, victim.getTargetView(), 100, 0, 1000);
     scene.battle.getWorld().getHits().kill(doomed, null);
     scene.battle.getWorld().getHits().kill(self, self);
-    scene.step(1);
-    int unknownDamage = victimBefore - hitPoints(victim);
-    assertThat(unknownDamage).isPositive();
-    scene.step(200);
+    scene.step(201);
 
     Tally<SpawnHost> perObject = scene.stats.by(Groupings.perObject());
     Tally<CardPlay> perCardPlay = scene.perCardPlay();
@@ -311,19 +303,40 @@ class CardGroupingsTest {
       assertThat(tally.toItself()).isEqualTo(perObject.toItself());
       assertThat(tally.total()).isEqualTo(perObject.total());
     }
-    // The Knight's play, the towers' no play of each side, and the unit not modelled.
+    // The Knight's play and the towers' no play.
     assertThat(perCardPlay.of(played(0, knight, 0)).damage()).isPositive();
     assertThat(perCardPlay.of(new CardPlay(0, Origin.NO_PLAY, -1, -1)).damage()).isPositive();
-    assertThat(perCardPlay.of(new CardPlay(1, Origin.NOT_MODELLED, -1, -1)))
-        .isEqualTo(new Totals(unknownDamage, 0, 0, 0));
-    assertThat(perCard.of(new DeckCard(1, Origin.NOT_MODELLED, -1)))
-        .isEqualTo(new Totals(unknownDamage, 0, 0, 0));
     // Every card play's totals summed by its card are the totals per card.
     Map<DeckCard, Totals> rolledUp = new LinkedHashMap<>();
     perCardPlay
         .byKey()
         .forEach((play, totals) -> rolledUp.merge(play.card(), totals, Totals::plus));
     assertThat(rolledUp).isEqualTo(perCard.byKey());
+  }
+
+  @Test
+  @DisplayName(
+      "a hit of an object whose card play identity is not modelled is refused, never summed under"
+          + " a key of its own")
+  void aHitOfAnObjectWhoseIdentityIsNotModelledIsRefused() {
+    Scene scene = new Scene(KNIGHTS, true);
+    CharacterEntity unknown = scene.still(1, "Knight", 9000, 24000, "unknown");
+    CharacterEntity victim = scene.still(0, "Knight", 14500, 3000, "victim");
+    scene.step(40);
+    // The identity of what made this unit is not modelled: no path of a battle makes one.
+    unknown.setIdentity(PlayIdentity.NOT_MODELLED);
+
+    assertThatThrownBy(() -> CardPlay.of(unknown))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("not modelled");
+    assertThatThrownBy(() -> DeckCard.of(unknown))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("not modelled");
+    // Its hit refuses the battle's step, as the stats read the card play at the hit.
+    scene.battle.getWorld().getHits().dealDirectHit(unknown, victim.getTargetView(), 100, 0, 1000);
+    assertThatThrownBy(() -> scene.step(1))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining("not modelled");
   }
 
   @Test

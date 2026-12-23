@@ -45,10 +45,13 @@ import org.crforge.core.battle.unit.WorldEntity;
  * keeps its cast id and loses its deck slot for good, so what it does while moved counts for the
  * side it stands on, under the cast id of the other side's play and with deck slot -1.
  *
- * <p>An object no card play made (a tower, its shots, what a tower makes) and an object whose
- * identity is not modelled each sum under a key of their own per side ({@link Origin}), never under
- * a card, so that the keys still add up to every credit. The no-source and to-itself buckets of
- * {@link Tally} stay as they are.
+ * <p>An object no card play made (a tower, its shots, what a tower makes) sums under a key of its
+ * own per side ({@link Origin}), never under a card, so that the keys still add up to every credit.
+ * The no-source and to-itself buckets of {@link Tally} stay as they are.
+ *
+ * <p>An object whose card play identity the battle core does not model ({@link
+ * PlayIdentity#NOT_MODELLED}) has no key: reading its card play is refused, and so is its hit as
+ * the stats record it. No path of a battle makes such an object.
  */
 public final class Groupings {
 
@@ -82,8 +85,7 @@ public final class Groupings {
   }
 
   /**
-   * What a key of the per-card groupings stands for: a card play, an object no card play made, or
-   * an object whose card play the battle core does not model.
+   * What a key of the per-card groupings stands for: a card play, or an object no card play made.
    */
   public enum Origin {
     /** A card play: the object traces back to one play of a deck card. */
@@ -92,14 +94,17 @@ public final class Groupings {
      * No card play: a tower, a tower's shot, what a tower makes, a buff's death spawn made for the
      * enemy side.
      */
-    NO_PLAY,
-    /** An object made by a path whose card play the battle core does not model. */
-    NOT_MODELLED;
+    NO_PLAY;
 
-    /** The origin of an identity. */
+    /**
+     * The origin of an identity.
+     *
+     * @throws UnsupportedOperationException for an identity the battle core does not model
+     */
     static Origin of(PlayIdentity identity) {
       if (!identity.modelled()) {
-        return NOT_MODELLED;
+        throw new UnsupportedOperationException(
+            "the card play of an object made by a path that carries none is not modelled");
       }
       // No play is the one identity with no cast id: a play's cast id is its side's count of plays
       // before it, from 0, and one outside a match or a placement's is below -1.
@@ -109,8 +114,7 @@ public final class Groupings {
 
   /**
    * One play of a card by a side: the third card side 0 played, say. The key of an object no play
-   * made, or whose play is not modelled, is its origin and side alone, with a cast id and a deck
-   * slot of -1: one such key per side.
+   * made is its origin and side alone, with a cast id and a deck slot of -1: one such key per side.
    *
    * <p>The card id an object carries is not part of the key: within one play the characters and
    * area effects carry the row the play is placed as and the cast's projectiles the deck card, so
@@ -118,15 +122,19 @@ public final class Groupings {
    *
    * @param side the side that made the play: the side of the object its identity is read from (for
    *     an object a buff that switches teams holds on the other side, the side it stands on)
-   * @param origin a play, no play or not modelled
-   * @param castId the play's cast id, the side's count of card plays before it; -1 for no play and
-   *     not modelled
+   * @param origin a play or no play
+   * @param castId the play's cast id, the side's count of card plays before it; -1 for no play
    * @param deckSlot the deck slot of the card the play was made from (a Mirror's play the Mirror's
-   *     own); -1 for a play with none, no play and not modelled
+   *     own); -1 for a play with none and for no play
    */
   public record CardPlay(int side, Origin origin, int castId, int deckSlot) {
 
-    /** The card play an object traces back to, from its identity and its side as they stand now. */
+    /**
+     * The card play an object traces back to, from its identity and its side as they stand now.
+     *
+     * @throws UnsupportedOperationException for an object whose card play identity the battle core
+     *     does not model
+     */
     public static CardPlay of(SpawnHost object) {
       PlayIdentity identity = object.identity();
       Origin origin = Origin.of(identity);
@@ -143,19 +151,23 @@ public final class Groupings {
 
   /**
    * A deck card of a side, every play of it together: side 0's Golem, however often it was played.
-   * The key of an object no play made, or whose play is not modelled, is its origin and side alone,
-   * with a deck slot of -1. A play outside a match and a unit placed without a play have no deck
-   * slot either, nor has an object a buff that switches teams has moved, from its move on: they sum
-   * together under deck slot -1 of their side, which names no card.
+   * The key of an object no play made is its origin and side alone, with a deck slot of -1. A play
+   * outside a match and a unit placed without a play have no deck slot either, nor has an object a
+   * buff that switches teams has moved, from its move on: they sum together under deck slot -1 of
+   * their side, which names no card.
    *
    * @param side the side that made the plays: the side of the object its identity is read from
-   * @param origin a play, no play or not modelled
-   * @param deckSlot the card's index in its side's deck; -1 for a play with none, no play and not
-   *     modelled
+   * @param origin a play or no play
+   * @param deckSlot the card's index in its side's deck; -1 for a play with none and for no play
    */
   public record DeckCard(int side, Origin origin, int deckSlot) {
 
-    /** The deck card an object traces back to, from its identity and its side as they stand now. */
+    /**
+     * The deck card an object traces back to, from its identity and its side as they stand now.
+     *
+     * @throws UnsupportedOperationException for an object whose card play identity the battle core
+     *     does not model
+     */
     public static DeckCard of(SpawnHost object) {
       return CardPlay.of(object).card();
     }
