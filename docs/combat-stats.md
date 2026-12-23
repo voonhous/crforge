@@ -215,6 +215,19 @@ Tally<SideAndName> taken = stats.by(credit -> SideAndName.of(credit.target()));
 
 The objects of a credit are the battle's own, so `credit.by().side()` or `SideAndName.of(credit.target())` read them as they stand when you sum, not as they stood at the hit. For the side, the name and the card play a hit counts for, use `credit.sideAndName()` and `credit.cardPlay()`.
 
+## Against the game's own numbers
+
+The game keeps its own statistics per card play: among them the damage dealt, the units and buildings killed, and the King and princess tower damage. Some reference battles carry them ([The game's per-play statistics](https://github.com/voonhous/crforge/blob/main/conformance/README.md#the-games-per-play-statistics)), and `./gradlew :stats:referenceTest -Pcrforge.dataVersion=<version> -Pcrforge.references=<dir>` plays each of those battles with `CombatStats` attached and compares, per card play, the damage dealt, the kills and the crown tower damage. Every number must be equal, and CI runs it on every data version the lock tests.
+
+The stats here count what a hit actually took. The game's numbers differ from that in four ways, and the check models each one as a rule of its own:
+
+- **An instant self-destruct counts for the play in the game.** A unit that destroys itself on impact (the spirits, the Wall Breakers, the Battle Ram) deals its own hit points to itself and dies by its own hand. The game counts both as damage dealt and a kill of the play; here they are kept apart under `toItself()`.
+- **A timed self-destruct counts nothing in the game.** A unit that drains its own hit points over a time, on these data versions only the Skeleton Barrel, counts neither the drain nor the death it causes. Here they are under `toItself()` as well.
+- **A hit on a target already at 0 hit points counts its full amount in the game.** Several hits can land on one target in the same step after an earlier one has killed it. They take nothing here; the game counts each hit's amount as damage dealt, and as tower damage on a destroyed crown tower. The check reads the amount the hit asked for, which is the game's amount when nothing reduces the hit on its way (a damage reduction of the target, a damage percent of its source); no reference battle has one that does.
+- **A hit on a unit that cannot be killed counts 1 more point in the game.** On these data versions only one buff makes a unit unkillable, the Berserker hero form's. A hit leaves it at 1 hit point at least, and takes 1 point less than it would have; the game counts it as if the hit had taken the last point too.
+
+On the 41 battles with the game's numbers, 1063 card plays and 3189 numbers per data version, the four rules change 199 of the numbers: the instant self-destruct 150, the timed one 3, the hits on targets at 0 hit points 50 and the unkillable unit 3 (a number can be changed by two rules). With them every number is equal; the stats themselves keep their meaning.
+
 ## Limits
 
 - **One case with no card play yet.** A projectile an area effect launches while it is active. It sums under a `NOT_MODELLED` entry of its side, never under a card. On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches it ([The card play identity](battle-core.md#the-card-play-identity)).

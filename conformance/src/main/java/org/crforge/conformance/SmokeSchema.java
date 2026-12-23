@@ -56,9 +56,31 @@ public enum SmokeSchema {
   V3_TERMINAL(
       "crforge.native-battle-smoke.v3",
       "tick/rng/live-entity-position/character-hp-state/hand-elixir/stopped/entity-identity",
+      true),
+
+  /**
+   * The exact-horizon contract of {@link #V3}, whose reference also carries the game's own per-play
+   * statistics of each side as they stand after the last observation ({@code card_stats.json}
+   * beside the trace). The observations are those of {@link #V3}; the statistics are not compared
+   * here (the stats module holds its sums to them).
+   */
+  V4(
+      "crforge.native-battle-smoke.v4",
+      "tick/rng/live-entity-position/character-hp-state/hand-elixir/entity-identity/card-stats",
+      false),
+
+  /**
+   * The terminal-aware contract of {@link #V3_TERMINAL}, whose reference also carries the game's
+   * own per-play statistics, as {@link #V4} has them. Its reference is told from one of {@link #V4}
+   * as a reference of {@link #V3_TERMINAL} is from one of {@link #V3}.
+   */
+  V4_TERMINAL(
+      "crforge.native-battle-smoke.v4",
+      "tick/rng/live-entity-position/character-hp-state/hand-elixir/stopped/entity-identity"
+          + "/card-stats",
       true);
 
-  /** The scope's last part in a schema that observes every entity's card play identity. */
+  /** The scope's part in a schema that observes every entity's card play identity. */
   private static final String IDENTITY_SCOPE = "/entity-identity";
 
   private final String id;
@@ -73,7 +95,7 @@ public enum SmokeSchema {
 
   /** Whether every entity's observation carries its card play identity. */
   public boolean identity() {
-    return observationScope.endsWith(IDENTITY_SCOPE);
+    return observationScope.contains(IDENTITY_SCOPE);
   }
 
   /**
