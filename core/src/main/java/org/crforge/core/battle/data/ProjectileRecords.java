@@ -210,9 +210,13 @@ final class ProjectileRecords extends RowReader {
     if (data.dragBackSpeed() >= 1 && data.damage() != 0) {
       unmodelled.add("Damage");
     }
-    // The target buff is modelled on the circle or the one target of the impact; a projectile that
-    // flies to a point buffs through its hits on the way instead, which is not.
-    if (data.targetBuff() != null && data.homingLike()) {
+    // The target buff is modelled on the circle or the one target of the impact. A projectile that
+    // flies to a point buffs through its hits on the way instead, after each hit's damage, which is
+    // modelled only for a buff that switches its carrier's side, the one such row the reference
+    // battles hold; any other, and one applied before the damage, is not.
+    if (data.targetBuff() != null
+        && data.homingLike()
+        && (data.applyBuffBeforeDamage() || !records.buff(data.targetBuff()).switchTeam())) {
       unmodelled.add(0, "TargetBuff");
     }
     // The height a projectile under the z-distance column steps toward is its target's for one

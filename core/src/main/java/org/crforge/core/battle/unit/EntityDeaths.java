@@ -354,10 +354,11 @@ public final class EntityDeaths {
    * The death slot: what a dying object's row does as it dies, in order - its starting buff taken
    * off; its ManaOnDeath paid to its own side's king; its area effect at its point (kept the
    * creation's inset inside the arena), for its side and at its level, a clone's for a dying clone;
-   * what its buffs leave; what the object switches off; its death damage; its death spawn; its
-   * death projectiles. The switches come after the buffs: a child a buff leaves is visited as it is
-   * made, and finds the dying object still moving. A death whose row sets a column of the slot the
-   * battle does not model is refused.
+   * the move back to its own side of an object a buff that switches teams has moved; what its buffs
+   * leave; what the object switches off; its death damage; its death spawn; its death projectiles.
+   * The switches come after the buffs: a child a buff leaves is visited as it is made, and finds
+   * the dying object still moving. A death whose row sets a column of the slot the battle does not
+   * model is refused.
    */
   private void deathSlot(WorldEntity dying, UnitData data) {
     if (!data.unmodelledDeathColumns().isEmpty()) {
@@ -365,6 +366,12 @@ public final class EntityDeaths {
           dying.name()
               + " died, and what its row does as it dies is not modelled: "
               + data.unmodelledDeathColumns());
+    }
+    // A holder a buff that switches teams moved goes back to the side it stood on inside its death,
+    // before what its buffs leave and its death spawn.
+    boolean switched = dying.getBuffs() != null && dying.getBuffs().switched();
+    if (switched) {
+      refuseSwitchedDeath(dying, data);
     }
     destroyedNotice(dying);
     // Its starting buff comes off every unit and tower that lists an instance of it with the dying
@@ -397,6 +404,9 @@ public final class EntityDeaths {
         deathArea.markClone();
       }
     }
+    if (switched) {
+      dying.getBuffs().switchBackAtDeath();
+    }
     world.getSpawns().buffDeathSpawns(dying);
     dying.deathSwitches();
     deathDamage(dying, data);
@@ -405,6 +415,47 @@ public final class EntityDeaths {
     deathNotice(dying);
     if (data.onDeathAction() != null) {
       slotDeathAction(dying, data);
+    }
+  }
+
+  /**
+   * Refuses the death of a holder a buff that switches teams has moved, when anything of the death
+   * might read its side before or after the move back: the game moves it back in its buffs' turn of
+   * the death, before its death spawn, and where the rest of its death stands against that is not
+   * established. So a death area effect, death damage, death projectiles, elixir paid at the death,
+   * a death or killed action, another buff with a death spawn, a run listening for destroyed
+   * objects and a unit counting souls from deaths are refused.
+   *
+   * @param dying the holder dying
+   * @param data its row
+   */
+  private void refuseSwitchedDeath(WorldEntity dying, UnitData data) {
+    String refused = null;
+    if (data.deathAreaEffect() != null) {
+      refused = "a death area effect";
+    } else if (data.deathDamage() != 0) {
+      refused = "death damage";
+    } else if (data.deathSpawnProjectile() != null) {
+      refused = "death projectiles";
+    } else if (data.manaOnDeath() >= 1 || data.manaOnDeathForOpponent() >= 1) {
+      refused = "elixir paid at its death";
+    } else if (data.onDeathAction() != null || data.onKilledAction() != null) {
+      refused = "a death or killed action";
+    } else if (!destroyedListeners.isEmpty()) {
+      refused = "a run listening for destroyed objects";
+    } else if (dying.getBuffs().items().stream()
+        .anyMatch(i -> i.getBuff().deathSpawnCount() >= 1)) {
+      refused = "a buff that leaves a death spawn";
+    } else if (world.getHolder().entities().stream()
+        .anyMatch(e -> e instanceof CharacterEntity unit && unit.countsSouls())) {
+      refused = "a unit counting souls from deaths in the battle";
+    }
+    if (refused != null) {
+      throw new UnsupportedOperationException(
+          dying.name()
+              + " dies while a buff that switches teams has moved it, with "
+              + refused
+              + ", whose side at the death is not modelled");
     }
   }
 

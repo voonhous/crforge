@@ -1069,6 +1069,15 @@ public class CharacterEntity extends WorldEntity {
     unit.timers().setSpawnImmuneElapsedMs(0);
   }
 
+  /**
+   * A side change starts the first-tick immunity: until its state visit has counted past the
+   * attack-finish time, no character may target the character on its new side.
+   */
+  @Override
+  protected void sideSwitched() {
+    startSpawnImmunity();
+  }
+
   /** True while the character is a spawned child that may not be targeted yet. */
   public boolean isSpawnImmune() {
     return unit.timers().isSpawnImmune();
@@ -4397,12 +4406,7 @@ public class CharacterEntity extends WorldEntity {
    */
   void countSoul(WorldEntity dying) {
     AbilityData ability = getData().ability();
-    // An ability with a charges expression counts no death on the unit: its souls are drained by
-    // actions.
-    if (ability == null
-        || !ability.soulsFromDeaths()
-        || ability.resurrectBaseCount() <= 0
-        || clone) {
+    if (!countsSouls()) {
       return;
     }
     if (!world.followedByController(this)) {
@@ -4418,6 +4422,19 @@ public class CharacterEntity extends WorldEntity {
     }
     souls++;
     world.getEvents().soulCounted(this, dying, souls);
+  }
+
+  /**
+   * Whether the unit counts the deaths it hears of as souls: its ability collects them, with a base
+   * count, and it is no clone. An ability with a charges expression counts no death on the unit:
+   * its souls are drained by actions.
+   */
+  boolean countsSouls() {
+    AbilityData ability = getData().ability();
+    return ability != null
+        && ability.soulsFromDeaths()
+        && ability.resurrectBaseCount() > 0
+        && !clone;
   }
 
   /**

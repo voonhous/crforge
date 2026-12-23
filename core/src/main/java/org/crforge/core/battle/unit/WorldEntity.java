@@ -658,10 +658,11 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
   void registerCandidates(List<WorldEntity> present) {
     int enemy = opposing(side());
     if (!towersRegistered
-        && present.stream().anyMatch(e -> e instanceof TowerEntity && e.side() == enemy)) {
+        && present.stream()
+            .anyMatch(e -> e instanceof TowerEntity tower && tower.getPlacedSide() == enemy)) {
       towersRegistered = true;
       for (WorldEntity entity : present) {
-        if (entity instanceof TowerEntity tower && tower.side() == enemy) {
+        if (entity instanceof TowerEntity tower && tower.getPlacedSide() == enemy) {
           if (tower.getData().king()) {
             // The king fills the side's tower slot: it seeds the selection and is no candidate.
             selection.register(tower.getTargetView());
@@ -714,6 +715,41 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
     towersRegistered = false;
     registerCandidates(world.presentListed());
   }
+
+  /**
+   * The side change of a buff that switches teams, as an instance moves its carrier to the side it
+   * was applied for and as it moves the carrier back: nothing for a side below 0 or the side the
+   * entity is on. Otherwise the entity takes the side, and its identity loses its deck slot, its
+   * cast id, variant and card id kept, so it credits no deck card from then on, back on its own
+   * side as well; a character is then kept from every character's targeting for the attack-finish
+   * time, as a spawned child is. Nothing else changes: its hit points, position, target, attack
+   * timing, other buffs and level. Its default targets become those of the side it is on now.
+   *
+   * @param side the side it goes to
+   */
+  void switchSide(int side) {
+    if (side < 0 || side == side()) {
+      return;
+    }
+    view.setSide(side);
+    if (identity.modelled()) {
+      identity =
+          new PlayIdentity(
+              -1,
+              identity.castId(),
+              identity.variant(),
+              identity.cardId(),
+              identity.castBuffsHeld());
+    }
+    sideSwitched();
+    defaultTargetsTurnedOver();
+  }
+
+  /**
+   * What a side change starts on the entity itself, after its side and identity: by default
+   * nothing; a character starts the immunity a spawned child starts.
+   */
+  protected void sideSwitched() {}
 
   /** Drops an entity that has left the battle from the entity's default targets. */
   void forget(GridEntity departed) {

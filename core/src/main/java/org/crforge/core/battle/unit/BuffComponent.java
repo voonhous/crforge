@@ -388,6 +388,23 @@ public final class BuffComponent implements BattleComponent {
                   : ", whose cast id is not modelled")
               + ", which the row's CastIdSpecificBuff reads");
     }
+    if (buff.switchTeam()) {
+      // A buff that switches teams is modelled as the hit of a projectile lands it, and as the
+      // carrier hands it to its riders: what any other source starts, an area effect's buff among
+      // them, is not established.
+      if (!(source instanceof ProjectileEntity)) {
+        throw new UnsupportedOperationException(
+            buff.name()
+                + ", a buff that switches teams, is applied to "
+                + entity.name()
+                + " by "
+                + (source == null ? "no source" : source.name())
+                + ", not by a projectile's hit, which is not modelled");
+      }
+      if (opposedSwitch(source)) {
+        return;
+      }
+    }
     boolean create = true;
     // A buff added as an individual one matches nothing: every application lists a new instance.
     for (int i = items.size() - 1; i >= 0 && !buff.addAsIndividualBuff(); i--) {
@@ -468,9 +485,103 @@ public final class BuffComponent implements BattleComponent {
         character.buffChargeReset(instance);
       }
       hook(instance, instance.getBuff().onStartAction(), true);
+      if (buff.switchTeam()) {
+        startSwitch(instance);
+      }
       world.getEvents().buffApplied(entity, instance);
     }
     handOver(buff, time, packedLevel, source, side, parent);
+  }
+
+  /**
+   * The walk a buff that switches teams makes before anything else of its apply, from a source:
+   * from the last listed instance to the first, each of a row that switches teams is asked. One
+   * applied for the side the source is on now ends the apply, nothing listed and nothing refreshed.
+   * Any other is removed, which moves the carrier back at once; when the carrier stood on the
+   * source's side before that instance moved it, the apply ends there too, with no new instance,
+   * and otherwise the walk goes on and the apply after it.
+   *
+   * @param source what applies the buff
+   * @return true when the apply ends
+   */
+  private boolean opposedSwitch(SpawnHost source) {
+    for (int i = items.size() - 1; i >= 0; i--) {
+      BuffInstance instance = items.get(i);
+      if (!instance.getBuff().switchTeam()) {
+        continue;
+      }
+      if (source.side() == instance.getSide()) {
+        return true;
+      }
+      int from = instance.getSwitchedFrom();
+      items.remove(i);
+      onRemoved(instance);
+      world.getEvents().buffRemoved(entity, instance);
+      if (from == source.side()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The start of a buff that switches teams, as its new instance is listed, after the row's start
+   * action is scheduled: unless it is applied for no side, or the carrier is a tower the globals
+   * keep where it is, the instance keeps the carrier's side and moves it to the side the instance
+   * is applied for.
+   */
+  private void startSwitch(BuffInstance instance) {
+    if (instance.getSide() < 0 || !world.switchesTeam(entity)) {
+      return;
+    }
+    refuseHiddenSwitch(instance);
+    instance.switchedFrom(entity.side());
+    entity.switchSide(instance.getSide());
+    world.carrierSwitched(true);
+  }
+
+  /**
+   * Refuses a carrier that is hidden or underground as a buff that switches teams moves it, or
+   * while one has moved it: whether the game moves such an object, and what it does with one that
+   * hides on the other side, is not established.
+   */
+  private void refuseHiddenSwitch(BuffInstance instance) {
+    if (entity.hidden() || entity.underground()) {
+      throw new UnsupportedOperationException(
+          entity.name()
+              + " is hidden or underground while "
+              + instance.getBuff().name()
+              + ", a buff that switches teams, moves it, which is not modelled");
+    }
+  }
+
+  /**
+   * The carrier's death, before what its buffs leave: every listed instance that moved it, from the
+   * first to the last, moves it back to the side it stood on before.
+   */
+  void switchBackAtDeath() {
+    for (BuffInstance instance : items) {
+      switchBack(instance);
+    }
+  }
+
+  /** Whether a listed instance has moved the carrier and not moved it back. */
+  boolean switched() {
+    for (BuffInstance instance : items) {
+      if (instance.getSwitchedFrom() >= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** An instance that moved the carrier moves it back, once. */
+  private void switchBack(BuffInstance instance) {
+    int from = instance.takeSwitchedFrom();
+    if (from >= 0) {
+      entity.switchSide(from);
+      world.carrierSwitched(false);
+    }
   }
 
   /**
@@ -560,12 +671,23 @@ public final class BuffComponent implements BattleComponent {
    * @param original the original's component
    */
   void copyFrom(BuffComponent original) {
+    // A copy of a buff that switches teams, or of a carrier it moved, is not modelled.
+    for (BuffInstance instance : original.items) {
+      if (instance.getBuff().switchTeam()) {
+        throw new UnsupportedOperationException(
+            entity.name()
+                + " takes a copy of "
+                + instance.getBuff().name()
+                + ", a buff that switches teams, which is not modelled");
+      }
+    }
     for (BuffInstance held : items) {
       // Written over or dropped with no remove action run: an instance whose removal would run
       // one, give a charge range or hold a spawner is not modelled.
       if (held.getBuff().onRemoveAction() != null
           || held.getBuff().overrideChargeRange() != 0
-          || held.getBuff().spawnObject() != null) {
+          || held.getBuff().spawnObject() != null
+          || held.getBuff().switchTeam()) {
         throw new UnsupportedOperationException(
             entity.name()
                 + " takes a copy of buffs while it carries "
@@ -732,6 +854,8 @@ public final class BuffComponent implements BattleComponent {
               + ", which gives a charge range, not modelled");
     }
     hook(instance, instance.getBuff().onRemoveAction(), false);
+    // An instance that moved the carrier moves it back, after the remove action is scheduled.
+    switchBack(instance);
     if (instance.getBuff().invisible()) {
       invisibleCount--;
     }
@@ -785,6 +909,9 @@ public final class BuffComponent implements BattleComponent {
     for (int k = snapshot.size() - 1; k >= 0; k--) {
       BuffInstance instance = snapshot.get(k);
       instance.step(STEP_MS);
+      if (instance.getSwitchedFrom() >= 0) {
+        refuseHiddenSwitch(instance);
+      }
       askLifeCondition(instance);
       followSource(instance);
       // The spawner comes after the source's clock and before the damage over time; its child is

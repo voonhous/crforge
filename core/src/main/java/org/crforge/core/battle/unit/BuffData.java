@@ -103,6 +103,8 @@ import org.crforge.core.pathfinding.combat.RarityTable;
  * @param spawnPauseTimeMs the time after a wave, in milliseconds
  * @param spawnerAliveRequired true when a child joins the battle only while its carrier is still
  *     listed and not removable as the cleanup folds it in
+ * @param switchTeam true when a new instance applied for a side moves its carrier to that side
+ *     until it is removed, or until the carrier dies
  * @param unmodelledColumns the columns its row sets that the battle does not model
  */
 @Builder
@@ -166,6 +168,7 @@ public record BuffData(
     int spawnNumber,
     int spawnPauseTimeMs,
     boolean spawnerAliveRequired,
+    boolean switchTeam,
     List<String> unmodelledColumns) {
 
   public BuffData {

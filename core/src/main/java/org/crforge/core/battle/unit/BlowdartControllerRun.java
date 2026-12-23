@@ -258,6 +258,7 @@ public final class BlowdartControllerRun extends ActionInstance {
       throw new UnsupportedOperationException(
           controller.name() + " drops an area before its first stack, not modelled");
     }
+    world.refuseSwitchedMaker(owner, rows.get(index));
     AreaEffectEntity area =
         AreaEffectEntity.identified(
             world.createAreaEffect(

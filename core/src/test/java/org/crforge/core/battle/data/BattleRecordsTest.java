@@ -270,8 +270,8 @@ class BattleRecordsTest {
   @Test
   @DisplayName(
       "a projectile's target buff is carried for its circle and its one target, before or after"
-          + " the damage, and refused on a projectile that flies to a point; a hop and a fan are"
-          + " carried")
+          + " the damage, and refused on a projectile that flies to a point unless it switches"
+          + " teams; a hop and a fan are carried")
   void aProjectileTargetBuff() {
     ProjectileData snowball = records.projectile("SnowballSpell");
     GameRow snowballRow = row("projectiles", "SnowballSpell");
@@ -312,8 +312,11 @@ class BattleRecordsTest {
     assertThat(pellet.unmodelledColumns()).isEmpty();
     assertThat(records.unit("Hunter").customFirstProjectile().name())
         .isEqualTo(text(unitRow("Hunter"), "CustomFirstProjectile"));
-    // A projectile that flies to a point buffs through its hits on the way, which is not modelled.
+    // A projectile that flies to a point buffs through its hits on the way only with a buff that
+    // switches teams: any other buff there is not modelled.
     assertThat(records.projectile("SuperEliteArcherArrow").unmodelledColumns())
+        .doesNotContain("TargetBuff");
+    assertThat(records.projectile("Archer_crazy_L_projectile").unmodelledColumns())
         .contains("TargetBuff");
   }
 

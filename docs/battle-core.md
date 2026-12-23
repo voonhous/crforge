@@ -702,13 +702,11 @@ The play writes the identity on what it makes. Every object then hands its own o
 - A deflected projectile takes the deflector's identity.
 - A hero Barbarian turned over to the other side as its roll is deflected takes the identity of that side's king tower, so it carries no play.
 - The evolved Dart Goblin's poison areas carry the identity of the dart or the Dart Goblin that started the poison on the object, kept through every later dart's hit.
+- An object a buff that switches teams moves to the other side keeps its cast id, variant and card id and loses its deck slot (-1) at the move. It keeps that identity when it is moved back, so from its first move on it credits no deck card. What it makes from then on carries that identity, on the side it is on as it makes it; a projectile already in flight keeps the identity and the side it was launched with ([Buffs that switch teams](#buffs-that-switch-teams)).
 
-Not modelled: the identity of a projectile an area effect launches as it updates, and of an object whose side changes (the game keeps its cast id and clears its deck slot). These objects carry an identity that is not modelled, and a check that reads one refuses it.
+Not modelled: the identity of a projectile an area effect launches as it updates. Such a projectile carries an identity that is not modelled, and a check that reads one refuses it.
 
-On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches either of the two:
-
-- **A projectile an area effect launches as it updates.** This is the launch of an area effect that hits by its air and ground switches (`HitsAir`, `HitsGround`), and no area effect row sets either. Every area effect that launches a projectile, the Lightning's and the Royal Delivery's among them, lists what it hits by its filter, and that launch carries the identity.
-- **A side change.** The buffs that switch their holder's side (`SwitchTeam`) are applied by `SuperEliteArcher`, a card whose row is not visible and which an event game mode puts in the deck (`Event_SuperMagicArcher`), and by the area effect of an action nothing uses.
+On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches it. It is the launch of an area effect that hits by its air and ground switches (`HitsAir`, `HitsGround`), and no area effect row sets either. Every area effect that launches a projectile, the Lightning's and the Royal Delivery's among them, lists what it hits by its filter, and that launch carries the identity.
 
 The cast id is also what a cast-specific buff row matches its instances by. A battle in which such a buff is applied from an object whose identity reached it through a creation path no reference battle holds a cast-specific buff on is refused, as it was before the other paths carried the identity.
 
@@ -741,6 +739,32 @@ The pending passes run over every entity together, and an action with no delay s
 A row's UpdatePhase of PostGameObjectTick has its queued runs taken only by the last pending pass, after the post-hooks. Such a run waits in the queue through the earlier passes, and since a pass takes an entry by swapping the last one into its place, it changes the order the entries around it start in. The Giant hero's slap push, queued on an evolved Mega Knight behind the actions its hit queued, so lets the hit's counter update start before its uppercut, and the hit after an uppercut uppercuts again.
 
 The run pass asks every listed run's stop condition (ForceStopIfTrue), a looping effect's too, and removes a run it stops the same way, the last run moved into its place. An effect shows nothing the battle reads, but its stop changes the order the holder steps its other runs in. A hero Valkyrie a Rune Giant enchanted carries the enchantment's looping visual first in her list. The enchantment ends 500 ms after the Rune Giant leaves, the visual stops on the next run pass, and the last run, a hero Knight's taunt on her, moves to the front. So in the step her charge begins onto another target the taunt runs before the charge, she takes one step toward that target, and the taunt pulls her back on the next step. `BattleEffectStopGateTest` holds the reorder on rows it writes, and the reference battle `enchant-visual-stop-v1/enchant_visual_stop_valkyrie_hero_captured` holds the Valkyrie. The Goblinstein tether's activation effects are the one exception: they stop on the tags the tether sets on its two ends, which the battle does not set, so their stop conditions are not asked.
+
+### Buffs that switch teams
+
+A buff whose row sets `SwitchTeam` moves its carrier to the other side while it is listed. On data versions 17.456.261212 and 17.456.261213 the one that a battle can reach is `SuperEliteArcherCharm`, landed by the arrow of `SuperEliteArcher`. That card is not in the collection: its row is not visible (`NotVisible`) and only an event game mode puts it in a deck (`Event_SuperMagicArcher`), so no Ladder deck reaches any of this. The other row, `LoveCharm`, is applied by the area effect of an action nothing uses.
+
+- **The arrow.** It flies to a point and hits each enemy it passes once, enemies judged as it hits. After each hit's damage it applies the charm for the arrow's side, as an impact applies a target buff after its damage.
+- **The start.** As a new instance is listed, after its start action is scheduled, it keeps the carrier's side and moves the carrier to the side it was applied for. A king tower takes the charm but is not moved (the global `BUF_SWITCH_TEAM_KINGTOWER` is false); a princess tower is moved (`BUF_SWITCH_TEAM_PRINCESSTOWER` is true).
+- **The move.** The carrier takes the side and loses its deck slot ([The card play identity](#the-card-play-identity)). For the attack-finish time (`ATTACK_FINISH_TIME_MS`) no character may target it, as for a spawned child; a princess tower is a character of the game and is kept the same way. Nothing else changes: its hit points, position, current target, attack timing, level and other buffs stay. Its default targets become those of its new side, and its next targeting pass compares sides as they stand.
+- **The lists.** The side's lists of map objects do not change. The princess towers a side counts (the king's wake, the crowns, the tiebreaker's drain, the default targets of the other side) are the ones placed for it, wherever a charm has moved one.
+- **The end.** When the instance's time runs out, its removal moves the carrier back to the side it kept, after its remove action is scheduled. It keeps the identity with no deck slot.
+- **Opposed charms.** Before an apply of a buff that switches teams from a source, the instances of such buffs the carrier lists are walked from the last to the first. One applied for the side the source is on now ends the apply: nothing is listed or refreshed. Any other is removed, which moves the carrier back at once. When the carrier stood on the source's side before that instance moved it, the apply ends there too; otherwise the walk goes on, and the apply after it.
+- **Riders.** A carrier that attaches its riders hands the charm to each of them, and each rider is moved by an instance of its own.
+- **Death.** A carrier that dies while moved is moved back inside its death, before what its buffs leave and its death spawn: the Skeleton Barrel's container falls for the side the barrel was played for. A princess tower destroyed while moved is a crown for the other side, as an ordinary loss.
+- **What a moved object makes.** A projectile in flight keeps its launch side. A shot launched while moved, and a periodic spawn made while moved, takes the side the object is on, with no deck slot, and a spawn stays on that side.
+- **The owner's ability command.** A champion on the other side is followed by no champion slot of its owner, so the owner's ability command names no champion and is refused, unpaid, as for a champion that has gone.
+
+Refused, at the point named, as the game's behaviour there is not established:
+
+- a buff that switches teams applied by anything but a projectile's hit, the area effect of `LoveCharm` among them;
+- a hidden or underground object the arrow meets on its way, or that is hidden or underground as a charm moves it or while it is moved;
+- an area effect made by an object while a charm holds it on the other side;
+- the death of a moved object with a death area effect, death damage, death projectiles, elixir paid at its death, a death or killed action, a run listening for destroyed objects, another buff with a death spawn, or with a unit in the battle that counts souls from deaths;
+- a copy of a charm, or of a carrier that holds one;
+- a projectile that flies to a point with any other target buff, or with one applied before its damage.
+
+The reference battles of `switch-team-v1` hold the start, the end, the identity, the king and the princess tower, opposed charms, a building, the rider hand-over, a champion and its owner's ability command, a crown and a death spawn ([The battle core's tests and reference battles](battle-core-tests.md)).
 
 ### Pushback
 

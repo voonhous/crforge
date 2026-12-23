@@ -213,7 +213,8 @@ Tally<SideAndName> taken = stats.by(credit -> SideAndName.of(credit.target()));
 
 ## Limits
 
-- **Two cases with no card play yet.** A projectile an area effect launches while it is active, and an object that changes side. They sum under a `NOT_MODELLED` entry of their side, never under a card. On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches either of them: they belong to event game modes and to cards that are not in the collection ([The card play identity](battle-core.md#the-card-play-identity)).
+- **One case with no card play yet.** A projectile an area effect launches while it is active. It sums under a `NOT_MODELLED` entry of its side, never under a card. On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches it ([The card play identity](battle-core.md#the-card-play-identity)).
+- **An object a buff that switches teams moves.** Its identity loses its deck slot at the move and keeps its cast id, and a key reads the object's side and identity as they stand when the totals are read. So all its hits and kills, those before the move included, count per card play under its cast id with deck slot -1, and per card under deck slot -1 of the side it is on then, which names no card. The card that does this is not in the collection, and no Ladder deck reaches it ([Buffs that switch teams](battle-core.md#buffs-that-switch-teams)).
 - **A deflected projectile.** Per card play and per card it counts for the deflector's play. Per object and per name it still counts for its first shooter.
 - **Healing is not summed.** Only damage and kills are.
 - **One battle.** A `CombatStats` belongs to the battle it is attached to. Attach a new one to each battle.

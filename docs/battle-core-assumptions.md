@@ -1764,6 +1764,8 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   A hit's buff on damage that stacks is refused: its instance would keep the attacker as its parent. No row has one.
 
+- An object a buff that switches teams moves is kept from targeting for the attack-finish time by the spawned child's immunity: it refuses a character or no asker, and whether an area of a projectile or an area effect is refused too is not established, as for a spawned child. A princess tower answers its askers the same way from its first move on. What the game does at the points the battle core refuses for these buffs is not established: an apply from anything but a projectile's hit, a hidden or underground object, an area effect made by a moved object, a moved object's death with anything that might read its side besides its buffs' death spawns, and a copy of a charm or of its carrier ([Buffs that switch teams](battle-core.md#buffs-that-switch-teams)).
+
 - The command pass runs every command whose tick has come, a late one at once, as the networked and local regimes do. The replay regime, which drops a late command, is not modelled.
 
 - The mode never ends the match and always lets the entity tick run.
