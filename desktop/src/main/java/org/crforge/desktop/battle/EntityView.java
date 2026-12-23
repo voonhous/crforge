@@ -62,6 +62,19 @@ import org.crforge.core.pathfinding.GridUnitState;
  * @param role what a troop or building does in a fight, read from its row, for its role icon;
  *     {@link UnitRole#NONE} for towers and non-characters
  * @param bar what a character's bar shows: its health, a timer, or nothing (see {@link Bar})
+ * @param attackTimeMs a character's elapsed attack time in milliseconds: a hit lands each time it
+ *     crosses a multiple of the hit speed; 0 for anything but a character
+ * @param hitSpeedMs the time between two of a character's hits in milliseconds, from its row; 0 for
+ *     anything but a character
+ * @param z the height above the ground: a character's live height, its own (a flier's flying
+ *     height, a jump's) with what running actions add to it or take off, or a projectile's height;
+ *     0 for an area effect
+ * @param moveTimeMs how long a character has moved in milliseconds: each step it moves adds the
+ *     step's time, as its buffs scale it, and a unit that walks in bursts starts over after each
+ *     burst and its wait, as does a unit let go by a pull; 0 for a tower and for anything but a
+ *     character
+ * @param drawing further state a drawing animates an entity by (see {@link Drawing}); {@link
+ *     Drawing#NONE} for an area effect
  */
 public record EntityView(
     int id,
@@ -101,10 +114,63 @@ public record EntityView(
     ActionMeter meter,
     List<UnitStatus> statuses,
     UnitRole role,
-    Bar bar) {
+    Bar bar,
+    int attackTimeMs,
+    int hitSpeedMs,
+    int z,
+    int moveTimeMs,
+    Drawing drawing) {
 
   public EntityView {
     statuses = List.copyOf(statuses);
+  }
+
+  /**
+   * Further state of a character or a projectile a drawing animates it by, beyond what the overlays
+   * show. Every value is the battle's own, read after a step.
+   *
+   * @param deployCountdownMs the time left of a character's deploy in milliseconds; 0 while it
+   *     waits its turn to deploy, once it has deployed and for anything but a character
+   * @param hideCounterMs the hide counter in milliseconds of a character that hides while it does
+   *     not attack: 0 while it is up, climbing to its row's hide time as it goes down, held there
+   *     while it is hidden, and on to the hide time plus the up time as it comes back up; below 0,
+   *     counting towards 0, as it comes back up from part-way down; 0 for anything else
+   * @param inactive whether a character takes no part in the fight, as a king tower not yet woken;
+   *     false for anything but a character
+   * @param productionMs what an elixir collector has counted toward its next payout in
+   *     milliseconds; 0 for anything else
+   * @param spawnCountdownMs what is left before a spawner's next firing in milliseconds; a unit
+   *     that is no spawner keeps its row's spawn start time, 0 for nearly all; 0 for a tower and
+   *     for anything but a character
+   * @param noDamage whether a character takes no damage from any hit; false for anything but a
+   *     character
+   * @param startX where a projectile's flight is measured from along the arena's width: where it
+   *     started, its launcher's place for one that homes for a limited time, and where it turned
+   *     back for a hook; 0 for anything else
+   * @param startY the same point along the arena's length; 0 for anything else
+   * @param activeChampion whether a character is the champion or hero one of its side's two
+   *     champion slots follows: the latest copy played, never a clone; false for anything else and
+   *     outside a match
+   * @param underground whether a character is underground: tunnelling to its placement, or on a
+   *     route its ability sent it on that its row does not show; false for anything else
+   * @param delayMs the time a projectile still waits before its flight moves in milliseconds, such
+   *     as a later wave's of a spell; 0 for anything else
+   */
+  public record Drawing(
+      int deployCountdownMs,
+      int hideCounterMs,
+      boolean inactive,
+      int productionMs,
+      int spawnCountdownMs,
+      boolean noDamage,
+      int startX,
+      int startY,
+      boolean activeChampion,
+      boolean underground,
+      int delayMs) {
+
+    /** The state of an entity none of it applies to. */
+    public static final Drawing NONE = new Drawing(0, 0, false, 0, 0, false, 0, 0, false, false, 0);
   }
 
   public boolean hasStatus(UnitStatus.Kind kind) {

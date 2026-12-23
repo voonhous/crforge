@@ -459,10 +459,10 @@ public class CharacterEntity extends WorldEntity {
    * The spawner's timer: what is left before its next firing, in milliseconds, from its row's start
    * time at placement.
    */
-  private int spawnTimer;
+  @Getter private int spawnTimer;
 
   /** An elixir collector's timer: what it has counted toward its next payout, in milliseconds. */
-  private int collectorTimerMs;
+  @Getter private int collectorTimerMs;
 
   /** How many children of the current wave the spawner has made. */
   private int spawnWaveMade;
@@ -3295,6 +3295,15 @@ public class CharacterEntity extends WorldEntity {
   @Override
   public boolean underground() {
     return tunnelling() || ingamePathfinding() && !getData().ingamePathfindVisible();
+  }
+
+  /**
+   * Whether one of its side's two champion slots follows it: its side's champion or hero whose
+   * ability the player can call, which is the latest copy played and never a clone. Whether the
+   * ability is ready is not asked. False outside a match, which has no slots.
+   */
+  public boolean isActiveChampion() {
+    return world.followedByController(this);
   }
 
   /** Whether its tag word holds the hidden tag. */

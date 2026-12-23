@@ -137,6 +137,11 @@ class CrowdLayoutTest {
         null,
         List.of(),
         UnitRole.NONE,
-        EntityView.Bar.HEALTH);
+        EntityView.Bar.HEALTH,
+        0,
+        0,
+        0,
+        0,
+        EntityView.Drawing.NONE);
   }
 }

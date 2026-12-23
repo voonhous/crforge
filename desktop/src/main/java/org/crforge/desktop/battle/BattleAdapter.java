@@ -215,7 +215,35 @@ public final class BattleAdapter {
         meter(entity),
         statuses(entity),
         kind == EntityView.Kind.TOWER ? UnitRole.NONE : UnitRole.of(data),
-        bar);
+        bar,
+        entity.getTargeting().getAttackTimerMs(),
+        data.hitSpeedMs(),
+        view.getZTotal(),
+        character == null ? 0 : character.getUnit().movement().getMoveTimeMs(),
+        drawing(view, character));
+  }
+
+  /**
+   * A character's further state for a drawing.
+   *
+   * @param view the character's or tower's grid entity, which holds its deploy countdown and tags
+   * @param character the character, or null for a tower, which has no movement, spawner or slot
+   */
+  private static EntityView.Drawing drawing(GridEntity view, CharacterEntity character) {
+    boolean inactive = (view.getFlags() & view.getFlagBits().inactive()) != 0;
+    boolean noDamage = (view.getFlags() & view.getFlagBits().noDamage()) != 0;
+    return new EntityView.Drawing(
+        view.getDeployCountdown(),
+        character == null ? 0 : character.getUnit().timers().getHideCounterMs(),
+        inactive,
+        character == null ? 0 : character.getCollectorTimerMs(),
+        character == null ? 0 : character.getSpawnTimer(),
+        noDamage,
+        0,
+        0,
+        character != null && character.isActiveChampion(),
+        character != null && character.underground(),
+        0);
   }
 
   /**
@@ -374,7 +402,23 @@ public final class BattleAdapter {
         null,
         List.of(),
         UnitRole.NONE,
-        EntityView.Bar.HEALTH);
+        EntityView.Bar.HEALTH,
+        0,
+        0,
+        projectile.getZ(),
+        0,
+        new EntityView.Drawing(
+            0,
+            0,
+            false,
+            0,
+            0,
+            false,
+            projectile.getStartX(),
+            projectile.getStartY(),
+            false,
+            false,
+            projectile.getDelayMs()));
   }
 
   private static EntityView areaEffect(AreaEffectEntity area) {
@@ -420,7 +464,12 @@ public final class BattleAdapter {
         null,
         List.of(),
         UnitRole.NONE,
-        EntityView.Bar.HEALTH);
+        EntityView.Bar.HEALTH,
+        0,
+        0,
+        0,
+        0,
+        EntityView.Drawing.NONE);
   }
 
   private static BattleFrame.SideView side(BattleSession session, LadderMatch match, int side) {
