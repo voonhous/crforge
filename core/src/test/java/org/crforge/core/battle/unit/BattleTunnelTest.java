@@ -7,7 +7,6 @@
 package org.crforge.core.battle.unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
@@ -162,57 +161,6 @@ class BattleTunnelTest {
 
     assertThat(miner.takeDamage(100, 0, 0, 1)).isEqualTo(DamageResult.NOTHING);
     assertThat(miner.getHitPoints().getHitPoints()).isEqualTo(before);
-  }
-
-  @Test
-  @DisplayName(
-      "an area effect of the hit-switch form that reaches hidden units reaching a tunnelling one is"
-          + " refused")
-  void anAreaReachingHiddenUnitsIsRefused(@TempDir Path folder) throws IOException {
-    // The configured Freeze chooses by a filter that leaves out underground units; written with
-    // its hit switches and AffectsHidden, it reaches them.
-    GameTables tables =
-        GameData.altered(
-            folder,
-            "area_effect_objects",
-            rows -> {
-              ObjectNode columns = GameData.columns(rows, "Freeze");
-              columns.remove("Filter");
-              columns.put("Damage", 58);
-              columns.put("AffectsHidden", true);
-              columns.put("HitsAir", true);
-              columns.put("HitsGround", true);
-              columns.put("OnlyEnemies", true);
-            });
-    Standard1v1Battle match = new Standard1v1Battle(tables, Standard1v1Battle.DEFAULT_LEVEL, false);
-    match.play(
-        0,
-        match.getWorld().getRecords().card("Miner"),
-        Standard1v1Battle.DEFAULT_LEVEL,
-        0,
-        3500,
-        25500,
-        "Miner");
-    match.getBattle().step();
-    CharacterEntity miner = match.getPlays().get(0).units().get(0);
-    // A Freeze of the top side cast where the Miner walks.
-    match.placeAreaEffect(
-        1,
-        "Freeze",
-        Standard1v1Battle.DEFAULT_LEVEL,
-        1,
-        miner.getView().getX(),
-        miner.getView().getY(),
-        "Freeze");
-
-    assertThatThrownBy(
-            () -> {
-              for (int step = 0; step < 5; step++) {
-                match.getBattle().step();
-              }
-            })
-        .isInstanceOf(UnsupportedOperationException.class)
-        .hasMessageContaining("reaches hidden units");
   }
 
   @Test

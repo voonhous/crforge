@@ -2224,25 +2224,4 @@ public final class HitQueue {
   void queueActionHeal(WorldEntity target, int amount, int maxPercent) {
     queuedHeals.add(new BuffHealDue(target, null, amount, maxPercent));
   }
-
-  /**
-   * Deals one victim its share of an area effect's hit, tells the observers, and runs the death it
-   * causes, with the area effect as what killed it. A victim that has left takes nothing.
-   */
-  DamageResult dealAreaEffectDamage(AreaEffectEntity areaEffect, WorldEntity victim, int damage) {
-    if (victim == null || world.entityOf(victim.getView()) != victim) {
-      return DamageResult.NOTHING;
-    }
-    // The damage entry lets the hit of an area effect that reaches hidden units through while its
-    // victim is hidden.
-    int before = hitPointsOf(victim);
-    DamageResult result =
-        victim.takeDamage(damage, 0, 0, 0, areaEffect.getData().affectsHidden(), null, areaEffect);
-    reflect(victim, areaEffect, before, result, 0, 0);
-    world.getEvents().areaEffectHit(areaEffect, victim, damage, result);
-    if (result.died()) {
-      victim.die(areaEffect);
-    }
-    return result;
-  }
 }

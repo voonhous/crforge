@@ -21,14 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * When an area effect's life ends. The game keeps every area effect, a row with hit switches as
- * well as one with a filter, until its countdown is below 0: one whose countdown reaches 0 exactly
- * has one more update, and its life-end action waits for that update.
+ * When an area effect's life ends. The game keeps every area effect until its countdown is below 0:
+ * one whose countdown reaches 0 exactly has one more update, and its life-end action waits for that
+ * update.
  *
  * <p>The scene: the bottom side's Rage Barbarian walks up the left lane to the top side's princess
  * tower and dies to it. Its death area effect, RageBarbarianDummyForSpawn, written to live 50 ms,
- * throws the bottle; the bottle's BarbarianRage is written to live 5500 ms. Both rows have hit
- * switches.
+ * throws the bottle; the bottle's BarbarianRage is written to live 5500 ms.
  */
 class BattleAreaEffectLifeTest {
 

@@ -3229,8 +3229,7 @@ public class CharacterEntity extends WorldEntity {
    * while it rides on a parent. While it is a spawned child still immune, no character or tower,
    * and no asker at all. While it is invisible, a character or tower only when it is a building
    * without hit points, and an area's damage from anyone when its row lets that reach it invisible,
-   * each while it is not hidden. Otherwise an area effect that reaches hidden units, hidden or not,
-   * and whoever else asks while it is not hidden.
+   * each while it is not hidden. Otherwise whoever asks while it is not hidden.
    *
    * @param asker the entity that asks, or null for none
    * @param areaQuery true when an area's damage asks about one of its victims
@@ -3250,9 +3249,6 @@ public class CharacterEntity extends WorldEntity {
         return false;
       }
       return !hidden();
-    }
-    if (world.reachesHidden(asker)) {
-      return true;
     }
     return !hidden();
   }
@@ -3314,9 +3310,9 @@ public class CharacterEntity extends WorldEntity {
   }
 
   /**
-   * An area effect that reaches hidden units reaches it hidden by its hide counter, and while it
-   * waits its turn to deploy. One reaching it in its tunnel, routing to a point its ability sent it
-   * to, or hidden by its tag, is not modelled.
+   * A damage that reaches hidden units reaches it hidden by its hide counter, and while it waits
+   * its turn to deploy. One reaching it in its tunnel, routing to a point its ability sent it to,
+   * or hidden by its tag, is not modelled.
    */
   @Override
   protected boolean reachableWhileHidden() {

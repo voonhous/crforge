@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A row that writes a column in a form the battle does not read is refused as the battle builds it,
- * never read as 0, false or nothing: an area effect with hit switches whose damage is written as a
+ * never read as 0, false or nothing: an area effect without a filter whose damage is written as a
  * table of a base and a tower damage, or as the name of a damage type row, which only the filter
  * form reads; and an area effect of the filter form, which chooses what it hits by a filter in
  * place of its air, ground and enemy switches, whose damage is a number, as it is placed and as a
@@ -50,14 +50,11 @@ class BattleTableValueShapeTest {
   }
 
   /**
-   * The configured Zap, a filter form row, written with its hit switches instead of its filter, as
-   * an area effect without a filter writes them.
+   * The configured Zap, a filter form row, written without its filter, which reads its Damage as a
+   * number.
    */
-  private static void hitSwitches(ObjectNode columns) {
+  private static void withoutFilter(ObjectNode columns) {
     columns.remove("Filter");
-    columns.put("HitsAir", true);
-    columns.put("HitsGround", true);
-    columns.put("OnlyEnemies", true);
   }
 
   /** The configured tables with the area effect row's columns edited. */
@@ -69,8 +66,8 @@ class BattleTableValueShapeTest {
 
   @Test
   @DisplayName(
-      "an area effect with its hit switches whose damage is a table of a base and a tower damage"
-          + " is refused")
+      "an area effect without a filter whose damage is a table of a base and a tower damage is"
+          + " refused")
   void aDamageTableIsRefused(@TempDir Path folder) throws IOException {
     ObjectNode damage = JsonNodeFactory.instance.objectNode().put("BaseDamage", 75);
     damage.put("TowerDamage", 19);
@@ -80,7 +77,7 @@ class BattleTableValueShapeTest {
                 folder,
                 "Zap",
                 columns -> {
-                  hitSwitches(columns);
+                  withoutFilter(columns);
                   columns.set("Damage", damage);
                   columns.remove("CrownTowerDamagePercent");
                 }),
@@ -96,8 +93,7 @@ class BattleTableValueShapeTest {
   }
 
   @Test
-  @DisplayName(
-      "an area effect with its hit switches whose damage names a damage type row is refused")
+  @DisplayName("an area effect without a filter whose damage names a damage type row is refused")
   void aDamageByNameIsRefused(@TempDir Path folder) throws IOException {
     Standard1v1Battle match =
         new Standard1v1Battle(
@@ -105,7 +101,7 @@ class BattleTableValueShapeTest {
                 folder,
                 "Zap",
                 columns -> {
-                  hitSwitches(columns);
+                  withoutFilter(columns);
                   columns.put("Damage", "ElectroWizZap");
                 }),
             LEVEL,

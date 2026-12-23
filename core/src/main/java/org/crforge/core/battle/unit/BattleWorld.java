@@ -78,7 +78,6 @@ import org.crforge.core.pathfinding.math.FixedMath;
 import org.crforge.core.pathfinding.move.MovementGlobals;
 import org.crforge.core.pathfinding.move.NeighbourQuery;
 import org.crforge.core.pathfinding.state.StateQueries;
-import org.crforge.core.pathfinding.target.ReferenceValidator;
 import org.crforge.core.pathfinding.target.ValidatorQueries;
 
 /**
@@ -212,9 +211,6 @@ public class BattleWorld implements HolderPasses {
 
   /** The least speed column the other drag, the hook that stands and moves its owner, scales by. */
   public static final int MIN_HOOK_SPEED_FLOOR = 30;
-
-  /** The most characters an area effect's buff reaches in one hit. */
-  private static final int AREA_EFFECT_BUFF_LIMIT = 0x10000;
 
   /** The state the battle's random source starts from when no seed is given. */
   public static final int DEFAULT_SEED = 1;
@@ -1466,24 +1462,6 @@ public class BattleWorld implements HolderPasses {
   public void forgetKingTowers() {
     kingTowers[0] = null;
     kingTowers[1] = null;
-  }
-
-  /**
-   * Whether an asker is an area effect that reaches hidden units, which the validator lets take a
-   * visible character even while it is hidden.
-   *
-   * @param asker the entity that asks, or null for none
-   */
-  boolean reachesHidden(GridEntity asker) {
-    if (asker == null || asker.getType() != ReferenceValidator.TYPE_CONTACT) {
-      return false;
-    }
-    for (BattleEntity entity : holder.entities()) {
-      if (entity instanceof AreaEffectEntity area && area.asks(asker)) {
-        return area.getData().affectsHidden();
-      }
-    }
-    return false;
   }
 
   /**
@@ -2943,7 +2921,6 @@ public class BattleWorld implements HolderPasses {
     // The filter form's hit pass schedules its hit action whatever made the area effect.
     if (data.onHitAction() != null
         && !data.filterHits()
-        && !data.cloning()
         && !how.equals("action")
         && !how.equals("resetable")) {
       throw new UnsupportedOperationException(
@@ -3679,37 +3656,6 @@ public class BattleWorld implements HolderPasses {
   }
 
   /**
-   * An area effect's buff, applied with one of its hits: to each character of this tick, in the
-   * order they joined, inside its circle and reached by it; of the king-class towers only the first
-   * takes a buff that deals damage. Each is applied with the area effect as the source, and as the
-   * parent of a buff its parent controls, at its level and for its side, once every target has been
-   * found.
-   *
-   * @param areaEffect the area effect
-   * @param radius the radius of its hit
-   * @param time how long the buff lasts
-   */
-  void areaBuff(AreaEffectEntity areaEffect, int radius, int time) {
-    BuffData buff = buffData(areaEffect.getData().buff());
-    List<WorldEntity> targets =
-        buffTargets(
-            areaEffect.getX(),
-            areaEffect.getY(),
-            radius,
-            buff,
-            AREA_EFFECT_BUFF_LIMIT,
-            areaEffect::buffReaches);
-    events.areaBuff(areaEffect, buff, time, targets);
-    // A buff its parent controls has the area effect as its parent too.
-    AreaEffectEntity parent = buff.controlledByParent() ? areaEffect : null;
-    for (WorldEntity target : targets) {
-      target
-          .getBuffs()
-          .apply(buff, time, areaEffect.getPackedLevel(), areaEffect, areaEffect.side(), parent);
-    }
-  }
-
-  /**
    * A projectile's target buff on the circle of its impact: to each character of this tick, in the
    * order they joined, inside the circle around the impact point and reached by it, while the row's
    * target limit lasts; of the king-class towers only the first takes a buff that deals damage.
@@ -3856,7 +3802,7 @@ public class BattleWorld implements HolderPasses {
       return false;
     }
     // The projectile's circle does not reach hidden units: a hidden one is passed by.
-    if (target.passedBy(false)) {
+    if (target.passedBy()) {
       return false;
     }
     return target.getView().getState() != GridEntityState.WAITING_TO_DEPLOY;

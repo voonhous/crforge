@@ -47,15 +47,14 @@ class BattleTeslaTest {
 
   @Test
   @DisplayName(
-      "an area passes a hidden Tesla by unless it reaches hidden units, whose damage the entry"
-          + " lets through")
-  void anAreaReachingHiddenUnitsGetsThrough() {
+      "an area passes a hidden Tesla by, and a damage that reaches hidden units the entry lets"
+          + " through")
+  void aDamageReachingHiddenUnitsGetsThrough() {
     Standard1v1Battle match = new Standard1v1Battle(GameData.tables(), LEVEL, false);
     CharacterEntity tesla = hiddenTesla(match);
     int before = tesla.getHitPoints().getHitPoints();
 
-    assertThat(tesla.passedBy(false)).isTrue();
-    assertThat(tesla.passedBy(true)).isFalse();
+    assertThat(tesla.passedBy()).isTrue();
     assertThat(tesla.takeDamage(100, 0, 0, 1)).isEqualTo(DamageResult.NOTHING);
     assertThat(tesla.getHitPoints().getHitPoints()).isEqualTo(before);
     assertThat(tesla.takeDamage(100, 0, 0, 1, true).landed()).isTrue();

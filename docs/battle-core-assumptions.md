@@ -116,11 +116,11 @@ These are supplied answers, recorded on the classes that carry them and listed h
   - one that sets any other spawn column (the owner as the source, a level index, the offsets)
   - a spawn with no cause
   - an area effect that follows its target
-  - a hit action that does not clone on an area effect no action made
+  - a hit action outside the filter form on an area effect no action made
 
 - The Goblin Demolisher's trigger runs its group at half its hit points with the Demolisher as the cause: SpawnCancelTauntAEO at once, and the swap into its kamikaze form 100 ms later.
 
-  CancelTauntAEO follows its parent. At each update it stands on the point of the owner whose action made it, and it ends at the cleanup where that owner leaves. Its Filter is read only on the Shape path, so it filters nothing, and its hit action reaches each unit once.
+  CancelTauntAEO follows its parent. At each update it stands on the point of the owner whose action made it, and it ends at the cleanup where that owner leaves. It names a filter, so it is in the filter form, and its hit action reaches each unit once.
 
   Its one update schedules ResetTauntEffect, a taunt, on every own ground unit whose circle holds its point, the Demolisher among them. The taunt forces each onto the area effect's parent, the Demolisher itself. When the unit can attack it and is not dashing:
 
@@ -802,7 +802,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   Its hide and rise effects only show something. A rise's or a hide start's action, area object and push, and hiding before the first hit, are refused with the row that sets them.
 
-- An area effect whose buff attracts, the Tornado, pulls with each hit, before its buff is applied. It pulls every entity of the battle's live list inside its circle that is not a building, that the shared validator accepts as an enemy of the area effect in an area's query, and whose movement is on.
+- An area effect whose buff attracts, the Tornado, pulls with each hit, before its buff is applied. It pulls each character its filter lists in its circle whose movement is on, in the order of the list, after that character's push.
 
   The pull is added to the unit's push accumulators and waits for its next movement visit. That visit averages it with the collision pushes, adds it to the route step with the 150 cap lifted, keeps a ground unit off the water, and clears the accumulators.
 
@@ -814,18 +814,11 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   The pull is handed the area effect's move since the start of the tick but reads it only for its angle window, which neither row asks for. An area effect whose pull has an angle window is refused. A unit that died earlier in the tick has its movement switched off and is passed over.
 
-- An area effect with a Projectile, Lightning or Royal Delivery, launches it in its update after the hits and before its life-end action. It launches one projectile at most, on an update whose hit count rose: Lightning's tenth, nineteenth and twenty-eighth updates, Royal Delivery's fortieth and last.
+- An area effect with a Projectile, Lightning or Royal Delivery, launches it with its hits. Both name a filter, and every area effect that launches a projectile is in the filter form.
 
-  A row with HitBiggestTargets, Lightning, drops it onto the object its chooser picks. Over the battle's live list, in its order, the chooser takes a character or tower:
+  A row that puts a projectile onto each object it hits, Lightning, launches one onto each object a hit takes, from where the object stands at the row's ProjectileStartHeight, aimed at that point, the object its target. Its HitBiggestTargets orders the list by hit points and shield, the most first, the nearest first among equals and an object without hit points last. Its MaximumTargets of 1 and OneHitPerTarget make each of its three hits take the biggest object not reached before.
 
-  - it has not struck before
-  - that the shared validator accepts as its target - of the other side, not untargetable, passing the area effect's own test, with hit points and accepting it as an asker, so a hidden Tesla is passed by
-  - whose air or ground it reaches
-  - that stands in its circle
-
-  Of those it picks the one with the most current hit points and shield. The first of equals stays, and nothing tests whether it is alive. The chosen one is listed and never chosen again, whether or not the strike lands. With nobody to choose, nothing is launched, the hit is lost and the update ends without its life-end action.
-
-  The projectile starts on the chosen object at the row's ProjectileStartHeight and aims at the same point, keeping the object as its target. Without HitBiggestTargets it starts and aims at the area effect's own point, with no target.
+  A row that turns TargetProjectiles off, Royal Delivery, launches one onto its own point on every hit, whatever its list holds, with no target.
 
   It fights for the area effect's side at the area effect's level re-based on its row's rarity. The area effect is its launcher, owner and root and the cause it names, until the area effect leaves.
 
@@ -834,11 +827,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
   - Lightning's strike on its target wherever it stands, the crown-tower damage on a tower and its stun after the damage, nothing on a target that has left
   - Royal Delivery's crate over its circle, then its Recruit, after the area effect has gone
 
-  Refused (no shipped card has them):
-
-  - a launch from the area effect's source (a start height of -1)
-  - a first hit kept for a first target
-  - a spread of projectiles from the second hit of a row without HitBiggestTargets - two battle draws
+  Refused (no shipped card has them): a launch from the area effect's source (a start height below 0), and a projectile on a row with neither a filter nor a shape, which hits nothing.
 
   SpawnInitialDelay and SpawnTime are read only by the character spawner, which a row without a SpawnCharacter never enters, so on Royal Delivery's row they change nothing. A card's TouchdownLimitedDeploy is read only with the game mode's touchdown query, which is off in a battle of two players, and is carried unused.
 
@@ -848,7 +837,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   The projectile is its parent and the projectile's target its own. The deflection is the only reader of the one known, and only of an area effect that deflects projectiles, which none made this way is, and none of the other, so neither is carried.
 
-  The Heal Spirit's area has one hit, which buffs the own troops in 2500 with HealSpiritBuff for a second. It takes air units and deploying ones too, while IgnoreBuildings leaves out every building and crown tower and OnlyOwnTroops the enemies. The buff heals 100 a time at level 11 on its sixth, eleventh, sixteenth and twenty-first visit, up to the maximum.
+  The Heal Spirit's area has one hit, which buffs the own troops in 2500 with HealSpiritBuff for a second. It takes air units and deploying ones too, while its filter leaves out every building and crown tower and the enemies. The buff heals 100 a time at level 11 on its sixth, eleventh, sixteenth and twenty-first visit, up to the maximum.
 
   A row whose area effect follows the projectile is made on its first flight visit instead, and one that follows its target follows it. Both are refused, with any area effect row the battle refuses.
 
@@ -1341,7 +1330,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
 - A troop whose row sets a special projectile without a special range, the evolved Firecracker, never fires it. Only the range loads a special hit, and the other columns that would make one due are set by no row. A unit that fires is refused the charge whose complete charged shot would take the special projectile instead. Every shot is the row's own projectile.
 
-- A Clone's area effect hits once, on its first update, and its hit schedules its hit action, CloneAction, on each unit the index query of its circle finds, in the query's order and before any damage.
+- A Clone's area effect hits once, on its first update, and its hit schedules its hit action, CloneAction, on each unit its filter lists in its circle, the nearest first.
 
   Each such unit is alive, not a building, not hidden, of its own side, not untouchable, untagged against targeting and clones, no unit a Clone passes by (IgnoreClone) and no clone, the standard game cloning no clone. The area effect is the cause, and the action runs in the tick's last pending pass, unit by unit in id order.
 
@@ -1413,21 +1402,18 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   A champion, a hero form among them, is cloned as any unit, of its own row with its ability. The champion slots follow no clone, so a tap naming the clone is refused and pays nothing. A paid ability is requested of the champion alone, the clone walking on.
 
-  A clone is otherwise tested as its unit by every area effect. The area effect's own filter asks of a clone, after the tags, IgnoreClone and untouchability, its buff row's HealPerSecond at level 0, the column itself. It refuses the clone when it is 1 or more - the ten healing rows, HealSpirit, Heal and the like - and passes it as any unit otherwise.
-
-  The same filter answers the area damage's validator, the buff's walk and its apply, which asks the test again as the walk reaches each target, the pull, the hit action loop and the chooser. The update deals its damage before its buff block, and the buff's walk asks alive before the filter, so a clone a Zap or a Freeze kills is not stunned by it.
+  A clone is otherwise tested as its unit by every area effect's filter: a filter that leaves out clones passes it by, and any other takes it as any unit.
 
 - An area effect is an object of its own kind in the area-effect band of ids. It is created by a death's DeathAreaEffect, a unit's direct hit, a unit entering the deploying state or placed directly, at the level of what made it re-based on its own rarity. It is admitted at the next cleanup, where its row's starting action is scheduled on it.
 
   Its update is its post-hook:
 
   - 50 ms off its countdown
-  - the hits its hit speed and offset put in the step, one on the first update for a hit speed of 0. Each is the area damage around it with itself as the owner, its own side spared when it hits enemies only, its own test of a target, the crown-tower percent and its pushback.
-  - then its buff
+  - the hits its hit speed and offset put in the step, one on the first update for a hit speed of 0. A row that names a filter lists, for each hit, the objects its filter passes in its circle, the nearest first, up to its MaximumTargets. Each takes the push, the pull of an attracting buff, the damage as a damage type, the hit action, the buff and a projectile the row sets. A shaped row lists what is in its shape. A row with neither a filter nor a shape hits nothing, and its load refuses a damage, a push, a buff, a hit action, a Clone switch or a projectile on it.
 
   It leaves once its countdown is below 1. On its first update it creates the area effect its row chains, at its point and level.
 
-  Its buff reaches each character of the tick in its circle, in the order they joined, that is alive, not untouchable, not waiting to deploy, of the side the row names and passing its own test of a target. Of the king-class towers only the first takes a buff that deals damage. The buff lasts the row's buff time, capped by the life left and one hit speed more when the row says so.
+  A buff its hit applies lasts the row's buff time, capped by the life left and one hit speed more when the row says so.
 
   A projectile with a radius and a target buff, the Snowball's, buffs its circle the same way after its impact's damage, so a victim the damage killed takes nothing. It buffs each character inside the circle around the impact point, in the order they joined, of the side the row names, alive, not untouchable and not waiting to deploy. There is no test of its own, so air and ground alike, while the row's target limit lasts (1000 for an empty column).
 
@@ -1469,7 +1455,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
 
   A buff that sets a projectile, a chain, spawns, a morph, actions, tags, a team switch, a shield, a hit point or damage multiplier, an action on a damage reduction, a pull or push, a parent that controls it or an inherited row is refused.
 
-  An area effect whose buff boosts one target or lasts longer by level, a hit action but a Clone's, a shape, a filter, spawns, launches, a life condition, following a target, tags, a lifetime that grows by level, a push floor or gate lift or one hit per target, is refused. An area effect that reaches hidden units is refused when it reaches one, and none is yet created by an action.
+  An area effect whose buff boosts one target or lasts longer by level, a life condition, following a target, tags, a lifetime that grows by level or a push floor, is refused. So is a row that sets an air or ground hit switch (HitsAir, HitsGround), which no area effect row of the client range sets, as it is read.
 
   What kills with an area effect's hit is the area effect.
 

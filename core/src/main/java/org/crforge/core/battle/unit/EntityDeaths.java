@@ -711,7 +711,7 @@ public final class EntityDeaths {
               @Override
               public boolean untouchable(TargetView victim) {
                 WorldEntity entity = world.entityOf(victim.getEntity());
-                return gated ? entity.passedByAreaCollection() : entity.passedBy(false);
+                return gated ? entity.passedByAreaCollection() : entity.passedBy();
               }
 
               @Override

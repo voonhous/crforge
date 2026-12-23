@@ -38,14 +38,10 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The Clone where the reference runs leave it: whom its hit reaches, the clone each unit gets - its
  * level, its 1 hit point and its shield, its buffs - and the move that sets the two apart, a clone
- * never cloned again and its death spawns clones too; and the clones the battle refuses. Then the
- * area effects with a buff over clones where the runs do not take them, written in the hit-switch
- * form: a Rage and a Heal Spirit's area beside a Minion's clone, a Zap, a Tornado's pull, and an
- * Earthquake's air test after the buff test.
+ * never cloned again and its death spawns clones too; and the clones the battle refuses.
  *
  * <p>Each scene writes the circles, timings and buff columns it counts on into the rows: the
- * Clone's circle of 3000 for 1000 ms and its clone buff of 500 ms, and those of the area effects
- * below.
+ * Clone's circle of 3000 for 1000 ms and its clone buff of 500 ms.
  */
 class BattleCloneTest {
 
@@ -100,7 +96,6 @@ class BattleCloneTest {
     final List<String> refused = new ArrayList<>();
     final List<String> moves = new ArrayList<>();
     final List<String> copied = new ArrayList<>();
-    final List<String> gate = new ArrayList<>();
     final List<String> hooks = new ArrayList<>();
     final List<String> chargeResets = new ArrayList<>();
     final List<String> deathProjectiles = new ArrayList<>();
@@ -196,19 +191,6 @@ class BattleCloneTest {
                 public void buffChargeReset(
                     int t, CharacterEntity unit, BuffInstance instance, int before, int after) {
                   chargeResets.add(unit.name() + " " + instance.getBuff().name());
-                }
-
-                @Override
-                public void cloneBuffGateAsked(
-                    int t,
-                    AreaEffectEntity a,
-                    String buff,
-                    CharacterEntity clone,
-                    String path,
-                    int query,
-                    boolean refused) {
-                  gate.add(
-                      "%d %s %s %s %d %b".formatted(t, clone.name(), buff, path, query, refused));
                 }
               });
     }
@@ -1657,190 +1639,8 @@ class BattleCloneTest {
     }
   }
 
-  /**
-   * The configured tables with the five area effects below written in the hit-switch form, as an
-   * area effect without a filter writes them: its hit switches and its own-side or enemy switch in
-   * place of its filter, a number damage and a crown tower percent in place of the Zap's damage
-   * table, one buff a hit, the Earthquake reaching hidden units and starting no area of its own,
-   * and the Tornado hitting from its first update. Every 16.402.18 area effect is in the filter
-   * form, whose hit pass lists what it reaches through its filter and never asks the clone test;
-   * these hold the hit-switch walk's test, which the battle keeps. Their circles and timings, and
-   * their buffs' heal, damage and hit frequency, are written as the scenes count on them.
-   */
-  private static GameTables hitSwitches(Path folder) throws IOException {
-    withClone(
-        folder,
-        rows -> {
-          for (String row : List.of("Rage", "HealSpirit", "Zap", "Tornado", "Earthquake")) {
-            ObjectNode columns = GameData.columns(rows, row);
-            columns.remove("Filter");
-            columns.put("HitsGround", true);
-            if (!row.equals("Earthquake")) {
-              columns.put("HitsAir", true);
-            }
-            if (row.equals("Rage") || row.equals("HealSpirit")) {
-              columns.put("OnlyOwnTroops", true);
-            } else {
-              columns.put("OnlyEnemies", true);
-            }
-            if (!row.equals("Zap") && !row.equals("Tornado")) {
-              columns.put("BuffNumber", 1);
-            }
-          }
-          GameData.columns(rows, "HealSpirit").put("IgnoreBuildings", true);
-          GameData.columns(rows, "Zap").put("Damage", 75).put("CrownTowerDamagePercent", -70);
-          GameData.columns(rows, "Tornado").remove("HitSpeedOffset");
-          ObjectNode earthquake = GameData.columns(rows, "Earthquake");
-          earthquake.put("AffectsHidden", true);
-          earthquake.remove("OnStartingAction");
-          GameData.columns(rows, "Rage")
-              .put("Radius", 3000)
-              .put("HitSpeed", 300)
-              .put("LifeDuration", 4500)
-              .put("BuffTime", 1000);
-          GameData.columns(rows, "HealSpirit")
-              .put("Radius", 2500)
-              .put("LifeDuration", 1000)
-              .put("BuffTime", 1000);
-          GameData.columns(rows, "Zap").put("Radius", 2500).put("LifeDuration", 1);
-          GameData.columns(rows, "Tornado")
-              .put("Radius", 5500)
-              .put("HitSpeed", 50)
-              .put("LifeDuration", 1050)
-              .put("BuffTime", 500);
-          earthquake
-              .put("Radius", 3500)
-              .put("HitSpeed", 100)
-              .put("LifeDuration", 3000)
-              .put("BuffTime", 1000);
-        });
-    GameData.alterLoaded(
-        folder,
-        "character_buffs",
-        rows -> {
-          GameData.columns(rows, "HealSpiritBuff")
-              .put("HealPerSecond", 157)
-              .put("HitFrequency", 250);
-          GameData.columns(rows, "Tornado").put("DamagePerSecond", 60).put("HitFrequency", 550);
-          GameData.columns(rows, "Earthquake").put("DamagePerSecond", 32).put("HitFrequency", 1000);
-        });
-    return GameTables.load(folder);
-  }
-
-  /**
-   * A Knight and a Minion beside it cloned, and an area effect placed over them on the next tick:
-   * for side 0 when it buffs its own troops, for side 1 otherwise.
-   */
-  private static Scene clonesUnder(Path folder, String row, int side) throws IOException {
-    Scene scene = new Scene(hitSwitches(folder));
-    scene.still(0, 0, "Knight", X, Y, "knight");
-    scene.still(0, 0, "Minion", X + 600, Y, "minion");
-    scene.clone(CAST_TICK);
-    scene.match.placeAreaEffect(scene.tick, row, LEVEL, side, X, Y, "A");
-    return scene;
-  }
-
   private static boolean present(Scene scene, String name) {
     return scene.match.getBattle().getHolder().entities().stream()
         .anyMatch(e -> e instanceof CharacterEntity c && c.name().equals(name));
-  }
-
-  @Test
-  @DisplayName(
-      "a Rage, whose buff heals nothing, buffs the clones as it buffs any unit: its test is asked of"
-          + " each clone twice a hit, by the walk and again by the apply, and passes")
-  void aRageBuffsTheClones(@TempDir Path folder) throws IOException {
-    Scene scene = clonesUnder(folder, "Rage", 0);
-    scene.step(6);
-
-    assertThat(scene.gate)
-        .containsExactly(
-            "31 knight_clone0 Rage area_buff 0 false",
-            "31 knight_clone0 Rage area_buff 0 false",
-            "31 minion_clone0 Rage area_buff 0 false",
-            "31 minion_clone0 Rage area_buff 0 false");
-    assertThat(scene.named("knight_clone0").getBuffs().carries("Rage")).isTrue();
-    assertThat(scene.named("minion_clone0").getBuffs().carries("Rage")).isTrue();
-  }
-
-  @Test
-  @DisplayName(
-      "a Heal Spirit's area, whose buff heals 157 a second, refuses the clones in its walk and buffs"
-          + " their originals")
-  void aHealingAreaRefusesTheClones(@TempDir Path folder) throws IOException {
-    Scene scene = clonesUnder(folder, "HealSpirit", 0);
-    scene.step(2);
-
-    assertThat(scene.gate)
-        .containsExactly(
-            "26 knight_clone0 HealSpiritBuff area_buff 157 true",
-            "26 minion_clone0 HealSpiritBuff area_buff 157 true");
-    assertThat(scene.named("knight").getBuffs().carries("HealSpiritBuff")).isTrue();
-    assertThat(scene.named("knight_clone0").getBuffs().carries("HealSpiritBuff")).isFalse();
-    assertThat(scene.named("minion_clone0").getBuffs().carries("HealSpiritBuff")).isFalse();
-  }
-
-  @Test
-  @DisplayName(
-      "a Zap kills the clones with its damage, whose validator asks the test, and so does not stun"
-          + " them: the buff's walk tests alive before it asks")
-  void aZapKillsTheClonesBeforeItsBuff(@TempDir Path folder) throws IOException {
-    Scene scene = clonesUnder(folder, "Zap", 1);
-    scene.step(1);
-
-    assertThat(scene.gate)
-        .containsExactly(
-            "26 knight_clone0 ZapFreeze area_damage 0 false",
-            "26 minion_clone0 ZapFreeze area_damage 0 false");
-    // Both left in the tick's closing cleanup, neither carrying the stun.
-    assertThat(scene.clones)
-        .allSatisfy(
-            clone -> {
-              assertThat(present(scene, clone.name())).isFalse();
-              assertThat(clone.getBuffs().carries("ZapFreeze")).isFalse();
-            });
-  }
-
-  @Test
-  @DisplayName(
-      "a Tornado pulls the clones before it buffs them, its pull asking the test first, and its"
-          + " damage kills them")
-  void aTornadoPullsTheClones(@TempDir Path folder) throws IOException {
-    Scene scene = clonesUnder(folder, "Tornado", 1);
-    scene.step(1);
-
-    assertThat(scene.gate)
-        .containsExactly(
-            "26 knight_clone0 Tornado pull 0 false",
-            "26 minion_clone0 Tornado pull 0 false",
-            "26 knight_clone0 Tornado area_buff 0 false",
-            "26 knight_clone0 Tornado area_buff 0 false",
-            "26 minion_clone0 Tornado area_buff 0 false",
-            "26 minion_clone0 Tornado area_buff 0 false");
-    assertThat(scene.named("knight_clone0").getBuffs().carries("Tornado")).isTrue();
-    scene.step(12);
-    assertThat(present(scene, "knight_clone0")).isFalse();
-    assertThat(present(scene, "minion_clone0")).isFalse();
-  }
-
-  @Test
-  @DisplayName(
-      "an Earthquake passes a ground clone and buffs it until its damage kills it; an air clone"
-          + " passes the buff test and is refused by the air test after it, so it is asked once a"
-          + " hit and never buffed")
-  void anEarthquakeOnAGroundAndAnAirClone(@TempDir Path folder) throws IOException {
-    Scene scene = clonesUnder(folder, "Earthquake", 1);
-    scene.step(2);
-
-    assertThat(scene.gate)
-        .containsExactly(
-            "27 knight_clone0 Earthquake area_buff 0 false",
-            "27 knight_clone0 Earthquake area_buff 0 false",
-            "27 minion_clone0 Earthquake area_buff 0 false");
-    assertThat(scene.named("knight_clone0").getBuffs().carries("Earthquake")).isTrue();
-    assertThat(scene.named("minion_clone0").getBuffs().carries("Earthquake")).isFalse();
-    scene.step(30);
-    assertThat(present(scene, "knight_clone0")).isFalse();
-    assertThat(present(scene, "minion_clone0")).isTrue();
   }
 }

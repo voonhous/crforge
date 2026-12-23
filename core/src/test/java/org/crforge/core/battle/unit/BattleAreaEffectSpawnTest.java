@@ -9,7 +9,6 @@ package org.crforge.core.battle.unit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,8 +22,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * An area effect an action's spawn row makes, where the reference runs do not reach: a spawn with
- * no cause, and a hit action on an area effect no action made, both refused; and what the spawn
- * keeps of its owner and its cause when the two differ.
+ * no cause, and a hit action outside the filter form on an area effect no action made, both
+ * refused; and what the spawn keeps of its owner and its cause when the two differ.
  */
 class BattleAreaEffectSpawnTest {
 
@@ -51,26 +50,23 @@ class BattleAreaEffectSpawnTest {
 
   @Test
   @DisplayName(
-      "an area effect of the hit-switch form with a hit action that does not clone, placed by no"
-          + " action, is refused")
+      "a shaped area effect outside the filter form with a hit action, placed by no action, is"
+          + " refused")
   void aPlacedHitAction(@TempDir Path folder) throws IOException {
-    // The configured GoblinCurseBase is in the filter form, whose hit pass schedules its hit
-    // action whatever made it; rewritten in the hit-switch form, no configured row is.
+    // The configured evolved Baby Dragon's wind is in the filter form, whose hit pass schedules
+    // its hit action whatever made it; written with a damage type column it is a shaped row of the
+    // other form, which no configured row is.
     Standard1v1Battle match =
         new Standard1v1Battle(
             GameData.altered(
                 folder,
                 "area_effect_objects",
-                rows -> {
-                  ObjectNode columns = GameData.columns(rows, "GoblinCurseBase");
-                  columns.remove("Filter");
-                  columns.put("HitsAir", true);
-                  columns.put("HitsGround", true);
-                  columns.put("OnlyEnemies", true);
-                }),
+                rows ->
+                    GameData.columns(rows, "BabyDragon_EV1_wind_aeo")
+                        .put("DamageType", "TestDamageType")),
             LEVEL,
             false);
-    match.placeAreaEffect(0, "GoblinCurseBase", LEVEL, 0, X, Y, "base");
+    match.placeAreaEffect(0, "BabyDragon_EV1_wind_aeo", LEVEL, 0, X, Y, "wind");
 
     assertThatThrownBy(() -> match.getBattle().step())
         .isInstanceOf(UnsupportedOperationException.class)
