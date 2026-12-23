@@ -38,11 +38,12 @@ import org.crforge.core.battle.unit.WorldEntity;
  * projectile does from its deflection on for the deflector's play.
  *
  * <p>The game keeps the side on the object, not in the identity: a key's side is the side of the
- * object its identity is read from, at the hit or the kill as the identity is. In what the battle
- * core models that is always the side of the play: a deflected projectile and a hero Barbarian
- * turned over take their new side's identity with the side, a buff's death spawn made for the enemy
- * side carries no play, the Clone copies units of its own side, and an object whose side changes
- * otherwise carries an identity that is not modelled.
+ * object its identity is read from, at the hit or the kill as the identity is. That is the side of
+ * the play: a deflected projectile and a hero Barbarian turned over take their new side's identity
+ * with the side, a buff's death spawn made for the enemy side carries no play, and the Clone copies
+ * units of its own side. The one exception is an object a buff that switches teams has moved: it
+ * keeps its cast id and loses its deck slot for good, so what it does while moved counts for the
+ * side it stands on, under the cast id of the other side's play and with deck slot -1.
  *
  * <p>An object no card play made (a tower, its shots, what a tower makes) and an object whose
  * identity is not modelled each sum under a key of their own per side ({@link Origin}), never under
@@ -115,7 +116,8 @@ public final class Groupings {
    * area effects carry the row the play is placed as and the cast's projectiles the deck card, so
    * it would split the play. The deck slot names the card ({@link DeckCard#name}).
    *
-   * @param side the side that made the play: the side of the object its identity is read from
+   * @param side the side that made the play: the side of the object its identity is read from (for
+   *     an object a buff that switches teams holds on the other side, the side it stands on)
    * @param origin a play, no play or not modelled
    * @param castId the play's cast id, the side's count of card plays before it; -1 for no play and
    *     not modelled
@@ -143,7 +145,8 @@ public final class Groupings {
    * A deck card of a side, every play of it together: side 0's Golem, however often it was played.
    * The key of an object no play made, or whose play is not modelled, is its origin and side alone,
    * with a deck slot of -1. A play outside a match and a unit placed without a play have no deck
-   * slot either: they sum together under deck slot -1 of their side, which names no card.
+   * slot either, nor has an object a buff that switches teams has moved, from its move on: they sum
+   * together under deck slot -1 of their side, which names no card.
    *
    * @param side the side that made the plays: the side of the object its identity is read from
    * @param origin a play, no play or not modelled
