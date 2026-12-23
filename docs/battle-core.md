@@ -704,6 +704,12 @@ The play writes the identity on what it makes. Every object then hands its own o
 
 Not modelled: the identity of a buff's death spawn made for its own side, of a projectile an area effect launches as it updates, and of an object whose side changes (the game keeps its cast id and clears its deck slot). These objects carry an identity that is not modelled, and a check that reads one refuses it.
 
+On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches any of the three:
+
+- **A buff's death spawn for its own side.** The buffs that have one are applied by event game modes (`Event_MysteryBuff`, `Event_TrickOrTreat`), by `GoblinPartyRocket`, a card whose row is not visible (`NotVisible`), and by an area effect whose projectile nothing launches.
+- **A projectile an area effect launches as it updates.** This is the launch of an area effect that hits by its air and ground switches (`HitsAir`, `HitsGround`), and no area effect row sets either. Every area effect that launches a projectile, the Lightning's and the Royal Delivery's among them, lists what it hits by its filter, and that launch carries the identity.
+- **A side change.** The buffs that switch their holder's side (`SwitchTeam`) are applied by `SuperEliteArcher`, a card whose row is not visible and which an event game mode puts in the deck (`Event_SuperMagicArcher`), and by the area effect of an action nothing uses.
+
 The cast id is also what a cast-specific buff row matches its instances by. A battle in which such a buff is applied from an object whose identity reached it through a creation path no reference battle holds a cast-specific buff on is refused, as it was before the other paths carried the identity.
 
 ### Contact
