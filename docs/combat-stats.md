@@ -213,7 +213,7 @@ Tally<SideAndName> taken = stats.by(credit -> SideAndName.of(credit.target()));
 
 ## Limits
 
-- **Three cases with no card play yet.** A unit a buff spawns for its own side as its holder dies, a projectile an area effect launches while it is active, and an object that changes side. They sum under a `NOT_MODELLED` entry of their side, never under a card.
+- **Three cases with no card play yet.** A unit a buff spawns for its own side as its holder dies, a projectile an area effect launches while it is active, and an object that changes side. They sum under a `NOT_MODELLED` entry of their side, never under a card. On data versions 17.456.261212 and 17.456.261213 no card a player can put in a deck reaches any of them: they belong to event game modes and to cards that are not in the collection ([The card play identity](battle-core.md#the-card-play-identity)).
 - **A deflected projectile.** Per card play and per card it counts for the deflector's play. Per object and per name it still counts for its first shooter.
 - **Healing is not summed.** Only damage and kills are.
 - **One battle.** A `CombatStats` belongs to the battle it is attached to. Attach a new one to each battle.
