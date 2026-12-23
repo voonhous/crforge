@@ -75,6 +75,12 @@ public interface CombatObserver {
    * @param asked the amount the hit came with, before the target's own reduction and its shield:
    *     what the source dealt (for a typed hit, after its type's pipeline), or for a kill the hit
    *     points it was queued with
+   * @param reached the amount as it reached the target's shield and hit points: {@code asked} after
+   *     the target's damage reduction, the source's damage percent, on a crown tower the source's
+   *     crown tower percent, and the target's own runs changed it, the overkill of a killing hit
+   *     included. It is {@code asked} when nothing changed it. On a target already at 0 hit points
+   *     the whole of it, though {@code hitPointsLost} and {@code shieldLost} are 0; the game counts
+   *     that amount as the hit's damage in its per-play statistics
    * @param hitPointsLost the hit points the target lost to it, the overkill of a killing hit left
    *     out; 0 for a hit its shield took
    * @param shieldLost the shield hit points it lost to it
@@ -85,6 +91,7 @@ public interface CombatObserver {
       WorldEntity dealer,
       SpawnHost cause,
       int asked,
+      int reached,
       int hitPointsLost,
       int shieldLost) {}
 

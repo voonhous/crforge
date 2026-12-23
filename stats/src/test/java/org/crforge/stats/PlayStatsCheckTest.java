@@ -141,14 +141,26 @@ class PlayStatsCheckTest {
           credit(by, target, damage, shield, crown, false, play), damage + shield, 100, false, 0);
     }
 
-    /** A credit with the facts given. */
+    /** A credit with the facts given, of a hit that reached the target with what it asked. */
     Told add(Credit credit, int asked, int hitPointsAfter, boolean unkillable, int kamikazeTimeMs) {
+      return add(credit, asked, asked, hitPointsAfter, unkillable, kamikazeTimeMs);
+    }
+
+    /** A credit with the facts given. */
+    Told add(
+        Credit credit,
+        int asked,
+        int reached,
+        int hitPointsAfter,
+        boolean unkillable,
+        int kamikazeTimeMs) {
       credits.add(credit);
       facts.add(
           new HitFacts(
               credit.target(),
               credit.kill(),
               credit.kill() ? 0 : asked,
+              credit.kill() ? 0 : reached,
               credit.kill() ? 0 : hitPointsAfter,
               unkillable,
               kamikazeTimeMs));
@@ -259,6 +271,25 @@ class PlayStatsCheckTest {
   }
 
   @Test
+  void aHitOnATargetAlreadyAtZeroCountsTheAmountThatReachedItNotTheAmountAsked() {
+    List<TowerEntity> towers = towers();
+    TowerEntity a = towers.get(0);
+    TowerEntity b = towers.get(1);
+    Told told =
+        new Told()
+            .add(credit(a, b, 60, 0, false, false, PLAY), 130, 0, false, 0)
+            .kill(a, b, PLAY, 0)
+            // A hit of 130 the target's damage reduction lowers to 52 on its way: the game counts
+            // 52.
+            .add(credit(a, b, 0, 0, false, false, PLAY), 130, 52, 0, false, 0)
+            // A hit of 81 its source's crown tower percent lowers to 41 on a destroyed crown tower.
+            .add(credit(a, b, 0, 0, true, false, PLAY), 81, 41, 0, false, 0);
+
+    assertThat(told.numbers())
+        .containsExactly(Map.entry(new Play(0, 3), new Numbers(60 + 52 + 41, 1, 41)));
+  }
+
+  @Test
   void factsThatDoNotPairWithTheCreditsAreRefused() {
     List<TowerEntity> towers = towers();
     TowerEntity a = towers.get(0);
@@ -270,7 +301,7 @@ class PlayStatsCheckTest {
     assertThatThrownBy(
             () ->
                 PlayStatsCheck.crforge(
-                    told.credits, List.of(new HitFacts(a, false, 10, 100, false, 0))))
+                    told.credits, List.of(new HitFacts(a, false, 10, 10, 100, false, 0))))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

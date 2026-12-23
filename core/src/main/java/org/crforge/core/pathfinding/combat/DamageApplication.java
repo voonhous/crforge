@@ -288,7 +288,8 @@ public final class DamageApplication {
         shieldBefore > 0
             ? shieldBefore - hitPoints.getShield()
             : hitPointsBefore - hitPoints.getHitPoints();
-    return new DamageResult(result.landed(), lost, result.died(), result.accepted());
+    return new DamageResult(
+        result.landed(), result.reached(), lost, result.died(), result.accepted());
   }
 
   /**
@@ -359,9 +360,11 @@ public final class DamageApplication {
       if (damage >= 1) {
         queries.hitPointsTaken(damage);
       }
-      return new DamageResult(true, 0, false);
+      return new DamageResult(true, damage, 0, false);
     }
     queries.beforeSubtraction();
+    // The amount as it reaches the shield and the hit points, before the shield takes its share.
+    int reached = damage;
     int applied;
     int shield = hitPoints.getShield();
     if (shield >= 1) {
@@ -391,6 +394,6 @@ public final class DamageApplication {
     if (damage >= 1) {
       queries.hitPointsTaken(damage);
     }
-    return new DamageResult(true, applied, died);
+    return new DamageResult(true, reached, applied, died);
   }
 }

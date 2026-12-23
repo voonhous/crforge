@@ -8,21 +8,27 @@ package org.crforge.core.battle.unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.crforge.core.battle.GameData;
+import org.crforge.core.battle.data.BattleRecords;
+import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.projectile.ProjectileEntity;
 import org.crforge.core.battle.unit.CombatObserver.Death;
 import org.crforge.core.battle.unit.CombatObserver.Hit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A combat observer is told every hit that lands, with who dealt it, what it came from, the amount
- * it came with and what it took, and every death a hit causes, with its killer and the side the
- * kill counts for: a direct hit, a projectile's impact before and after its shooter has left, an
- * area effect's hit, a buff's damage over time with and without a source, a reflected attack, a
- * kill and a killing hit's overkill.
+ * it came with, the amount that reached the target's hit points and what it took, and every death a
+ * hit causes, with its killer and the side the kill counts for: a direct hit, a projectile's impact
+ * before and after its shooter has left, an area effect's hit, a buff's damage over time with and
+ * without a source, a reflected attack, a kill, a killing hit's overkill, and a hit lowered by the
+ * target's damage reduction on a living target and on one already at 0 hit points.
  */
 class CombatObserverTest {
 
@@ -33,12 +39,17 @@ class CombatObserverTest {
 
   /** A battle with the towers passive, and every hit, death and launch it tells. */
   private static final class Scene {
-    final Standard1v1Battle match = new Standard1v1Battle(GameData.tables(), LEVEL, false);
+    final Standard1v1Battle match;
     final List<Hit> hits = new ArrayList<>();
     final List<Death> deaths = new ArrayList<>();
     final List<ProjectileEntity> launched = new ArrayList<>();
 
     Scene() {
+      this(GameData.tables());
+    }
+
+    Scene(GameTables tables) {
+      match = new Standard1v1Battle(tables, LEVEL, false);
       match
           .getWorld()
           .addCombatObserver(
@@ -123,6 +134,7 @@ class CombatObserverTest {
     assertThat(hit.dealer()).isSameAs(blue);
     assertThat(hit.cause()).isSameAs(blue);
     assertThat(hit.asked()).isEqualTo(100);
+    assertThat(hit.reached()).isEqualTo(100);
     assertThat(hit.hitPointsLost()).isPositive().isEqualTo(before - hitPoints(red));
     assertThat(hit.shieldLost()).isZero();
     assertThat(scene.deaths).isEmpty();
@@ -297,5 +309,74 @@ class CombatObserverTest {
       assertThat(hit.cause()).isSameAs(giant);
       assertThat(hit.hitPointsLost()).isPositive();
     }
+  }
+
+  /** The buff whose damage reduction the reduced hits below are lowered by. */
+  private static final String REDUCTION_BUFF = "Knight_Fortify_EV1";
+
+  /** The damage reduction written on {@link #REDUCTION_BUFF}, in percent. */
+  private static final int REDUCTION = 60;
+
+  @Test
+  @DisplayName(
+      "a hit is told with the amount that reached the target's hit points: what it asked for on a"
+          + " target with no reduction, and less the target's damage reduction on a reduced one,"
+          + " living or already at 0 hit points")
+  void theAmountThatReachedTheHitPoints(@TempDir Path folder) throws IOException {
+    // A reduction of 60 percent, under a protection cap of 100, written into the tables.
+    GameData.altered(
+        folder,
+        "character_buffs",
+        rows -> GameData.columns(rows, REDUCTION_BUFF).put("DamageReduction", REDUCTION));
+    GameData.alterLoaded(
+        folder,
+        "globals",
+        rows -> GameData.columns(rows, "PROTECTION_CAP_PERCENTAGE").put("NumberValue", 100));
+    GameTables tables = GameTables.load(folder);
+    Scene scene = new Scene(tables);
+    CharacterEntity blue = scene.idle(0, "Knight", 3500, 10000, "blue");
+    CharacterEntity plain = scene.idle(1, "Knight", 14500, 22000, "plain");
+    CharacterEntity reduced = scene.idle(1, "Knight", 3500, 22000, "reduced");
+    CharacterEntity dying = scene.idle(1, "Knight", 9000, 22000, "dying");
+    scene.step(40);
+    BuffData reduction = new BattleRecords(tables).buff(REDUCTION_BUFF);
+    reduced.getBuffs().apply(reduction, 5000, PACKED_LEVEL, null, 0);
+    dying.getBuffs().apply(reduction, 5000, PACKED_LEVEL, null, 0);
+    int reducedBefore = hitPoints(reduced);
+    int dyingBefore = hitPoints(dying);
+    // What the reduction leaves of a hit of 100.
+    int left = 100 * (100 - REDUCTION) / 100;
+
+    scene.queue().dealDirectHit(blue, plain.getTargetView(), 100, 0, 1000);
+    scene.queue().dealDirectHit(blue, reduced.getTargetView(), 100, 0, 1000);
+    // A hit that kills the reduced unit, then a second one of the same step on it at 0 hit points.
+    scene.queue().dealDirectHit(blue, dying.getTargetView(), dyingBefore * 3, 0, 1000);
+    scene.queue().dealDirectHit(blue, dying.getTargetView(), 100, 0, 1000);
+    scene.step(1);
+
+    assertThat(scene.on(plain)).hasSize(1);
+    Hit plainHit = scene.on(plain).get(0);
+    assertThat(plainHit.asked()).isEqualTo(100);
+    assertThat(plainHit.reached()).isEqualTo(100);
+    assertThat(plainHit.hitPointsLost()).isEqualTo(100);
+
+    assertThat(scene.on(reduced)).hasSize(1);
+    Hit reducedHit = scene.on(reduced).get(0);
+    assertThat(reducedHit.asked()).isEqualTo(100);
+    assertThat(reducedHit.reached()).isEqualTo(left);
+    assertThat(reducedHit.hitPointsLost())
+        .isEqualTo(left)
+        .isEqualTo(reducedBefore - hitPoints(reduced));
+
+    assertThat(scene.on(dying)).hasSize(2);
+    Hit killing = scene.on(dying).get(0);
+    assertThat(killing.reached()).isEqualTo(dyingBefore * 3 * (100 - REDUCTION) / 100);
+    assertThat(killing.hitPointsLost()).isEqualTo(dyingBefore);
+    Hit onTheDead = scene.on(dying).get(1);
+    assertThat(onTheDead.asked()).isEqualTo(100);
+    assertThat(onTheDead.reached()).isEqualTo(left);
+    assertThat(onTheDead.hitPointsLost()).isZero();
+    assertThat(onTheDead.shieldLost()).isZero();
+    assertThat(scene.deathsOf(dying)).hasSize(1);
   }
 }

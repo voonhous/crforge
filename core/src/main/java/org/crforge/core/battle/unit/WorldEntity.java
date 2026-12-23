@@ -3635,6 +3635,7 @@ public abstract class WorldEntity extends BattleEntity implements ActionOwner, S
               dealer,
               cause,
               asked,
+              result.reached(),
               hitPointsBefore - hitPoints.getHitPoints(),
               shieldBefore - hitPoints.getShield());
     }

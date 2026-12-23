@@ -48,10 +48,10 @@ import org.crforge.stats.Groupings.Origin;
  *       damage dealt;
  *   <li>{@link #alreadyAtZero}: a hit on a target already at 0 hit points (killed earlier in the
  *       same step) takes nothing in crforge; the game counts the hit's amount as damage dealt, and
- *       as crown tower damage on a crown tower. The check reads the amount the hit asked for
- *       ({@link CombatObserver.Hit#asked()}), which is the game's amount when nothing reduces the
- *       hit on its way to the target's hit points (a damage reduction of the target, a damage
- *       percent of its source); no reference battle has such a hit on a target at 0 hit points.
+ *       as crown tower damage on a crown tower: the amount as it reached the target's hit points
+ *       ({@link CombatObserver.Hit#reached()}), after the target's damage reduction, its source's
+ *       damage percent and, on a crown tower, its source's crown tower percent lowered it, not the
+ *       amount the hit asked for.
  * </ol>
  */
 final class PlayStatsCheck {
@@ -119,6 +119,9 @@ final class PlayStatsCheck {
    * @param target the entity hit or killed, the credit's target
    * @param kill whether it is a death, not a hit
    * @param asked a hit's amount before the target's own reduction and its shield; 0 for a death
+   * @param reached a hit's amount as it reached the target's shield and hit points, after the
+   *     target's damage reduction, its source's percents and the target's own runs changed it; 0
+   *     for a death
    * @param hitPointsAfter the target's hit points after the hit; 0 for a death
    * @param unkillable whether the target could not be killed at the hit
    * @param kamikazeTimeMs the target row's Kamikaze time: above 0 for a unit that drains itself
@@ -127,6 +130,7 @@ final class PlayStatsCheck {
       WorldEntity target,
       boolean kill,
       int asked,
+      int reached,
       int hitPointsAfter,
       boolean unkillable,
       int kamikazeTimeMs) {}
@@ -161,6 +165,7 @@ final class PlayStatsCheck {
               target,
               false,
               hit.asked(),
+              hit.reached(),
               target.actionHitPoints().getHitPoints(),
               target.unkillable(),
               target.getData().kamikazeTimeMs()));
@@ -169,7 +174,7 @@ final class PlayStatsCheck {
     @Override
     public void died(Death death) {
       WorldEntity dying = death.dying();
-      facts.add(new HitFacts(dying, true, 0, 0, false, dying.getData().kamikazeTimeMs()));
+      facts.add(new HitFacts(dying, true, 0, 0, 0, false, dying.getData().kamikazeTimeMs()));
     }
   }
 
@@ -196,7 +201,7 @@ final class PlayStatsCheck {
 
   /**
    * Rule 4: a hit that took no hit points and no shield from a target at 0 hit points or below
-   * after it counts its amount in the game.
+   * after it counts, in the game, its amount as it reached the target ({@link HitFacts#reached()}).
    */
   static boolean alreadyAtZero(Credit credit, HitFacts facts) {
     return !credit.kill()
@@ -240,9 +245,9 @@ final class PlayStatsCheck {
         dealt += 1;
       }
       if (alreadyAtZero(credit, fact)) {
-        dealt += fact.asked();
+        dealt += fact.reached();
         if (credit.onCrownTower() && !credit.toItself()) {
-          towerDamage += fact.asked();
+          towerDamage += fact.reached();
         }
       }
       Numbers one = new Numbers(dealt, credit.kill() ? 1 : 0, towerDamage);

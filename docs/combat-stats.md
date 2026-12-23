@@ -152,6 +152,7 @@ What a `Hit` holds:
 | `dealer()` | The attacker: the unit, building or tower the hit counts for. It is null when there is none, as for an area spell or a projectile whose shooter has left the battle |
 | `cause()` | What the hit came from: the unit itself, a projectile or an area effect. It is null when there is none |
 | `asked()` | The damage the hit came with, before the target's own reduction and its shield |
+| `reached()` | The damage as it reached the target's shield and hit points: `asked()` after the target's damage reduction, the attacker's damage percent and, on a crown tower, its crown tower percent changed it. It equals `asked()` when nothing changed the hit. On a target already at 0 hit points it is the whole amount, though nothing is lost |
 | `hitPointsLost()` | The hit points the target lost. Overkill is left out |
 | `shieldLost()` | The shield hit points the target lost |
 
@@ -223,10 +224,10 @@ The stats here count what a hit actually took. The game's numbers differ from th
 
 - **An instant self-destruct counts for the play in the game.** A unit that destroys itself on impact (the spirits, the Wall Breakers, the Battle Ram) deals its own hit points to itself and dies by its own hand. The game counts both as damage dealt and a kill of the play; here they are kept apart under `toItself()`.
 - **A timed self-destruct counts nothing in the game.** A unit that drains its own hit points over a time, on these data versions only the Skeleton Barrel, counts neither the drain nor the death it causes. Here they are under `toItself()` as well.
-- **A hit on a target already at 0 hit points counts its full amount in the game.** Several hits can land on one target in the same step after an earlier one has killed it. They take nothing here; the game counts each hit's amount as damage dealt, and as tower damage on a destroyed crown tower. The check reads the amount the hit asked for, which is the game's amount when nothing reduces the hit on its way (a damage reduction of the target, a damage percent of its source); no reference battle has one that does.
+- **A hit on a target already at 0 hit points counts its amount in the game.** Several hits can land on one target in the same step after an earlier one has killed it. They take nothing here; the game counts each hit's amount as damage dealt, and as tower damage on a destroyed crown tower. The amount it counts is the one that reached the target (`reached()`): after the target's damage reduction, the attacker's damage percent and, on a crown tower, the attacker's crown tower percent. For example, a Bat's hit of 81 on an evolved Knight that has just died while fortified counts 32, and a Berserker hero form's hit of 102 under its ability's buff counts 167 on a dead Knight and 41 on a destroyed Princess tower.
 - **A hit on a unit that cannot be killed counts 1 more point in the game.** On these data versions only one buff makes a unit unkillable, the Berserker hero form's. A hit leaves it at 1 hit point at least, and takes 1 point less than it would have; the game counts it as if the hit had taken the last point too.
 
-On the 41 battles with the game's numbers, 1063 card plays and 3189 numbers per data version, the four rules change 199 of the numbers: the instant self-destruct 150, the timed one 3, the hits on targets at 0 hit points 50 and the unkillable unit 3 (a number can be changed by two rules). With them every number is equal; the stats themselves keep their meaning.
+On the 45 battles with the game's numbers, 1086 card plays and 3258 numbers per data version, the four rules change 204 of the numbers: the instant self-destruct 150, the timed one 3, the hits on targets at 0 hit points 55 and the unkillable unit 3 (a number can be changed by two rules). With them every number is equal; the stats themselves keep their meaning. Four of the battles have hits on targets at 0 hit points that a reduction or a percent changes on the way, and with the amount asked for instead of the amount that reached the target 5 of their numbers would differ.
 
 ## Limits
 
