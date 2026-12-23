@@ -267,7 +267,8 @@ jobs:
   # Every recorded reference battle of each compatible data version at the locked data commit, each
   # case held to conformance/reference-expectations/<version>.json. A version without recorded
   # references is skipped. The cases of a version are split across the shards of the matrix; each
-  # shard builds the tables of its version alone.
+  # shard builds the tables of its version alone. The first shard also holds the stats to the
+  # game's per-play statistics of the version's reference battles.
   reference:
     needs: lock
     if: needs.lock.outputs.has-game-data == 'true'
@@ -323,6 +324,18 @@ jobs:
           -Pcrforge.references=${{ github.workspace }}/game-tables/references/${{ matrix.version }}
           -Pcrforge.references.shard=${{ matrix.shard }}
           -Pcrforge.references.shards=2
+
+      # The stats held to the game's own per-play statistics, on every reference battle of the
+      # version that carries them (card_stats.json beside its trace), once per version: on the first
+      # shard. It prints how many battles, card plays and numbers it compared, and fails on any
+      # number that differs.
+      - name: Hold the stats to the game's per-play statistics
+        if: steps.references.outputs.present == 'true' && matrix.shard == 0
+        run: >-
+          ./gradlew :stats:referenceTest
+          -Pcrforge.dataVersion=${{ matrix.version }}
+          -Pcrforge.assetSource=file://${{ github.workspace }}/game-tables/cdn/
+          -Pcrforge.references=${{ github.workspace }}/game-tables/references/${{ matrix.version }}
 
       - name: Upload the scorecard
         if: always() && steps.references.outputs.present == 'true'

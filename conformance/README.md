@@ -74,6 +74,12 @@ A reference battle of schema `crforge.native-battle-smoke.v3` (observation scope
 
 The listings `entity-identity-v1` and `entity-identity-generated-v1` hold the identity on both lock versions. Recordings of the other reference scenarios that carry the identity, not added to the reference set, match too.
 
+## The game's per-play statistics
+
+A reference battle of schema `crforge.native-battle-smoke.v4` (observation scope `.../entity-identity/card-stats`, with or without `stopped`) is a v3 reference that also carries `card_stats.json` beside its trace: each side's card statistics as the game keeps them, after the last observation, with its sha256 in `reference.json` (`card_stats_sha256`). Its observations are v3's, and `SmokeSchema.V4` and `SmokeSchema.V4_TERMINAL` compare them tick by tick as v3's are; the statistics are not this module's business. The stats module holds its sums to them: `./gradlew :stats:referenceTest` with the same properties as the reference battles ([Combat Stats](../docs/combat-stats.md#against-the-games-own-numbers)).
+
+The listings `card-stats-v1` (replay scenarios) and `card-stats-generated-v1` (generated ones) hold 41 battles on both lock versions: the battles of `entity-identity-v1` and `switch-team-v1` and eleven more, recorded again with the statistics.
+
 ## Running
 
 ```bash
