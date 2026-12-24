@@ -94,7 +94,8 @@ jobs:
           parts='[]'
           sets='{}'
           for version in $(jq -r '.[]' <<< "$VERSIONS"); do
-            listing=$(curl -fsSL --retry 3 -H "Authorization: Bearer $TOKEN" \
+            # The same retries as the part download of the coverage job below.
+            listing=$(curl -fsSL --retry 8 -H "Authorization: Bearer $TOKEN" \
               "https://huggingface.co/datasets/$DATASET/resolve/$REVISION/coverage/$version/corpus.json")
             count=$(jq '.parts | length' <<< "$listing")
             id=$(jq -r '[.parts[].sha256] | join(",")' <<< "$listing" | sha256sum | cut -c1-16)
@@ -389,8 +390,10 @@ jobs:
           set -euo pipefail
           base="https://huggingface.co/datasets/$DATASET/resolve/$REVISION/coverage/$VERSION"
           # A large file answers with a redirect to the dataset's storage: follow it (curl sends the
-          # token to the dataset's host only).
-          get() { curl -fsSL --retry 3 -H "Authorization: Bearer $TOKEN" -o "$2" "$base/$1"; }
+          # token to the dataset's host only). The host at times answers 429 or 504 for longer than
+          # a few seconds: curl tries again up to 8 times, its wait doubling from 1 second, so a
+          # download fails only after about four minutes of such answers.
+          get() { curl -fsSL --retry 8 -H "Authorization: Bearer $TOKEN" -o "$2" "$base/$1"; }
           mkdir -p coverage/corpora
           get corpus.json coverage/corpus.json
           file=$(jq -r --argjson k "$PART" '.parts[$k].file' coverage/corpus.json)
