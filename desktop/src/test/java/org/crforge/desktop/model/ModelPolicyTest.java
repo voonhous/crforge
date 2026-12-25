@@ -340,4 +340,113 @@ class ModelPolicyTest {
     assertThat(asked.towerLevel()).isEqualTo(14);
     assertThat(policy.config(14, 9).towerLevel()).isEqualTo(9);
   }
+
+  @Test
+  void aModelWithoutMemoryCarriesNone() {
+    assertThat(policy.hasMemory()).isFalse();
+    assertThat(policy.memorySize()).isZero();
+    policy.resetMemory();
+    assertThat(policy.memory(0)).isEmpty();
+  }
+
+  @Test
+  void aRecurrentModelIsGivenItsLastMemoryAtItsNextDecision() throws IOException {
+    JsonNode seat = seats.get(0);
+    float plain = policy.decide(observation(seat), mask(seat), null, null).value();
+    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+      assertThat(recurrent.hasMemory()).isTrue();
+      assertThat(recurrent.memorySize()).isEqualTo(4);
+      assertThat(recurrent.memory(0)).containsExactly(0f, 0f, 0f, 0f);
+      // The fixture adds the sum of its memory to the synthetic policy's value, and adds 1 to
+      // each of the memory's 4 entries before giving it back.
+      for (int decision = 0; decision < 3; decision++) {
+        float value = recurrent.decide(observation(seat), mask(seat), null, null, 0).value();
+        assertThat(value).isCloseTo(plain + 4 * decision, within(TOLERANCE));
+        float next = decision + 1;
+        assertThat(recurrent.memory(0)).containsExactly(next, next, next, next);
+      }
+    }
+  }
+
+  @Test
+  void eachSeatKeepsItsOwnMemory() throws IOException {
+    JsonNode seat = seats.get(0);
+    float plain = policy.decide(observation(seat), mask(seat), null, null).value();
+    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+      recurrent.decide(observation(seat), mask(seat), null, null, 0);
+      recurrent.decide(observation(seat), mask(seat), null, null, 0);
+      // Seat 1 has not decided yet: its memory is still zeros.
+      float first =
+          recurrent
+              .decide(
+                  observation(seat),
+                  mask(seat),
+                  null,
+                  null,
+                  1.0,
+                  ModelPolicy.TemperatureMode.ALL,
+                  1)
+              .value();
+      assertThat(first).isCloseTo(plain, within(TOLERANCE));
+      assertThat(recurrent.memory(0)).containsExactly(2f, 2f, 2f, 2f);
+      assertThat(recurrent.memory(1)).containsExactly(1f, 1f, 1f, 1f);
+      float third = recurrent.decide(observation(seat), mask(seat), null, null, 0).value();
+      assertThat(third).isCloseTo(plain + 8, within(TOLERANCE));
+    }
+  }
+
+  @Test
+  void aResetZeroesTheMemory() throws IOException {
+    JsonNode seat = seats.get(0);
+    float plain = policy.decide(observation(seat), mask(seat), null, null).value();
+    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+      for (int side : new int[] {0, 1}) {
+        recurrent.decide(observation(seat), mask(seat), null, null, side);
+        recurrent.decide(observation(seat), mask(seat), null, null, side);
+      }
+      recurrent.resetMemory(1);
+      assertThat(recurrent.memory(0)).containsExactly(2f, 2f, 2f, 2f);
+      assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
+      recurrent.decide(observation(seat), mask(seat), null, null, 0);
+      recurrent.resetMemory();
+      assertThat(recurrent.memory(0)).containsExactly(0f, 0f, 0f, 0f);
+      float value = recurrent.decide(observation(seat), mask(seat), null, null, 0).value();
+      assertThat(value).isCloseTo(plain, within(TOLERANCE));
+      assertThatThrownBy(() -> recurrent.resetMemory(2))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("seat");
+      assertThatThrownBy(() -> recurrent.decide(observation(seat), mask(seat), null, null, -1))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("seat");
+    }
+  }
+
+  @Test
+  void aDecisionWithoutASeatIsSeatZeros() throws IOException {
+    JsonNode seat = seats.get(0);
+    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+      recurrent.decide(observation(seat), mask(seat), null, null);
+      assertThat(recurrent.memory(0)).containsExactly(1f, 1f, 1f, 1f);
+      assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
+    }
+  }
+
+  @Test
+  void aModelWithOnlyOneMemoryTensorIsRefusedAtLoad() {
+    assertThatThrownBy(() -> ModelPolicy.load(fixture("recurrent-policy-memory-in-only.onnx")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("takes memory_in but gives no memory_out");
+    assertThatThrownBy(() -> ModelPolicy.load(fixture("recurrent-policy-memory-out-only.onnx")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("gives memory_out but takes no memory_in");
+  }
+
+  @Test
+  void aMetadataMemorySizeThatDiffersFromTheGraphIsRefusedAtLoad() {
+    assertThatThrownBy(
+            () -> ModelPolicy.load(fixture("recurrent-policy-metadata-size-mismatch.onnx")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("memory is 4 wide")
+        .hasMessageContaining("crforge.memory_size) says 5");
+  }
 }

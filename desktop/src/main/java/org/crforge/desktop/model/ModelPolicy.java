@@ -7,15 +7,18 @@
 package org.crforge.desktop.model;
 
 import ai.onnxruntime.NodeInfo;
+import ai.onnxruntime.OnnxJavaType;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OnnxValue;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
+import ai.onnxruntime.ValueInfo;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,6 +48,13 @@ import org.crforge.env.Vocabulary;
  * win_logit}. The graph masks what the mask closes: a closed choice's log-probability is about
  * minus a billion.
  *
+ * <p>A model with memory (a recurrent policy) also takes {@code memory_in}, float32 {@code (batch,
+ * size)}, and gives {@code memory_out} of the same shape, the memory it carries to its next
+ * decision. {@link ModelPolicy} keeps one memory per seat: it feeds the seat's last {@code
+ * memory_out} as its next {@code memory_in}, starting from zeros, and {@link #resetMemory} zeroes
+ * it again when a battle starts. A model with neither tensor is run as before; one with only one of
+ * the two is refused at load.
+ *
  * <p>The file's metadata carries the observation schema and the vocabulary the model was trained
  * on. {@link #check} refuses a model the environment would read differently: another export format,
  * schema (version, sizes, field names) or vocabulary (a card numbered otherwise, as on another data
@@ -73,6 +83,10 @@ public final class ModelPolicy implements AutoCloseable {
   private final boolean privileged;
   private final boolean wins;
   private final String source;
+  private final int memorySize;
+
+  /** Each seat's memory, the {@code memory_out} of its last decision, or null without memory. */
+  private final float[][] memory;
 
   /**
    * One decision of the policy for a seat.
@@ -139,6 +153,8 @@ public final class ModelPolicy implements AutoCloseable {
     }
     this.privileged = inputs.containsKey("privileged");
     this.wins = outputs.containsKey("win_logit");
+    this.memorySize = memorySize(inputs, outputs);
+    this.memory = memorySize == 0 ? null : new float[2][memorySize];
     checkShape(outputs, "first_logp", 1 + Schema.HAND_SLOTS + Schema.ABILITY_SLOTS);
     checkShape(outputs, "tile_logp", Schema.HAND_SLOTS, Schema.TILES);
   }
@@ -170,6 +186,71 @@ public final class ModelPolicy implements AutoCloseable {
     } catch (OrtException e) {
       throw new IOException("ONNX Runtime cannot read " + file + ": " + e.getMessage(), e);
     }
+  }
+
+  /**
+   * The size of the model's memory: the width of {@code memory_in} and {@code memory_out}, or 0
+   * when the model has neither. A model with only one of the two, or whose memory is not float32
+   * {@code (batch, size)} of one size on both, is refused.
+   */
+  private int memorySize(Map<String, NodeInfo> inputs, Map<String, NodeInfo> outputs) {
+    boolean in = inputs.containsKey("memory_in");
+    boolean out = outputs.containsKey("memory_out");
+    if (!in && !out) {
+      return 0;
+    }
+    if (in != out) {
+      throw new IllegalArgumentException(
+          source
+              + (in
+                  ? " takes memory_in but gives no memory_out"
+                  : " gives memory_out but takes no memory_in")
+              + ": a model with memory takes memory_in and gives memory_out");
+    }
+    long size = memoryWidth(inputs.get("memory_in").getInfo(), "memory_in");
+    long given = memoryWidth(outputs.get("memory_out").getInfo(), "memory_out");
+    if (size < 0) {
+      size = given;
+    }
+    if (size < 0) {
+      size = intProperty("memory_size", 0);
+    }
+    if (size <= 0) {
+      throw new IllegalArgumentException(
+          source + "'s memory size is not in its graph: name it in crforge.memory_size");
+    }
+    if (given >= 0 && given != size) {
+      throw new IllegalArgumentException(
+          source
+              + " takes a memory of "
+              + size
+              + " but gives one of "
+              + given
+              + ": memory_in and memory_out are the same size");
+    }
+    String named = property("memory_size");
+    if (named != null && !named.isBlank() && intProperty("memory_size", -1) != size) {
+      throw new IllegalArgumentException(
+          source
+              + "'s memory is "
+              + size
+              + " wide, its metadata (crforge.memory_size) says "
+              + named.trim());
+    }
+    return (int) size;
+  }
+
+  /** The size of a memory tensor, float32 {@code (batch, size)}, or -1 when the size is dynamic. */
+  private long memoryWidth(ValueInfo node, String name) {
+    if (!(node instanceof TensorInfo info)) {
+      throw new IllegalArgumentException(source + "'s " + name + " is not a tensor");
+    }
+    long[] shape = info.getShape();
+    if (info.type != OnnxJavaType.FLOAT || shape.length != 2) {
+      throw new IllegalArgumentException(
+          source + "'s " + name + " is " + info + "; a memory is float32 (batch, size)");
+    }
+    return shape[1];
   }
 
   private void checkShape(Map<String, NodeInfo> outputs, String name, long... expected) {
@@ -207,6 +288,54 @@ public final class ModelPolicy implements AutoCloseable {
    */
   public boolean readsOtherSide() {
     return privileged;
+  }
+
+  /**
+   * Whether the model carries a memory between decisions ({@code memory_in} and {@code
+   * memory_out}).
+   */
+  public boolean hasMemory() {
+    return memorySize > 0;
+  }
+
+  /** The size of the model's memory, or 0 when it carries none. */
+  public int memorySize() {
+    return memorySize;
+  }
+
+  /**
+   * Zeroes both seats' memory, as at the start of a battle. A model without memory is unchanged.
+   */
+  public void resetMemory() {
+    if (memory != null) {
+      for (float[] seat : memory) {
+        Arrays.fill(seat, 0f);
+      }
+    }
+  }
+
+  /**
+   * Zeroes one seat's memory, as when that seat's battle resets.
+   *
+   * @param seat 0 or 1
+   */
+  public void resetMemory(int seat) {
+    checkSeat(seat);
+    if (memory != null) {
+      Arrays.fill(memory[seat], 0f);
+    }
+  }
+
+  /** A copy of a seat's memory, as its next decision is given it; empty without memory. */
+  float[] memory(int seat) {
+    checkSeat(seat);
+    return memory == null ? new float[0] : memory[seat].clone();
+  }
+
+  private static void checkSeat(int seat) {
+    if (seat != 0 && seat != 1) {
+      throw new IllegalArgumentException("a seat is 0 or 1, got " + seat);
+    }
   }
 
   /** Whether the model gives a win estimate. */
@@ -328,7 +457,18 @@ public final class ModelPolicy implements AutoCloseable {
    * @return the decision
    */
   public Decision decide(int[] observation, byte[] mask, int[] otherHeader, Random random) {
-    return decide(observation, mask, otherHeader, random, 1.0, TemperatureMode.ALL);
+    return decide(observation, mask, otherHeader, random, 1.0, TemperatureMode.ALL, 0);
+  }
+
+  /**
+   * As {@link #decide(int[], byte[], int[], Random)}, for a named seat: a model with memory is
+   * given that seat's memory and keeps what it gives back for the seat's next decision.
+   *
+   * @param seat the seat deciding, 0 or 1
+   */
+  public Decision decide(
+      int[] observation, byte[] mask, int[] otherHeader, Random random, int seat) {
+    return decide(observation, mask, otherHeader, random, 1.0, TemperatureMode.ALL, seat);
   }
 
   /**
@@ -347,7 +487,26 @@ public final class ModelPolicy implements AutoCloseable {
       Random random,
       double temperature,
       TemperatureMode mode) {
+    return decide(observation, mask, otherHeader, random, temperature, mode, 0);
+  }
+
+  /**
+   * As {@link #decide(int[], byte[], int[], Random, double, TemperatureMode)}, for a named seat: a
+   * model with memory is given that seat's memory and keeps what it gives back for the seat's next
+   * decision.
+   *
+   * @param seat the seat deciding, 0 or 1
+   */
+  public Decision decide(
+      int[] observation,
+      byte[] mask,
+      int[] otherHeader,
+      Random random,
+      double temperature,
+      TemperatureMode mode,
+      int seat) {
     checkTemperature(temperature);
+    checkSeat(seat);
     if (observation.length != Schema.SEAT_INTS || mask.length != Schema.ACTIONS) {
       throw new IllegalArgumentException(
           "an observation is "
@@ -370,6 +529,12 @@ public final class ModelPolicy implements AutoCloseable {
           OnnxTensor.createTensor(
               environment, IntBuffer.wrap(observation), new long[] {1, Schema.SEAT_INTS}));
       feed.put("masks", OnnxTensor.createTensor(environment, open));
+      if (memory != null) {
+        feed.put(
+            "memory_in",
+            OnnxTensor.createTensor(
+                environment, FloatBuffer.wrap(memory[seat]), new long[] {1, memorySize}));
+      }
       if (privileged) {
         int[] header = otherHeader == null ? new int[Schema.HEADER_INTS] : otherHeader;
         feed.put(
@@ -384,6 +549,14 @@ public final class ModelPolicy implements AutoCloseable {
         float[][] tiles = ((float[][][]) value(result, "tile_logp"))[0];
         float value = ((float[]) value(result, "value"))[0];
         float win = wins ? ((float[]) value(result, "win_logit"))[0] : Float.NaN;
+        if (memory != null) {
+          float[] next = ((float[][]) value(result, "memory_out"))[0];
+          if (next.length != memorySize) {
+            throw new IllegalStateException(
+                source + " gave a memory of " + next.length + ", not " + memorySize);
+          }
+          memory[seat] = next.clone();
+        }
         int action = pick(first, tiles, mask, random, temperature, mode);
         return new Decision(first, tiles, value, win, action);
       }
