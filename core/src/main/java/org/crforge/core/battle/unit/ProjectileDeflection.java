@@ -66,7 +66,7 @@ import org.crforge.core.pathfinding.target.ReferenceValidator;
             + " hunter-ev1-net-deflect-v1,"
             + " king-shot-deflect-captured-v1, log-deflect-v1, magic-archer-deflect-v1,"
             + " monk-deflect-buff-v1, the pingpong-deflect corpora, princess-deflect-v1,"
-            + " princess-volley-redeflect-v1, royal-giant-deflect-v1, the"
+            + " princess-volley-redeflect-v1, pulled-target-shot-v1, royal-giant-deflect-v1, the"
             + " snowball-ev1-roll-deflect corpora, spell-deflect-v1, spell-king-deflect-v1,"
             + " tower-shot-deflect-v1 and wizard-hero-air-shot-deflect-v1. Refused: the"
             + " projectiles refuseDeflection names, a pingpong projectile met at its aim on its"

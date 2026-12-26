@@ -26,7 +26,8 @@ import org.crforge.core.pathfinding.combat.ScalingMode;
  * @param speed game units flown per step
  * @param gravity the parabola the flight's height follows; 0 for a straight flight
  * @param homing true when the projectile follows its target: the aim is re-pinned onto the target
- *     every step, and a target that leaves the battle leaves the aim where it last stood
+ *     every step, and a target that leaves the battle leaves the aim where it last stood, at its
+ *     live height
  * @param homingTimeMs how long a projectile that homes for a limited time keeps re-aiming; 0 for
  *     one that never does
  * @param homingMinDistance the least distance from the start to the target for that limited homing

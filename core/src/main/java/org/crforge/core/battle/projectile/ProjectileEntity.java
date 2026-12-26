@@ -63,9 +63,9 @@ import org.crforge.core.pathfinding.target.TargetingState;
  *
  * <p>The launch fixes the start and the aim, at the row's constant height when it has one; a homing
  * projectile re-pins its aim onto its target every step, and, when the target leaves the battle,
- * the removal notice leaves the aim where the target last stood and forgets the target, so the
- * projectile flies on and lands on nothing. One that does not home keeps its target too and lands
- * on it wherever it stands, unless the target has left.
+ * the removal notice leaves the aim where the target last stood, at its live height, and forgets
+ * the target, so the projectile flies on and lands on nothing. One that does not home keeps its
+ * target too and lands on it wherever it stands, unless the target has left.
  *
  * <p>A homing projectile with a target puts the damage it will deal on the target as pending, with
  * its flight time, when the holder admits it, and again at each chained hop; it hands the damage
@@ -86,7 +86,8 @@ import org.crforge.core.pathfinding.target.TargetingState;
             + " aim, the release that makes it removable, the single impact on a target that"
             + " still has hit points with the crown-tower damage for a crown tower, the area"
             + " impact of a row with a radius, and the removal notice for a target, a homing"
-            + " target, an owner and a root owner that left. Held by the projectile positions and"
+            + " target, an owner and a root owner that left, the aim it leaves at the target's live"
+            + " height held by pulled-target-shot-v1. Held by the projectile positions and"
             + " the hit points every reference battle observes, among them card_Musketeer,"
             + " musketeer_s1 and card_Wizard, and by BattleProjectileFlightTest; the constant"
             + " height by the reference battles card_RoyalGiant and card_EliteArcher; an action"
@@ -1560,9 +1561,9 @@ public class ProjectileEntity extends BattleEntity
 
   /**
    * The projectile's notice of a removal: a homing projectile whose target left pins its aim where
-   * the target last stood; the target, the homing target, the owner, the root and the area effect
-   * that launched it are forgotten when they are the one that left, and a projectile of its group
-   * that left leaves the group.
+   * the target last stood, at its live height; the target, the homing target, the owner, the root
+   * and the area effect that launched it are forgotten when they are the one that left, and a
+   * projectile of its group that left leaves the group.
    */
   @Override
   protected void entityRemoved(BattleEntity removed) {
@@ -1582,9 +1583,11 @@ public class ProjectileEntity extends BattleEntity
     if (target == gone) {
       if (data.homing()) {
         GridEntity view = gone.getView();
-        // The projectile's own collision radius, half of which would raise the aim height, is
-        // zero for every row carried here.
-        setAim(view.getX(), view.getY(), view.getZ());
+        // At the target's live height, its height and the height offset its pushes folded in
+        // together, as the homing aimed at it: a target that leaves while lifted off the ground
+        // leaves the aim in the air. The projectile's own collision radius, half of which would
+        // raise the aim height, is zero for every row carried here.
+        setAim(view.getX(), view.getY(), view.getZTotal());
       }
       target = null;
     }
