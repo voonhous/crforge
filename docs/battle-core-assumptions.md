@@ -770,7 +770,7 @@ These are supplied answers, recorded on the classes that carry them and listed h
   Every remaining entity is told inside that cleanup, those handed over that tick before the live list:
 
   - A character drops a reference to it, starting the target-lost countdown when an attack was running unless it held the reference through a killing shot of its own in flight. Its default targets lose it.
-  - A projectile aimed at it keeps its aim where it stood and forgets it.
+  - A projectile aimed at it keeps its aim where it stood, at its live height (its height plus the height a push or a pull lifted it by), and forgets it. Held by `pulled-target-shot-v1`: a Skeleton the Barbarian King's pull lifts and kills in the air leaves a Mother Witch shot high over a Monk's Deflect.
 
   Each entity's action holder is told after its components. It drops every queued action the removed entity caused whose row aborts when its cause does, which a row does unless it sets `AbortIfInstigatorDies` false. It walks its queue by swapping the last entry into a dropped one's place. An action already running is kept, and the removed entity's own queue leaves with it.
 

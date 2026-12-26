@@ -548,7 +548,7 @@ A character with a projectile row fires instead of hitting. Each of its hits cre
 
 A projectile is an entity of the holder like a character, of its own kind. So it flies in the post-hook pass of every tick from the one after its launch, ahead of every character. A homing projectile re-pins its aim onto its target each step, moves its speed along the line and takes the height the arc gives there. It arrives on the step that reaches its aim.
 
-On arrival it is released, which makes it removable. Its impact deals its row's damage at its level - or the crown-tower share of it to a crown tower - to a target that still has hit points. A projectile whose target left the battle flies on to where the target stood and lands on nothing.
+On arrival it is released, which makes it removable. Its impact deals its row's damage at its level - or the crown-tower share of it to a crown tower - to a target that still has hit points. A projectile whose target left the battle flies on to where the target stood, at the height the target was at then (its height plus what a push or a pull lifted it by), and lands on nothing. A target pulled into the air and killed there leaves the shot high, so it can pass over a Deflect it would otherwise drop into.
 
 #### Hopping projectiles
 
