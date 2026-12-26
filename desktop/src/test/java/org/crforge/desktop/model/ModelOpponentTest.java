@@ -257,4 +257,27 @@ class ModelOpponentTest {
       assertThat(opponent.plays()).isGreaterThan(5);
     }
   }
+
+  @Test
+  void aRecurrentModelKeepsItsMemoryAcrossDecisionsAndStartsEachBattleFromZeros()
+      throws IOException {
+    try (ModelPolicy recurrent =
+        ModelPolicy.load(ModelPolicyTest.fixture("recurrent-policy.onnx"))) {
+      for (int side = 0; side < 2; side++) {
+        ModelOpponent opponent =
+            ModelOpponent.start(recurrent, settings(side, false, BASIC), null, tables, 0, false);
+        BattleSession session = BattleSession.withModel(opponent);
+        play(session, 1 - side, 60);
+        assertThat(opponent.decisions()).isGreaterThan(2);
+        // Each decision adds 1 to each of the 4 memory entries, on the model's own seat only.
+        float expected = opponent.decisions();
+        assertThat(recurrent.memory(side)).containsExactly(expected, expected, expected, expected);
+        assertThat(recurrent.memory(1 - side)).containsExactly(0f, 0f, 0f, 0f);
+      }
+      // A new battle (R) starts the memory from zeros again.
+      ModelOpponent.start(recurrent, settings(1, false, BASIC), null, tables, 1, false);
+      assertThat(recurrent.memory(0)).containsExactly(0f, 0f, 0f, 0f);
+      assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
+    }
+  }
 }
