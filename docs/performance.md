@@ -62,7 +62,21 @@ Run it on a quiet machine: other processes on the same cores (a build, recording
 
 ### A data version without references
 
-The benchmark reads only what a references folder lists: a corpus listing under `corpora/` (its content version, and per case an id, a folder, the scenario's SHA-256 and a horizon) and each case's `scenario.json`. When a data version has no reference battles yet, any folder in that layout serves, and the baseline of 2026-10-28 is one: real Ladder battles of 16.635.3 from anonymized copies, each case's horizon its replay's own last tick. Such a workload checks no outcome. A change for speed must then show by other means that the battles are unchanged, for example by the observations of every battle (the reference tests' schema) hashing the same before and after.
+The benchmark reads only what a references folder lists: a corpus listing under `corpora/` (its content version, and per case an id, a folder, the scenario's SHA-256 and a horizon) and each case's `scenario.json`. When a data version has no reference battles yet, or when its replay cases are not whole battles, any folder in that layout serves. The current baseline is one, and [the baseline of 2026-10-28](performance-history.md#baseline-after-the-sixth-optimisations-2026-10-28) was another: real Ladder battles from anonymized copies, each case's horizon its replay's own last tick. Such a workload checks no outcome. A change for speed must then show by other means that the battles are unchanged, for example by the observations of every battle (the reference tests' schema) hashing the same before and after.
+
+## Measuring a change, and taking a baseline
+
+A figure from this benchmark means something only beside another one taken the same way. What to hold to:
+
+1. **Know the workload.** Every fork prints `data version <version>: N of M cases run (R refused), K of them replays` when it starts. Before quoting `replays` as the speed of a real battle, look at what those K cases are: a case written as a replay can still be a short setup of one mechanic, and it steps faster than a battle two players played. Only a workload of whole real battles gives the speed of a real battle.
+2. **To judge a change, run both commits on the same battles**, back to back, on the same machine and with the same options. When the difference is near the error, run the pair again in the other order.
+3. **When the battles must change**, as when a new data version replaces the one the baseline ran, keep their kind: the same number of battles and the same share of each game mode, drawn at random with a fixed seed and not picked. Say in the baseline that the battles differ, and do not read the difference between the two baselines as a change in the code. Where both commits cover one data version, a run of both on its battles separates the code from the battles.
+4. **Measure on a quiet machine.** Wait until the load average is low and steady, note it during the run (`uptime` every 15 seconds does) and not only before and after, and drop a run that other work disturbed. The four-thread workload shows a disturbance first.
+5. **Read the error for what it is.** When a measured iteration covers only part of the list, each iteration runs other battles, and most of the error is the mix of battles. The forks run the same parts in the same order, so the mean of each fork (the raw data per fork in `results.json`) tells whether two runs agree.
+6. **Write down what was run**: the commit, the data version, the workload (how many battles, of what kind, how they were chosen), the Java version, the machine, the JMH options and the range of the load average. Each baseline on these pages lists them.
+7. **A change for speed changes no battle.** The reference battles keep their outcomes, and on a workload without recorded outcomes the observations of every battle hash the same before and after.
+
+To try the benchmark without any reference battles, give it the repository's example battles, by their absolute path: `./gradlew :conformance:tickBenchmark -Pcrforge.references=$PWD/examples/<version>`. That is three battles, two of them replays: enough to see the benchmark run and to compare two commits roughly, and not comparable with the baseline below.
 
 ## Profiling
 
@@ -85,47 +99,50 @@ jfrconv --alloc "$J" conformance/build/profile/alloc.html
 
 The images on these pages are the same graphs rooted at `Battle.step`, as icicles: the collapsed stacks (`jfrconv --cpu -o collapsed`, `jfrconv --alloc --total -o collapsed`) cut to start at `Battle.step` and turned back into a page with `jfrconv --inverted --title "<title>" --minwidth 0.05`, then a screenshot of the page (1800 by 470).
 
-## Baseline (2026-10-28)
+## Baseline (2026-12-27)
 
 The baseline to measure the next change against:
 
-- Source `main` d7aaec93, after the sixth optimisations (see [the history](performance-history.md#the-sixth-optimisations-2026-10-28)).
-- Data version 16.635.3. It had no reference battles when the baseline was taken, so the workload is 674 real Ladder battles of 16.635.3, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](#a-data-version-without-references)). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
+- Source `main` 42266ec7 (#1033).
+- Data version 17.456.261213. The workload is 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](#a-data-version-without-references)): a random sample with the same count and the same share of each game mode as [the workload of the baseline before](performance-history.md#baseline-after-the-sixth-optimisations-2026-10-28). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
 - Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
 - JMH defaults as above. Score and error as JMH prints them.
-- Load average 4.0 to 9.0 during the run, the four-thread workload's own threads included.
+- Load average 2.1 to 5.8 during the run, the four-thread workload's own threads included.
 
 | Workload | Threads | ticks/s | battles/s | Allocated per battle | Allocated per tick |
 |----------|---------|---------|-----------|----------------------|--------------------|
-| `replays` | 1 | 126,720 +- 7,107 | 34.63 +- 2.24 | 25.7 MB | about 7.0 KB |
-| `allCases` | 1 | 122,274 +- 5,391 | 30.38 +- 1.63 | 29.4 MB | about 7.3 KB |
-| `allCasesFourThreads` | 4 | 503,698 +- 13,416 | 122.10 +- 5.48 | 29.5 MB | about 7.1 KB |
+| `replays` | 1 | 114,331 +- 6,703 | 26.20 +- 1.43 | 32.8 MB | about 7.5 KB |
+| `allCases` | 1 | 112,656 +- 6,522 | 25.65 +- 2.11 | 34.2 MB | about 7.8 KB |
+| `allCasesFourThreads` | 4 | 430,720 +- 14,283 | 94.43 +- 2.63 | 34.7 MB | about 7.6 KB |
 
 Read as:
 
-- A real battle runs at about 127,000 steps a second on one thread, about 6,300 times the game's own 20 steps a second: a battle of about 4,000 steps (the workload's average) in about 32 ms.
-- Four threads give 4.0 times one thread.
-- Against the previous baseline (823b578b, on Java 17, in [the history](performance-history.md#baseline-after-the-fifth-optimisations-2026-10-28)): `replays` 118,097 to 126,720 steps a second (+7.3%), `allCases` 111,249 to 122,274 (+9.9%), `allCasesFourThreads` 449,622 to 503,698 (+12.0%). The move to Java 21 on its own changed none of them beyond the error; the sixth optimisations did.
+- A real battle runs at about 114,000 steps a second on one thread, about 5,700 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 38 ms.
+- Four threads give 3.8 times one thread.
+- Against the baseline before (d7aaec93 on 674 battles of 16.635.3): `replays` 126,720 to 114,331 steps a second (-9.8%), `allCases` 122,274 to 112,656 (-7.9%), `allCasesFourThreads` 503,698 to 430,720 (-14.5%), and about 7.0 KB to about 7.5 KB allocated a step. The two ran different battles: the battle core no longer covers data version 16.635.3 and refuses all 674 of the earlier ones, and the battles of 17.456.261213 are about 9% longer. How much of the difference is the battles and how much is the code has not been measured.
 
-What the profile of the replays shows at this baseline (async-profiler, as above, 9,943 CPU samples inside the steps):
+Why not the reference battles of 17.456.261213: most of their replay cases are short setups of one mechanic written as replays, not whole battles, so `replays` on them runs faster than a real battle does (163,183 steps a second on the 350 replay cases of the same day).
 
-| Share of step time | Where |
-|--------------------|-------|
-| 36% | choosing targets (`TargetingVisit.reselect` 31%); the six towers alone 11% |
-| 18% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 11% |
-| 25% | preparing routes (`RoutePreparation`): the route search 16%, the scan for the cell to walk to (`ReferenceEndpoint`) 8% |
-| 10% | following routes |
-| 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 3%, the building footprints drawn 2% |
-| 3% | the holder's cleanup |
-| 2% | the commands, nearly all card plays |
-| 2% | action rows built per target of an area hit (`ActionRows.build`) |
-| 2% | the `WaitToActivate` action's expression, evaluated every step |
+What the profile of the replays shows at this baseline (async-profiler, as above, 9,761 CPU samples inside the steps, load average about 5 during the run), beside [the profile of 2026-10-28](performance-history.md#baseline-after-the-sixth-optimisations-2026-10-28):
 
-Every entity's candidates registered (6% at the round's start, now 0.4%) and the lane of each new unit (4%, now 0.3%) have left the profile. The bytes allocated: `SpatialIndex.query`'s result lists 17%, `SelectionChain.views` 6%, `CharacterEntity.movementQueries` 5%, `ResumeHelper.resume` 5%, `GridMovementQueries` 4%, `IndexNeighbourQuery.near` 4%, `CharacterEntity.movementChain` 4%.
+| Share of step time | 2026-10-28 | Where |
+|--------------------|------------|-------|
+| 35% | 36% | choosing targets (`TargetingVisit.reselect` 31%); the six towers alone 11% |
+| 20% | 18% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 15%, before 11% |
+| 20% | 25% | preparing routes (`RoutePreparation`): the route search 13%, the scan for the cell to walk to (`ReferenceEndpoint`) 6% |
+| 9% | 10% | following routes |
+| 10% | 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 6%, before 3%; the building footprints drawn 2% |
+| 5% | 3% | the holder's cleanup |
+| 5% | 2% | the commands, most of it card plays |
+| 4% | 2% | action rows built per target of an area hit (`ActionRows.build`); within it the buff's record is read from its row again at every use (`BuffRecords.buff`, 2% of the step time over all its callers) |
+| 2% | 2% | the `WaitToActivate` action's expression, evaluated every step |
 
-![CPU flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-cpu.png)
+The shares are of different battles, so a larger share is a place to look and not a measured slowdown. `SpatialIndex`'s code has not changed since 2026-10-28 but for an annotation, so its larger share comes from what the battles ask of it and not from a change to it. Of the bytes allocated, `SpatialIndex.query`'s result lists are 17%, as they were.
 
-![Allocation flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-alloc.png)
+![CPU flame graph of Battle.step at 42266ec7](assets/performance-42266ec7-cpu.png)
+
+![Allocation flame graph of Battle.step at 42266ec7](assets/performance-42266ec7-alloc.png)
+
 
 Earlier baselines and each round of optimisations, with the numbers before and after, are in [Performance history](performance-history.md). What a coverage score costs, and how to profile it, is in the conformance module's [README](https://github.com/voonhous/crforge/blob/main/conformance/README.md#what-a-score-costs).
 
