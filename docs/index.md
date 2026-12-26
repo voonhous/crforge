@@ -17,7 +17,7 @@ Accuracy is measured, not assumed: every recorded reference battle is either mat
 - **Scored on real battles.** A coverage set of tens of thousands of real battles is scored after each merge, and the coverage badge in the [README](https://github.com/voonhous/crforge#readme) shows the share that matches to the end ([how a battle is checked and scored](https://github.com/voonhous/crforge/blob/main/conformance/README.md)).
 - **Refused, never guessed.** Units, projectiles, buffs, area effects, actions and expressions are read from the game's tables, in their own units and under their own column names. A column or class the battle core does not model refuses the battle with the reason, rather than playing it approximately.
 - **Integer time.** Every duration is whole milliseconds, stepped by exactly 50 per tick.
-- **Fast.** About 127,000 steps a second on one thread on real Ladder battles, about 6,300 times the game's own 20 steps a second, headless ([Performance](performance.md)).
+- **Fast.** About 114,000 steps a second on one thread on real Ladder battles, about 5,700 times the game's own 20 steps a second, headless ([Performance](performance.md)).
 
 The game versions the battle rules hold for, and the data versions crforge runs, are in [Compatibility](compatibility.md).
 

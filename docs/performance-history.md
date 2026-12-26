@@ -6,6 +6,48 @@ description: 'The earlier benchmark baselines of crforge''s Clash Royale battle 
 
 The battle core's earlier baselines and each round of optimisations, newest first, kept with their numbers and profiles. The benchmark, its workloads and the profiler commands are described in [Performance](performance.md), which also holds the current baseline.
 
+## Baseline after the sixth optimisations (2026-10-28)
+
+The baseline until [the one of 2026-12-27](performance.md#baseline-2026-12-27):
+
+- Source `main` d7aaec93, after the sixth optimisations (see [below](#the-sixth-optimisations-2026-10-28)).
+- Data version 16.635.3. It had no reference battles when the baseline was taken, so the workload is 674 real Ladder battles of 16.635.3, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults as in [The benchmark](performance.md#the-benchmark). Score and error as JMH prints them.
+- Load average 4.0 to 9.0 during the run, the four-thread workload's own threads included.
+
+| Workload | Threads | ticks/s | battles/s | Allocated per battle | Allocated per tick |
+|----------|---------|---------|-----------|----------------------|--------------------|
+| `replays` | 1 | 126,720 +- 7,107 | 34.63 +- 2.24 | 25.7 MB | about 7.0 KB |
+| `allCases` | 1 | 122,274 +- 5,391 | 30.38 +- 1.63 | 29.4 MB | about 7.3 KB |
+| `allCasesFourThreads` | 4 | 503,698 +- 13,416 | 122.10 +- 5.48 | 29.5 MB | about 7.1 KB |
+
+Read as:
+
+- A real battle runs at about 127,000 steps a second on one thread, about 6,300 times the game's own 20 steps a second: a battle of about 4,000 steps (the workload's average) in about 32 ms.
+- Four threads give 4.0 times one thread.
+- Against the previous baseline (823b578b, on Java 17, [below](#baseline-after-the-fifth-optimisations-2026-10-28)): `replays` 118,097 to 126,720 steps a second (+7.3%), `allCases` 111,249 to 122,274 (+9.9%), `allCasesFourThreads` 449,622 to 503,698 (+12.0%). The move to Java 21 on its own changed none of them beyond the error; the sixth optimisations did.
+
+What the profile of the replays shows at this baseline (async-profiler, as in [Profiling](performance.md#profiling), 9,943 CPU samples inside the steps):
+
+| Share of step time | Where |
+|--------------------|-------|
+| 36% | choosing targets (`TargetingVisit.reselect` 31%); the six towers alone 11% |
+| 18% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 11% |
+| 25% | preparing routes (`RoutePreparation`): the route search 16%, the scan for the cell to walk to (`ReferenceEndpoint`) 8% |
+| 10% | following routes |
+| 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 3%, the building footprints drawn 2% |
+| 3% | the holder's cleanup |
+| 2% | the commands, nearly all card plays |
+| 2% | action rows built per target of an area hit (`ActionRows.build`) |
+| 2% | the `WaitToActivate` action's expression, evaluated every step |
+
+Every entity's candidates registered (6% at the round's start, now 0.4%) and the lane of each new unit (4%, now 0.3%) have left the profile. The bytes allocated: `SpatialIndex.query`'s result lists 17%, `SelectionChain.views` 6%, `CharacterEntity.movementQueries` 5%, `ResumeHelper.resume` 5%, `GridMovementQueries` 4%, `IndexNeighbourQuery.near` 4%, `CharacterEntity.movementChain` 4%.
+
+![CPU flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-cpu.png)
+
+![Allocation flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-alloc.png)
+
 ## The sixth optimisations (2026-10-28)
 
 The first round on Java 21 (#765), on the same 674 battles of 16.635.3 as [the fifth](#the-fifth-optimisations-2026-10-28), every change held to the observations of all 674 battles hashing byte-identical to its base, alone and together.
@@ -45,7 +87,7 @@ Each change back to back against main, `replays` only, 3 forks x 5 iterations of
 
 The four kept together against main, alternating: 121,291 then 131,207, 118,045 then 126,127 steps a second; the means 119,668 and 128,667 (+7.5%), 7.2 and 7.0 KB a step.
 
-The round as a whole, full benchmark of eb8c7da3 against d7aaec93 ([the current baseline](performance.md#baseline-2026-10-28)), both on JDK 21.0.9: `replays` 117,122 to 126,720 steps a second (+8.2%), `allCases` 108,279 to 122,274 (+12.9%), `allCasesFourThreads` 451,725 to 503,698 (+11.5%), about 7.3 to 7.0 KB a step.
+The round as a whole, full benchmark of eb8c7da3 against d7aaec93 ([the baseline it gave](#baseline-after-the-sixth-optimisations-2026-10-28)), both on JDK 21.0.9: `replays` 117,122 to 126,720 steps a second (+8.2%), `allCases` 108,279 to 122,274 (+12.9%), `allCasesFourThreads` 451,725 to 503,698 (+11.5%), about 7.3 to 7.0 KB a step.
 
 ## The fifth optimisations (2026-10-28)
 
