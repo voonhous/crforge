@@ -213,13 +213,15 @@ class SeatObservationTest {
       for (int seat = 0; seat < 2; seat++) {
         MatchSide own = battle.getMatch().side(seat);
         Hand hand = own.getHand();
+        // The next card is shown; the order of the three cards behind it is not, before any play.
         List<Integer> queue = hand.queue();
-        for (int k = 0; k < Schema.QUEUE_SLOTS; k++) {
-          int expected = k < queue.size() ? vocabulary.id(own.deck().get(queue.get(k)).name()) : -1;
-          assertThat(header(env, seat, Schema.H_QUEUE + k)).isEqualTo(expected);
-        }
+        assertThat(queue).hasSize(Schema.QUEUE_SLOTS);
         assertThat(header(env, seat, Schema.H_QUEUE))
+            .isEqualTo(vocabulary.id(own.deck().get(queue.get(0)).name()))
             .isEqualTo(header(env, seat, Schema.H_NEXT_CARD));
+        for (int k = 1; k < Schema.QUEUE_SLOTS; k++) {
+          assertThat(header(env, seat, Schema.H_QUEUE + k)).as("queue place %d", k).isEqualTo(-1);
+        }
         for (int k = 0; k < Schema.DECK_SIZE; k++) {
           assertThat(header(env, seat, Schema.H_DECK_LEVEL + k))
               .isEqualTo(EnvConfig.DEFAULT.level());
@@ -248,6 +250,54 @@ class SeatObservationTest {
           assertThat((flags & Schema.F_AWAKE) != 0).isEqualTo(!king);
         }
       }
+    }
+  }
+
+  @Test
+  void aSeatsQueueListsACardOnlyOnceItsPlayerCanTellItsPlace() {
+    try (VectorEnv env = ladder(EnvConfig.DEFAULT, BASIC, OTHER)) {
+      MatchSide own = battle(env).getMatch().side(0);
+      Hand hand = own.getHand();
+      // The cards seat 0's player has been shown so far: its hand's and each next card.
+      Set<Integer> shown = new HashSet<>();
+      List<Integer> unshownCounts = new ArrayList<>();
+      for (int step = 0; step < 600 && own.getDeployCounter() < 5; step++) {
+        for (int k = 0; k < Schema.HAND_SLOTS; k++) {
+          shown.add(header(env, 0, Schema.H_HAND_CARD + k));
+        }
+        shown.add(header(env, 0, Schema.H_NEXT_CARD));
+        List<Integer> queue = new ArrayList<>();
+        for (int index : hand.queue()) {
+          queue.add(vocabulary.id(own.deck().get(index).name()));
+        }
+        // With one card not shown yet its place is the only one left, so the player can tell it;
+        // with more, their order is the shuffle's, which the screen does not show.
+        int unshown = (int) queue.stream().filter(card -> !shown.contains(card)).count();
+        if (unshownCounts.isEmpty() || unshownCounts.get(unshownCounts.size() - 1) != unshown) {
+          unshownCounts.add(unshown);
+        }
+        for (int k = 0; k < Schema.QUEUE_SLOTS; k++) {
+          int card = k < queue.size() ? queue.get(k) : -1;
+          int expected = unshown > 1 && !shown.contains(card) ? -1 : card;
+          assertThat(header(env, 0, Schema.H_QUEUE + k))
+              .as("queue place %d at step %d, queue %s, shown %s", k, step, queue, shown)
+              .isEqualTo(expected);
+        }
+        // Seat 1 never plays: it is shown its next card and nothing behind it.
+        for (int k = 1; k < Schema.QUEUE_SLOTS; k++) {
+          assertThat(header(env, 1, Schema.H_QUEUE + k)).as("seat 1, place %d", k).isEqualTo(-1);
+        }
+        int action = Schema.WAIT;
+        for (int slot = 0; slot < Schema.HAND_SLOTS && action == Schema.WAIT; slot++) {
+          int play = nearestOpen(env, 0, slot, Schema.COLS / 2, 8);
+          action = play == -1 ? Schema.WAIT : play;
+        }
+        act(env, action, Schema.WAIT);
+      }
+      assertThat(own.getDeployCounter()).as("plays run").isEqualTo(5);
+      // Three cards behind the next card at the start, one fewer with each of the first refills.
+      assertThat(unshownCounts).containsExactly(3, 2, 1, 0);
+      assertThat(env.fault(0)).isNull();
     }
   }
 

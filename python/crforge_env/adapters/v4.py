@@ -1,4 +1,6 @@
-"""The ``v4`` adapter: a seat's schema version 4 observation, rebuilt from the exported fields.
+"""The ``v4`` adapter: a seat's observation, rebuilt from the exported fields.
+
+The name is the observation's layout, which schema version 4 gave it and version 5 keeps.
 
 The registry gives every seat and public field the place its values hold in a seat's v4
 observation (its ``v4`` source: a header index per element, or an entity row index per element of
@@ -25,8 +27,8 @@ import numpy as np
 from ..fields import FieldView, Registry
 from .base import Adapter
 
-SCHEMA_VERSION = 4
-"""The observation layout this adapter writes."""
+SCHEMA_VERSION = 5
+"""The schema version of the observation this adapter writes, in the layout of version 4."""
 
 HEADER_INTS = 224
 """The ints of a v4 seat observation's header."""
@@ -53,7 +55,7 @@ class V4Adapter(Adapter):
     """Rebuilds each seat's v4 observation, bit for bit, from the exported fields.
 
     ``schema`` is optional: a :class:`~crforge_env.schema.Schema` (or the metadata's ``schema``
-    node) whose sizes replace the module's constants; it must be version 4.
+    node) whose sizes replace the module's constants; it must be of :data:`SCHEMA_VERSION`.
     """
 
     name = "v4"
@@ -230,5 +232,7 @@ def _sizes(schema: Any) -> tuple[int, int, int]:
         return HEADER_INTS, ENTITY_INTS, MAX_ENTITIES
     node = schema.metadata if hasattr(schema, "metadata") else schema
     if int(node["version"]) != SCHEMA_VERSION:
-        raise ValueError(f"the v4 adapter writes schema version 4, not {node['version']}")
+        raise ValueError(
+            f"the v4 adapter writes schema version {SCHEMA_VERSION}, not {node['version']}"
+        )
     return int(node["header_ints"]), int(node["entity_ints"]), int(node["max_entities"])

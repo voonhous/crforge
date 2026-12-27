@@ -2347,9 +2347,15 @@ public final class LadderEnv extends BufferedEnv {
     List<Integer> queue = hand.queue();
     o[Schema.H_NEXT_CARD] =
         queue.isEmpty() ? -1 : vocabulary.id(own.deck().get(queue.get(0)).name());
+    // The queue is its next card, then the cards the player has not been shown yet, then the cards
+    // played, which went to its back in the order they ran. The screen shows the next card alone,
+    // so the order of the cards not shown yet is the shuffle's, and their places are not listed
+    // while there are two or more of them. The last of them is the one deck card left over, which
+    // the player can tell, so it is listed.
+    int unshown = Math.max(0, queue.size() - 1 - own.getDeployCounter());
     for (int k = 0; k < Schema.QUEUE_SLOTS; k++) {
-      o[Schema.H_QUEUE + k] =
-          k < queue.size() ? vocabulary.id(own.deck().get(queue.get(k)).name()) : -1;
+      boolean listed = k < queue.size() && (unshown < 2 || k == 0 || k > unshown);
+      o[Schema.H_QUEUE + k] = listed ? vocabulary.id(own.deck().get(queue.get(k)).name()) : -1;
     }
     List<String> seen = enemySeen.get(seat);
     for (int k = 0; k < Schema.DECK_SIZE; k++) {

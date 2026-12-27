@@ -54,6 +54,9 @@ import org.crforge.core.battle.unit.ChampionController;
  *       seat is shown at all ({@code entity.battle_id}). Hidden fields are in the game's frame.
  * </ul>
  *
+ * <p>The name {@code v4} here is the observation's layout, which schema version 4 gave it and
+ * version 5 keeps: a seat's v4 observation is its observation of {@link Schema#VERSION}.
+ *
  * <p>A field's plain name is what the seat sees, so a model that reads plain-named fields alone
  * reads honestly; a hidden value always has a name of its own.
  *
@@ -97,9 +100,12 @@ import org.crforge.core.battle.unit.ChampionController;
  * or moving its meaning, moves the major version. A field added in a minor version takes integers
  * after every field of the versions before it, so their offsets hold. A reader states the version
  * it needs and refuses another major version. Version 1.1 added the seat's own last plays ({@code
- * own.plays.*}) and the row facts. The committed snapshot {@code python/tests/data/fields_v1.json}
- * holds the registry's metadata, so any change of it shows in review; {@code
- * python/tests/data/fields_v1_0.json} holds version 1.0's, which every 1.x registry keeps.
+ * own.plays.*}) and the row facts. Version 1.2 added and moved no field: it marks that {@code
+ * own.queue}, and with it its alias {@code enemy.queue.true}, lists the cards behind the next card
+ * only once the seat's player can tell their places (before it, the whole queue from the first
+ * tick). The committed snapshot {@code python/tests/data/fields_v1.json} holds the registry's
+ * metadata, so any change of it shows in review; {@code python/tests/data/fields_v1_0.json} holds
+ * version 1.0's, which every 1.x registry keeps.
  */
 public final class Fields {
 
@@ -108,7 +114,7 @@ public final class Fields {
   }
 
   /** The registry's version, major.minor, apart from the observation layout's {@link Schema}. */
-  public static final String VERSION = "1.1";
+  public static final String VERSION = "1.2";
 
   /** The rows of the exported entity table. */
   public static final int ENTITY_CAPACITY = 256;
@@ -368,7 +374,11 @@ public final class Fields {
   public static final Field OWN_NEXT_CARD =
       seat("own.next_card", "vocabulary id", header(Schema.H_NEXT_CARD));
 
-  /** The seat's queue, the cards behind the hand in the order they come back, -1 beyond. */
+  /**
+   * The seat's queue as its player knows it, the cards behind the hand in the order they come back:
+   * -1 for a card behind the next card whose place the player cannot tell yet ({@link
+   * Schema#H_QUEUE}), and -1 beyond.
+   */
   public static final Field OWN_QUEUE =
       seat(
           "own.queue",
@@ -941,7 +951,10 @@ public final class Fields {
   /** The card that refills the enemy's hand next. */
   public static final Field ENEMY_NEXT_CARD_TRUE = alias(OWN_NEXT_CARD);
 
-  /** The enemy's queue. */
+  /**
+   * The enemy's queue as the enemy's player knows it: every card it lists is the card of that
+   * place, and a place the enemy cannot tell yet is -1, as in the enemy's own {@code own.queue}.
+   */
   public static final Field ENEMY_QUEUE_TRUE = alias(OWN_QUEUE);
 
   /** The enemy's deck, by its deck index. */

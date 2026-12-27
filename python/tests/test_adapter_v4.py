@@ -201,11 +201,17 @@ def test_a_registry_of_another_major_version_is_refused():
         V4Adapter().bind(Registry.from_metadata(node))
 
 
-def test_the_sizes_come_from_a_version_4_schema_alone():
-    node = {"version": 4, "header_ints": 224, "entity_ints": 34, "max_entities": 200}
+def test_the_sizes_come_from_a_schema_of_the_adapters_version_alone():
+    node = {
+        "version": v4.SCHEMA_VERSION,
+        "header_ints": 224,
+        "entity_ints": 34,
+        "max_entities": 200,
+    }
     assert V4Adapter(node).seat_ints == v4.SEAT_INTS
-    with pytest.raises(ValueError):
-        V4Adapter(dict(node, version=5))
+    for other in (v4.SCHEMA_VERSION - 1, v4.SCHEMA_VERSION + 1):
+        with pytest.raises(ValueError):
+            V4Adapter(dict(node, version=other))
 
 
 # -- against the env module --------------------------------------------------------------------

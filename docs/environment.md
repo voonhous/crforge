@@ -20,8 +20,8 @@ The battle core holds no code of the environment. The environment reads the obse
 
 ```
 env/                     org.crforge.env
-  Schema                 the flat layout: header, entity rows, mask, action codec, seat frames, codes, state names, scales (version 4)
-  Fields                 the field registry: every exported field's name, place, shape, tag (public, seat, hidden), units and frame, and the static facts per vocabulary row (version 1.1)
+  Schema                 the flat layout: header, entity rows, mask, action codec, seat frames, codes, state names, scales (version 5)
+  Fields                 the field registry: every exported field's name, place, shape, tag (public, seat, hidden), units and frame, and the static facts per vocabulary row (version 1.2)
   FieldExport            writes a Ladder environment's block of the field export beside its observations
   Vocabulary             every card, character, building, projectile and area effect row named by number, and the buffs in a list of their own
   SeatView               what a seat's player sees of the field's characters and towers, and their health bars: the one place that rule lives
@@ -129,7 +129,7 @@ The debug visualizer opens it as any replay (`./gradlew :desktop:run --args="--r
 
 Bundles are local files of the machine that runs the environment, a run's own data: they are never committed. Write them outside the repository, or under `fault-bundles/`, which `.gitignore` lists.
 
-## The schema (version 4)
+## The schema (version 5)
 
 Everything is a 32-bit integer in the machine's byte order, so Python reads the buffers as arrays without a copy; only the rewards are floats. The constants and their documentation are in `org.crforge.env.Schema`, and `VectorEnv.metadataJson()` exports them (below).
 
@@ -154,7 +154,9 @@ The action grid is 18 tiles across and 32 along in the seat's frame, a tile bein
 
 #### The header
 
-The header tables below give, per field (a field of several values is named once per value, `x4` for four), what it holds; a field marked new is new in version 4, a field marked changed holds what it held in version 3 with the rule of version 4.
+The header tables below give, per field (a field of several values is named once per value, `x4` for four), what it holds; a field marked new is new in version 4, a field marked changed holds what it held in version 3 with the rule of version 4. Version 5 (2026-12-28) keeps version 4's layout and changes what one field holds, `queue` ([The seat's own queue as a player knows it](#the-seats-own-queue-as-a-player-knows-it)).
+
+The version is the observation's whole contract: a change to its layout or to what any of its fields holds moves it. `check_metadata` refuses a saved export of another schema version, so a model is never fed values it was not trained on without being told.
 
 | Header field | What it is |
 |---|---|
@@ -180,11 +182,29 @@ The header tables below give, per field (a field of several values is named once
 | `enemy_play_count` | the enemy's plays placed so far in the episode, each counted at its run, when the screen first shows something of it (a tunnel's trail included) |
 | `enemy_elixir` (changed) | the enemy's elixir as the seat's player counts it, in ten-thousandths (the rule below); never the enemy's own count |
 | enemy play rows 8 x (`enemy_play_card`, `enemy_play_cast`, `enemy_play_form`, `enemy_play_ticks`, `enemy_play_x`, `enemy_play_y`, `enemy_play_kind`, `enemy_play_flags`, `enemy_play_point_ticks`) (changed, three fields new) | the enemy's last 8 plays placed, newest first, each entering on its run tick as the screen shows it then (the rule below): the vocabulary id of the deck card played, the vocabulary id of the row it was cast as (its evolved or hero row, a variant card's option, the card a Mirror repeated; the card itself otherwise) and its form (0 plain, 1 evolved, 2 hero; 0 for a Mirror or a variant card), all three -1 until the screen shows the card; the ticks since it ran (1 at the earliest, never 0, see below); the point the screen shows it at in the seat's frame, -1, -1 until it shows one; its kind (1 `troop`, 2 `area`, 3 `launched`, 4 `thrown`, 5 `tunnel`; the metadata's `play_kind_names`); its flags (bit 0 `card_shown`, 1 `point_shown`, 2 `mirror`, 3 `evolution_diamond`; `play_flag_names`); and the ticks since its point was shown, -1 before. Unused rows are -1, -1 and zeros (kind 0). With all 8 cards seen, the order of these plays tells a player the enemy's hand: a card played k-th is back in the hand at the enemy's play k + 4 |
-| `queue` x4 | the seat's own queue behind the hand, the cards in the order they come back, by vocabulary id (the first is `next_card`), -1 beyond |
+| `queue` x4 (changed in version 5) | the seat's own queue behind the hand as its player knows it, the cards in the order they come back, by vocabulary id (the first is `next_card`): -1 for a card whose place the player cannot tell yet (the rule below), and -1 beyond |
 | `deck_level` x8 | the level, counted from 1, each of the seat's deck cards is played at: its side's `SideSetup` level, else `EnvConfig.level` (11 by default), in self-play; the replay's levels in a labelled replay |
 | `enemy_seen_evolution` x8, `enemy_seen_evolution_need` x8 (new) | the enemy's evolution progress as the seat's player counts it, by the place of the card in `enemy_seen`: for a card the screen marked as the enemy's evolution card (a play of it showed the evolution cycle diamond, or it was played evolved), the plays that showed the diamond since its last evolved play, held to the need, and the need, its evolved row's cycle cost as the tables list it (`DarkElixirCost`); -1 and 0 for a card not marked. Counted from the diamonds alone (below), never read from the enemy's own count |
 
 The remaining 8 header integers are reserved and zero.
+
+#### The seat's own queue as a player knows it
+
+A player knows the 8 cards of its own deck, sees the 4 in its hand and sees the next card. The screen shows nothing of the order of the cards behind the next card. So `queue` lists a card only once the player can tell its place:
+
+- **The next card** is always listed. It is `queue`'s first place and the same card as `next_card`.
+- **A card played** is listed. It went to the back of the queue at its run, behind the cards played before it, so the player knows its place.
+- **A card not shown yet** is one that has not been in the hand or the next card. Such cards sit between the next card and the cards played, in the order the shuffle gave them. While there are two or more of them, their places are -1. The last one is the only deck card left over, so the player can tell it, and it is listed.
+
+On a deck of 8 cards A to H dealt as hand A B C D and queue E F G H:
+
+| When | The queue | `queue` |
+|---|---|---|
+| At the start | E F G H | E, -1, -1, -1 |
+| After the first play (A) and its refill | F G H A | F, -1, -1, A |
+| After the second play (B) and its refill | G H A B | G, H, A, B |
+
+From the second refill on, every place is listed. Schema version 4 listed the whole queue from the first tick, which told a seat the shuffle's order of three cards its player is not shown. Version 5 (2026-12-28) lists it by this rule, and `check_metadata` refuses a saved export of version 4, so a model trained on the whole queue is not loaded by mistake. `SeatObservationTest.aSeatsQueueListsACardOnlyOnceItsPlayerCanTellItsPlace` holds the rule over the first five plays of a battle.
 
 #### The enemy's elixir as a player counts it
 
@@ -268,7 +288,7 @@ So an id links a row to the rows and fields that name it, and says nothing of th
 
 The id rule is versioned apart from the layout, as the mask rule is. Rule 2 (`Schema.ID_SEAT_FIRST_SIGHT`, the rule written now) and rule 1 (`Schema.ID_BATTLE`, the battle's ids, written by schema version 3 before the change) write the same fields with the same meaning; only their values differ. So the rule came in under schema version 3 without a bump, and the metadata exports the rule as its own `id_version`, outside `schema` and `config` (absent in an export written before the rule, and for a synthetic vector).
 
-While the schema was at version 3, a saved export written before the rule still passed `check_metadata`, and label folders written before kept their use. The schema is at version 4 now, and `check_metadata` refuses a saved export of a schema version other than the vector's, so an export of version 3 no longer passes. An encoder that reads no id (the ids are links, not amounts) reads both alike. One that embeds the ids' values should not mix rows of the two rules.
+While the schema was at version 3, a saved export written before the rule still passed `check_metadata`, and label folders written before kept their use. The schema has moved on since (it is at version 5 now), and `check_metadata` refuses a saved export of a schema version other than the vector's, so an export of version 3 no longer passes. An encoder that reads no id (the ids are links, not amounts) reads both alike. One that embeds the ids' values should not mix rows of the two rules.
 
 #### Row order and overflow
 
@@ -805,7 +825,7 @@ A synthetic vector takes `synthetic_entities`, `synthetic_episode_steps`, and `s
 
 At start the package reads `VectorEnv.metadataJson()`. The schema's version, sizes and field names give every offset (`schema.header[name]`, the indices of a header field; `schema.entity[name]`, `schema.info[name]`, `schema.flags[name]`, `schema.refusals[code]`). The few codes the metadata does not list (results, entity kinds, the winner codes, the deck size, the arena's size) are read from the `Schema` class. No offset is typed twice in Python.
 
-The package reads schema version 4; a module that writes another version is refused at start.
+The package reads schema version 5; a module that writes another version is refused at start.
 
 Every field is read by name:
 
@@ -828,7 +848,7 @@ The field export holds one block of `ints` 32-bit integers per environment (a nu
 
 The registry is checked as it is read, and a registry that fails raises `ValueError` naming the field: no two fields share an integer and every field lies inside the block; each tag is `public`, `seat` or `hidden`; a seat field's first axis is the seat (2); an `enum:<name>` or `flags:<name>` unit names an enum the registry has; an alias names a stored seat field of the same shape and offset, and is itself tagged `hidden`.
 
-`registry.check("1.0")` states the version a reader needs: it raises `RegistryVersionError` (a `ValueError`) unless the registry has the same major version and at least that minor version. Adding a field moves the minor version, so a reader of 1.0 still reads 1.1; renaming or removing a field, or changing its meaning, moves the major version. A field added in a minor version takes integers after every field of the versions before it, so their offsets hold, and the registry's list keeps the older fields first, in their order. Version 1.1 (2026-11-22) added the seat's own last plays and the row facts; every 1.0 field kept its name, offset, shape, units and frame.
+`registry.check("1.0")` states the version a reader needs: it raises `RegistryVersionError` (a `ValueError`) unless the registry has the same major version and at least that minor version. Adding a field moves the minor version, so a reader of 1.0 still reads 1.1; renaming or removing a field, or changing its meaning, moves the major version. A field added in a minor version takes integers after every field of the versions before it, so their offsets hold, and the registry's list keeps the older fields first, in their order. Version 1.1 (2026-11-22) added the seat's own last plays and the row facts; every 1.0 field kept its name, offset, shape, units and frame. Version 1.2 (2026-12-28) added and moved no field: it marks that `own.queue` lists the cards behind the next card only once the seat's player can tell their places ([The seat's own queue as a player knows it](#the-seats-own-queue-as-a-player-knows-it)); before it, the field held the whole queue from the first tick.
 
 The tags make the honest choice the default:
 
@@ -836,7 +856,7 @@ The tags make the honest choice the default:
 - `seat` fields are what a seat is shown, first axis the seat, coordinates in that seat's frame. A plain name (`entity.hp`, `enemy.elixir`) is always what the seat sees: the enemy's elixir as the seat counts it, an enemy's hit points only where the screen draws its health bar;
 - `hidden` fields are what a seat is not shown, or not in full. A true value has a name of its own, the seat field's name with `.true` after it (`entity.hp.true`, `enemy.elixir.true`), so it is never read by accident.
 
-An alias holds no integers: `enemy.elixir.true` is `own.elixir` read at the other seat, and its view is `own.elixir`'s with the seat axis flipped.
+An alias holds no integers: `enemy.elixir.true` is `own.elixir` read at the other seat, and its view is `own.elixir`'s with the seat axis flipped. An alias holds what the enemy's own seat field holds, so `enemy.queue.true` is the enemy's queue as the enemy's player knows it: every card it lists is the card of that place, and a place the enemy cannot tell yet is -1. The enemy's deck, hand and next card (`enemy.deck.card.true`, `enemy.hand.card.true`, `enemy.next_card.true`) are whole from the first tick.
 
 The entity fields are a table of `entity_capacity` (256) rows, one entity a row, in the order the v4 packer goes through them: the towers and characters in the battle's order (oldest first), every one, seen by a seat or not, then the area effects and projectiles, newest first. `entity.visible` (a seat field) marks the rows each seat is shown; entities past the capacity are counted in `entity.export_overflow` (hidden).
 
@@ -875,7 +895,7 @@ This is the shared `crforge_env.adapters.ElixirLead` ([The shared adapters](#the
 
 ```python
 provenance({"learner": [lead]}, registry)
-# {"registry": "1.1", "roles": {"learner": {"adapters": ["elixir_lead"],
+# {"registry": "1.2", "roles": {"learner": {"adapters": ["elixir_lead"],
 #   "reads": ["enemy.elixir", "own.elixir"], "hidden": False, "hidden_fields": []}}}
 ```
 
@@ -911,7 +931,7 @@ The time is 50 * n ms. It is exact while the unit keeps a target in range, nothi
 
 ### The v4 adapter
 
-`crforge_env.adapters.v4.V4Adapter` rebuilds each seat's schema version 4 observation, bit for bit, from the exported fields. It reads every field the registry gives a `v4` source, plus `entity.visible` and `entity.count`, and no hidden field, so `require_fair` accepts it. A seat's v4 rows are the first `entity.count[s]` table rows whose `entity.visible[s]` is 1, in row order, the k-th of them v4's row k (`entity.visible` marks the rows a seat is shown, and past the 200 rows v4 keeps it lists no more); the seat entity columns hold v4's values on those rows and 0 on every other one, and every header int no source names is 0. Seat fields are already in the seat's frame, so nothing is mirrored. `observe(fields, seat)` gives one seat, `observe_both(fields, out=None)` both, `(count, 2, 7024)`, equal to `vector.observations` while `entity.export_overflow` is 0. All its indices come from the registry at bind, and it is vectorised over environments and rows. Its inverse, `python/tests/fieldgen.py`, makes a field block from v4 observations for the tests.
+`crforge_env.adapters.v4.V4Adapter` rebuilds each seat's observation, bit for bit, from the exported fields. Its name, like the registry's `v4` sources, is the observation's layout, which schema version 4 gave it and version 5 keeps. It reads every field the registry gives a `v4` source, plus `entity.visible` and `entity.count`, and no hidden field, so `require_fair` accepts it. A seat's v4 rows are the first `entity.count[s]` table rows whose `entity.visible[s]` is 1, in row order, the k-th of them v4's row k (`entity.visible` marks the rows a seat is shown, and past the 200 rows v4 keeps it lists no more); the seat entity columns hold v4's values on those rows and 0 on every other one, and every header int no source names is 0. Seat fields are already in the seat's frame, so nothing is mirrored. `observe(fields, seat)` gives one seat, `observe_both(fields, out=None)` both, `(count, 2, 7024)`, equal to `vector.observations` while `entity.export_overflow` is 0. All its indices come from the registry at bind, and it is vectorised over environments and rows. Its inverse, `python/tests/fieldgen.py`, makes a field block from v4 observations for the tests.
 
 ```python
 registry = Registry.from_metadata(vector.metadata["fields"])
