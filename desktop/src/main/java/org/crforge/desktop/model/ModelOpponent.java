@@ -137,6 +137,8 @@ public final class ModelOpponent {
     } else {
       live.reset(seed, mine.cards(), model.cards(), mine.slots(), model.slots());
     }
+    // A new battle: a model with memory starts it from zeros.
+    policy.resetMemory();
     return new ModelOpponent(policy, settings, live, model, mine);
   }
 
@@ -248,7 +250,8 @@ public final class ModelOpponent {
             other,
             random,
             settings.temperature(),
-            settings.temperatureMode());
+            settings.temperatureMode(),
+            side);
     last = decision;
     for (int k = 0; k < Schema.HAND_SLOTS; k++) {
       lastHand[k] = handCard(side, k);
