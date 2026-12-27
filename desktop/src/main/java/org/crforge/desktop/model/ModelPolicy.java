@@ -50,9 +50,14 @@ import org.crforge.env.Vocabulary;
  *
  * <p>A model with memory (a recurrent policy) also takes {@code memory_in}, float32 {@code (batch,
  * size)}, and gives {@code memory_out} of the same shape, the memory it carries to its next
- * decision. {@link ModelPolicy} keeps one memory per seat: it feeds the seat's last {@code
- * memory_out} as its next {@code memory_in}, starting from zeros, and {@link #resetMemory} zeroes
- * it again when a battle starts. A model with neither tensor is run as before; one with only one of
+ * decision. The width comes from the graph; {@code crforge.memory_size} in the export metadata is
+ * read only when the graph leaves the width dynamic, and is refused at load when it disagrees with
+ * the graph. {@link ModelPolicy} keeps one battle's memory, one slot per seat: it feeds the seat's
+ * last {@code memory_out} as its next {@code memory_in}, starting from zeros, and {@link
+ * #resetMemory} zeroes it again when a battle starts (so a second {@link ModelOpponent#start} on
+ * the same policy zeroes the first battle's memory). Callers pass the seat deciding to {@link
+ * #decide(int[], byte[], int[], Random, int)} or its temperature overload; the seatless overloads
+ * refuse a model with memory. A model with neither tensor is run as before; one with only one of
  * the two is refused at load.
  *
  * <p>The file's metadata carries the observation schema and the vocabulary the model was trained
@@ -197,6 +202,16 @@ public final class ModelPolicy implements AutoCloseable {
     boolean in = inputs.containsKey("memory_in");
     boolean out = outputs.containsKey("memory_out");
     if (!in && !out) {
+      Integer named = namedMemorySize();
+      if (named != null && named != 0) {
+        throw new IllegalArgumentException(
+            source
+                + "'s metadata ("
+                + PREFIX
+                + "memory_size) says "
+                + named
+                + ", but its graph has neither memory_in nor memory_out");
+      }
       return 0;
     }
     if (in != out) {
@@ -212,12 +227,21 @@ public final class ModelPolicy implements AutoCloseable {
     if (size < 0) {
       size = given;
     }
+    Integer named = namedMemorySize();
     if (size < 0) {
-      size = intProperty("memory_size", 0);
+      if (named == null) {
+        throw new IllegalArgumentException(
+            source + "'s memory size is not in its graph: name it in crforge.memory_size");
+      }
+      if (named <= 0) {
+        throw new IllegalArgumentException(
+            source + "'s metadata (" + PREFIX + "memory_size) is " + named + ": must be positive");
+      }
+      size = named;
     }
     if (size <= 0) {
       throw new IllegalArgumentException(
-          source + "'s memory size is not in its graph: name it in crforge.memory_size");
+          source + "'s memory width is " + size + ": must be positive");
     }
     if (given >= 0 && given != size) {
       throw new IllegalArgumentException(
@@ -228,16 +252,35 @@ public final class ModelPolicy implements AutoCloseable {
               + given
               + ": memory_in and memory_out are the same size");
     }
-    String named = property("memory_size");
-    if (named != null && !named.isBlank() && intProperty("memory_size", -1) != size) {
+    if (named != null && named != size) {
       throw new IllegalArgumentException(
           source
               + "'s memory is "
               + size
-              + " wide, its metadata (crforge.memory_size) says "
-              + named.trim());
+              + " wide, its metadata ("
+              + PREFIX
+              + "memory_size) says "
+              + named);
     }
     return (int) size;
+  }
+
+  /**
+   * The integer value of {@code crforge.memory_size} in export metadata, or null when unset.
+   * Refuses a non-integer value with the key and the value found.
+   */
+  private Integer namedMemorySize() {
+    String raw = property("memory_size");
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String trimmed = raw.trim();
+    try {
+      return Integer.parseInt(trimmed);
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(
+          source + "'s metadata (" + PREFIX + "memory_size) is not an integer: " + trimmed, e);
+    }
   }
 
   /** The size of a memory tensor, float32 {@code (batch, size)}, or -1 when the size is dynamic. */
@@ -249,6 +292,10 @@ public final class ModelPolicy implements AutoCloseable {
     if (info.type != OnnxJavaType.FLOAT || shape.length != 2) {
       throw new IllegalArgumentException(
           source + "'s " + name + " is " + info + "; a memory is float32 (batch, size)");
+    }
+    if (shape[0] >= 0 && shape[0] != 1) {
+      throw new IllegalArgumentException(
+          source + "'s " + name + " has batch " + shape[0] + "; a memory's batch is dynamic or 1");
     }
     return shape[1];
   }
@@ -457,6 +504,7 @@ public final class ModelPolicy implements AutoCloseable {
    * @return the decision
    */
   public Decision decide(int[] observation, byte[] mask, int[] otherHeader, Random random) {
+    requireNoMemory();
     return decide(observation, mask, otherHeader, random, 1.0, TemperatureMode.ALL, 0);
   }
 
@@ -487,7 +535,15 @@ public final class ModelPolicy implements AutoCloseable {
       Random random,
       double temperature,
       TemperatureMode mode) {
+    requireNoMemory();
     return decide(observation, mask, otherHeader, random, temperature, mode, 0);
+  }
+
+  private void requireNoMemory() {
+    if (hasMemory()) {
+      throw new IllegalStateException(
+          source + " has memory: pass the seat deciding to decide(..., seat)");
+    }
   }
 
   /**
@@ -555,7 +611,7 @@ public final class ModelPolicy implements AutoCloseable {
             throw new IllegalStateException(
                 source + " gave a memory of " + next.length + ", not " + memorySize);
           }
-          memory[seat] = next.clone();
+          memory[seat] = next;
         }
         int action = pick(first, tiles, mask, random, temperature, mode);
         return new Decision(first, tiles, value, win, action);

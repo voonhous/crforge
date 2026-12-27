@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -42,6 +43,12 @@ import org.junit.jupiter.api.io.TempDir;
  * its most likely slot, its value and win logit, and its most likely action. A change of the
  * observation schema fails {@link #theExportsSchemaIsTheEnvironments} until the fixture is made
  * again on the new schema.
+ *
+ * <p>{@code recurrent-policy.onnx} is built from {@code synthetic-policy.onnx} by adding float32
+ * {@code (batch, 4)} tensors {@code memory_in} and {@code memory_out}, adding {@code
+ * ReduceSum(memory_in)} to {@code value}, setting {@code memory_out = memory_in + 1}, and setting
+ * {@code crforge.memory_size = 4} in metadata. The refusal and dynamic-width cases below patch
+ * copies of these two fixtures in a {@link TempDir} instead of checking in extra ONNX files.
  */
 class ModelPolicyTest {
 
@@ -64,6 +71,11 @@ class ModelPolicyTest {
   /** The fixture's policy, for the other tests of the package. */
   static ModelPolicy fixturePolicy() throws IOException {
     return ModelPolicy.load(fixture("synthetic-policy.onnx"));
+  }
+
+  /** A fresh recurrent fixture policy (memory is mutable, so each test loads its own). */
+  static ModelPolicy recurrentPolicy() throws IOException {
+    return ModelPolicy.load(fixture("recurrent-policy.onnx"));
   }
 
   @BeforeAll
@@ -353,7 +365,7 @@ class ModelPolicyTest {
   void aRecurrentModelIsGivenItsLastMemoryAtItsNextDecision() throws IOException {
     JsonNode seat = seats.get(0);
     float plain = policy.decide(observation(seat), mask(seat), null, null).value();
-    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+    try (ModelPolicy recurrent = recurrentPolicy()) {
       assertThat(recurrent.hasMemory()).isTrue();
       assertThat(recurrent.memorySize()).isEqualTo(4);
       assertThat(recurrent.memory(0)).containsExactly(0f, 0f, 0f, 0f);
@@ -372,7 +384,7 @@ class ModelPolicyTest {
   void eachSeatKeepsItsOwnMemory() throws IOException {
     JsonNode seat = seats.get(0);
     float plain = policy.decide(observation(seat), mask(seat), null, null).value();
-    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+    try (ModelPolicy recurrent = recurrentPolicy()) {
       recurrent.decide(observation(seat), mask(seat), null, null, 0);
       recurrent.decide(observation(seat), mask(seat), null, null, 0);
       // Seat 1 has not decided yet: its memory is still zeros.
@@ -399,7 +411,7 @@ class ModelPolicyTest {
   void aResetZeroesTheMemory() throws IOException {
     JsonNode seat = seats.get(0);
     float plain = policy.decide(observation(seat), mask(seat), null, null).value();
-    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
+    try (ModelPolicy recurrent = recurrentPolicy()) {
       for (int side : new int[] {0, 1}) {
         recurrent.decide(observation(seat), mask(seat), null, null, side);
         recurrent.decide(observation(seat), mask(seat), null, null, side);
@@ -407,11 +419,22 @@ class ModelPolicyTest {
       recurrent.resetMemory(1);
       assertThat(recurrent.memory(0)).containsExactly(2f, 2f, 2f, 2f);
       assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
+      // Advance both seats before the full reset so it must zero both.
       recurrent.decide(observation(seat), mask(seat), null, null, 0);
+      recurrent.decide(observation(seat), mask(seat), null, null, 1);
+      assertThat(recurrent.memory(1)).containsExactly(1f, 1f, 1f, 1f);
       recurrent.resetMemory();
       assertThat(recurrent.memory(0)).containsExactly(0f, 0f, 0f, 0f);
+      assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
       float value = recurrent.decide(observation(seat), mask(seat), null, null, 0).value();
       assertThat(value).isCloseTo(plain, within(TOLERANCE));
+    }
+  }
+
+  @Test
+  void anOutOfRangeSeatIsRefused() throws IOException {
+    JsonNode seat = seats.get(0);
+    try (ModelPolicy recurrent = recurrentPolicy()) {
       assertThatThrownBy(() -> recurrent.resetMemory(2))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("seat");
@@ -422,31 +445,194 @@ class ModelPolicyTest {
   }
 
   @Test
-  void aDecisionWithoutASeatIsSeatZeros() throws IOException {
+  void aDecisionWithoutASeatRefusesAModelWithMemory() throws IOException {
     JsonNode seat = seats.get(0);
-    try (ModelPolicy recurrent = ModelPolicy.load(fixture("recurrent-policy.onnx"))) {
-      recurrent.decide(observation(seat), mask(seat), null, null);
-      assertThat(recurrent.memory(0)).containsExactly(1f, 1f, 1f, 1f);
-      assertThat(recurrent.memory(1)).containsExactly(0f, 0f, 0f, 0f);
+    try (ModelPolicy recurrent = recurrentPolicy()) {
+      assertThatThrownBy(() -> recurrent.decide(observation(seat), mask(seat), null, null))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("has memory");
+      assertThatThrownBy(
+              () ->
+                  recurrent.decide(
+                      observation(seat),
+                      mask(seat),
+                      null,
+                      null,
+                      1.0,
+                      ModelPolicy.TemperatureMode.ALL))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("has memory");
     }
   }
 
   @Test
-  void aModelWithOnlyOneMemoryTensorIsRefusedAtLoad() {
-    assertThatThrownBy(() -> ModelPolicy.load(fixture("recurrent-policy-memory-in-only.onnx")))
+  void aModelWithOnlyOneMemoryTensorIsRefusedAtLoad(@TempDir Path folder) throws IOException {
+    String recurrent = readLatin1(fixture("recurrent-policy.onnx"));
+    Path inOnly =
+        writeLatin1(folder, "in-only.onnx", recurrent.replace("memory_out", "memory_xut"));
+    Path outOnly =
+        writeLatin1(folder, "out-only.onnx", recurrent.replace("memory_in", "memory_ix"));
+    assertThatThrownBy(() -> ModelPolicy.load(inOnly))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("takes memory_in but gives no memory_out");
-    assertThatThrownBy(() -> ModelPolicy.load(fixture("recurrent-policy-memory-out-only.onnx")))
+    assertThatThrownBy(() -> ModelPolicy.load(outOnly))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("gives memory_out but takes no memory_in");
   }
 
   @Test
-  void aMetadataMemorySizeThatDiffersFromTheGraphIsRefusedAtLoad() {
-    assertThatThrownBy(
-            () -> ModelPolicy.load(fixture("recurrent-policy-metadata-size-mismatch.onnx")))
+  void aMetadataMemorySizeThatDisagreesWithTheGraphIsRefusedAtLoad(@TempDir Path folder)
+      throws IOException {
+    String recurrent = readLatin1(fixture("recurrent-policy.onnx"));
+    Path mismatch =
+        writeLatin1(
+            folder, "mismatch.onnx", withMetadataMemorySize(stripMemorySize(recurrent), "5"));
+    assertThatThrownBy(() -> ModelPolicy.load(mismatch))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("memory is 4 wide")
         .hasMessageContaining("crforge.memory_size) says 5");
+
+    String plain = readLatin1(fixture("synthetic-policy.onnx"));
+    Path memorylessWithMeta =
+        writeLatin1(folder, "plain-with-meta.onnx", withMetadataMemorySize(plain, "4"));
+    assertThatThrownBy(() -> ModelPolicy.load(memorylessWithMeta))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("crforge.memory_size")
+        .hasMessageContaining("4")
+        .hasMessageContaining("neither memory_in nor memory_out");
+  }
+
+  @Test
+  void aDynamicWidthMemoryReadsMetadataAndRefusesMissingOrInvalidSize(@TempDir Path folder)
+      throws IOException {
+    // Replace fixed (batch, 4) shape with dynamic (b0, dim) of the exact same 13-byte protobuf
+    // length on both memory_in and memory_out.
+    String recurrent = readLatin1(fixture("recurrent-policy.onnx"));
+    String fixedShape = "\n\u0007\u0012\u0005batch\n\u0002\u0008\u0004";
+    String dynamicShape = "\n\u0004\u0012\u0002b0\n\u0005\u0012\u0003dim";
+    String dynamicWithMeta = recurrent.replace(fixedShape, dynamicShape);
+    assertThat(dynamicWithMeta).isNotEqualTo(recurrent);
+
+    Path withMeta = writeLatin1(folder, "dynamic-with-meta.onnx", dynamicWithMeta);
+    JsonNode seat = seats.get(0);
+    float plain = policy.decide(observation(seat), mask(seat), null, null).value();
+    try (ModelPolicy loaded = ModelPolicy.load(withMeta)) {
+      assertThat(loaded.hasMemory()).isTrue();
+      assertThat(loaded.memorySize()).isEqualTo(4);
+      float first = loaded.decide(observation(seat), mask(seat), null, null, 0).value();
+      float second = loaded.decide(observation(seat), mask(seat), null, null, 0).value();
+      assertThat(first).isCloseTo(plain, within(TOLERANCE));
+      assertThat(second).isCloseTo(plain + 4, within(TOLERANCE));
+      assertThat(loaded.memory(0)).containsExactly(2f, 2f, 2f, 2f);
+    }
+
+    String dynamicNoMeta = stripMemorySize(dynamicWithMeta);
+    Path withoutMeta = writeLatin1(folder, "dynamic-no-meta.onnx", dynamicNoMeta);
+    assertThatThrownBy(() -> ModelPolicy.load(withoutMeta))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("is not in its graph")
+        .hasMessageContaining("crforge.memory_size");
+
+    Path nonNumeric =
+        writeLatin1(folder, "dynamic-abc.onnx", withMetadataMemorySize(dynamicNoMeta, "abc"));
+    assertThatThrownBy(() -> ModelPolicy.load(nonNumeric))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("crforge.memory_size")
+        .hasMessageContaining("abc");
+
+    Path zero =
+        writeLatin1(folder, "dynamic-zero.onnx", withMetadataMemorySize(dynamicNoMeta, "0"));
+    assertThatThrownBy(() -> ModelPolicy.load(zero))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("crforge.memory_size")
+        .hasMessageContaining("0");
+  }
+
+  @Test
+  void mismatchedOrMalformedMemoryTensorsAreRefusedAtLoad(@TempDir Path folder) throws IOException {
+    String recurrent = readLatin1(fixture("recurrent-policy.onnx"));
+    String memInType =
+        "memory_in\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0004";
+    String memOutType =
+        "memory_out\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0004";
+    assertThat(recurrent).contains(memInType).contains(memOutType);
+
+    // memory_in width 1, memory_out width 7: Add(memory_in [batch, 1], first_logp [batch, 7])
+    // broadcasts cleanly to [batch, 7] so ONNX Runtime keeps both declared widths.
+    String twoSizes =
+        recurrent
+            .replace("\n\tmemory_in\n\nmemory_one", "\n\tmemory_in\n\nfirst_logp")
+            .replace(
+                memInType,
+                "memory_in\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0001")
+            .replace(
+                memOutType,
+                "memory_out\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0007");
+    Path twoSizesFile = writeLatin1(folder, "two-sizes.onnx", twoSizes);
+    assertThatThrownBy(() -> ModelPolicy.load(twoSizesFile))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("takes a memory of 1 but gives one of 7");
+
+    // non-float32 memory_in / memory_out (elem_type = 6, INT32): switch memory_one to INT32 and
+    // point ReduceSum at tile_logp (9 bytes, float32) so ONNX Runtime accepts the graph and
+    // ModelPolicy's own type check refuses it.
+    String nonFloat =
+        recurrent
+            .replace("\n\tmemory_in\n\u000bmemory_axes", "\n\ttile_logp\n\u000bmemory_axes")
+            .replace("\u0010\u0001B\nmemory_one", "\u0010\u0006B\nmemory_one")
+            .replace(
+                memInType,
+                "memory_in\u0012\u0013\n\u0011\u0008\u0006\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0004")
+            .replace(
+                memOutType,
+                "memory_out\u0012\u0013\n\u0011\u0008\u0006\u0012\r\n\u0007\u0012\u0005batch\n\u0002\u0008\u0004");
+    Path nonFloatFile = writeLatin1(folder, "non-float.onnx", nonFloat);
+    assertThatThrownBy(() -> ModelPolicy.load(nonFloatFile))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("a memory is float32 (batch, size)");
+
+    // wrong rank memory_in: (b, 2, 4), rank 3, same 13-byte TensorShapeProto length
+    String rank3 =
+        recurrent.replace(
+            memInType,
+            "memory_in\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0003\u0012\u0001b\n\u0002\u0008\u0002\n\u0002\u0008\u0004");
+    Path rank3File = writeLatin1(folder, "rank3.onnx", rank3);
+    assertThatThrownBy(() -> ModelPolicy.load(rank3File))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("a memory is float32 (batch, size)");
+
+    // fixed batch 2: (2, 4) using Dimension.denotation="fix" to preserve the 9-byte dim length
+    String batch2 =
+        recurrent.replace(
+            memInType,
+            "memory_in\u0012\u0013\n\u0011\u0008\u0001\u0012\r\n\u0007\u0008\u0002\u001a\u0003fix\n\u0002\u0008\u0004");
+    Path batch2File = writeLatin1(folder, "batch2.onnx", batch2);
+    assertThatThrownBy(() -> ModelPolicy.load(batch2File))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("has batch 2; a memory's batch is dynamic or 1");
+  }
+
+  private static String readLatin1(Path path) throws IOException {
+    return new String(Files.readAllBytes(path), StandardCharsets.ISO_8859_1);
+  }
+
+  private static Path writeLatin1(Path folder, String name, String content) throws IOException {
+    Path target = folder.resolve(name);
+    Files.write(target, content.getBytes(StandardCharsets.ISO_8859_1));
+    return target;
+  }
+
+  /** Strips the trailing {@code crforge.memory_size = 4} metadata_props entry from the fixture. */
+  private static String stripMemorySize(String onnx) {
+    String entry = "r\u0018\n\u0013crforge.memory_size\u0012\u00014";
+    assertThat(onnx).endsWith(entry);
+    return onnx.substring(0, onnx.length() - entry.length());
+  }
+
+  /** Appends a {@code crforge.memory_size} metadata_props entry (ModelProto field 14). */
+  private static String withMetadataMemorySize(String onnx, String value) {
+    String key = "crforge.memory_size";
+    String entry = "\n" + (char) key.length() + key + "\u0012" + (char) value.length() + value;
+    return onnx + "r" + (char) entry.length() + entry;
   }
 }

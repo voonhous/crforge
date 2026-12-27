@@ -261,8 +261,7 @@ class ModelOpponentTest {
   @Test
   void aRecurrentModelKeepsItsMemoryAcrossDecisionsAndStartsEachBattleFromZeros()
       throws IOException {
-    try (ModelPolicy recurrent =
-        ModelPolicy.load(ModelPolicyTest.fixture("recurrent-policy.onnx"))) {
+    try (ModelPolicy recurrent = ModelPolicyTest.recurrentPolicy()) {
       for (int side = 0; side < 2; side++) {
         ModelOpponent opponent =
             ModelOpponent.start(recurrent, settings(side, false, BASIC), null, tables, 0, false);
