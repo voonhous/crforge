@@ -122,6 +122,48 @@ class BattleTest {
   }
 
   @Test
+  @DisplayName(
+      "each command runs in the step of its tick, whatever order they were queued in: one queued"
+          + " after a later one, one a command queues for a later step, and the ones left when the"
+          + " first due is taken off the queue")
+  void commandsRunInTheirOwnStepInAnyQueueOrder() {
+    Battle battle = battleWithWitness(BattleMode.ENDLESS);
+    BattleCommand takenOff = command(1, "taken off");
+    battle.queue(command(6, "last"));
+    battle.queue(takenOff);
+    battle.queue(
+        new BattleCommand() {
+          @Override
+          public int tick() {
+            return 2;
+          }
+
+          @Override
+          public void execute(Battle target) {
+            log.add("first at tick " + target.getTick());
+            target.queue(command(4, "queued by first"));
+          }
+        });
+    assertThat(battle.unqueue(takenOff)).isTrue();
+
+    for (int step = 0; step < 5; step++) {
+      battle.step();
+    }
+    battle.queue(command(5, "queued late"));
+    battle.step();
+    battle.step();
+
+    log.removeIf(entry -> entry.equals("entity tick"));
+    assertThat(log)
+        .containsExactly(
+            "first at tick 2",
+            "queued by first at tick 4",
+            "queued late at tick 5",
+            "last at tick 6");
+    assertThat(battle.getTick()).isEqualTo(7);
+  }
+
+  @Test
   @DisplayName("what a command creates takes part in the entity tick of its own step")
   void entityCreatedByCommandTakesPartInItsStep() {
     EntityHolder holder = new EntityHolder(HolderPasses.NONE);

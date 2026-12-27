@@ -121,6 +121,8 @@ class LadderMatchTest {
     battle.getBattle().step();
     // Asked once before any tower falls.
     assertThat(List.of(match.crowns(0), match.crowns(1))).containsExactly(0, 0);
+    assertThat(battle.getWorld().princessTowerCount(0)).isEqualTo(2);
+    assertThat(battle.getWorld().princessTowerCount(1)).isEqualTo(2);
     TowerEntity princess =
         battle.getBattle().getHolder().entities().stream()
             .filter(TowerEntity.class::isInstance)
@@ -163,6 +165,9 @@ class LadderMatchTest {
     battle.getBattle().step();
 
     assertThat(seen).containsExactly("dead, listed true: 0", "removed, listed false: 1");
+    // The world's own count, which the towers' expressions read, follows the same removal.
+    assertThat(battle.getWorld().princessTowerCount(0)).isEqualTo(2);
+    assertThat(battle.getWorld().princessTowerCount(1)).isEqualTo(1);
     assertThat(List.of(match.crowns(0), match.crowns(1))).containsExactly(1, 0);
   }
 

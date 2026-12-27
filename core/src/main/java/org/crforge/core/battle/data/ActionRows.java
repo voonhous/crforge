@@ -206,6 +206,72 @@ public final class ActionRows {
           "ActionVisualActionGroup",
           "ChampionLogicAbilityButtonAnimatorData");
 
+  /** The spawn columns: the character branch's, and the other branches' it does not read. */
+  private static final Set<String> SPAWN_COLUMNS =
+      Set.of(
+          "SpawnData",
+          "SpawnType",
+          "Count",
+          "SpawnRadius",
+          "DeployTime",
+          "SpawnLevelIndex",
+          "UseDeploy",
+          "IsEnemy",
+          "IsDeathSpawn",
+          "IsSpawnConstPriority",
+          "SpawnPushback",
+          "IgnoreEffects",
+          "UseMorph",
+          "AddToSourceGroup",
+          "SpawnAsClone",
+          "InheritPrestigeFromParent",
+          "ParentGOAsSource",
+          "ShareContext",
+          "ValidatePlacementAsBuilding",
+          "ActionToRunOnSpawned",
+          "AbsoluteX",
+          "AbsoluteY",
+          "RelativeX",
+          "RelativeY",
+          "MirroredX",
+          "MirroredY",
+          "XPositionExpression",
+          "YPositionExpression",
+          // Not read by the character branch: the offsets are the area-effect branch's, the spawn
+          // time and the source as the buff's parent are the buff branch's, and the start height
+          // and the target expressions are the projectile branch's.
+          "OffsetX",
+          "OffsetY",
+          "SpawnTime",
+          "InstigatorAsBuffController",
+          "StartPositionZOffset",
+          "TargetExprX",
+          "TargetExprY",
+          // The projectile branch's target from the context, its board and the start's move
+          // toward that target.
+          "TargetFromContextName",
+          "UseScratchBlackboard",
+          "ProjectileStartOffset");
+
+  /** The spawn columns a buff spawn row reads. */
+  private static final Set<String> BUFF_SPAWN_READS =
+      Set.of(
+          "SpawnData", "SpawnType", "SpawnTime", "ParentGOAsSource", "InstigatorAsBuffController");
+
+  /** The spawn columns a projectile spawn row reads. */
+  private static final Set<String> PROJECTILE_SPAWN_READS =
+      Set.of(
+          "SpawnData",
+          "SpawnType",
+          "ParentGOAsSource",
+          "StartPositionZOffset",
+          "TargetExprX",
+          "TargetExprY",
+          "ActionToRunOnSpawned",
+          "TargetFromContextName",
+          "UseScratchBlackboard",
+          "ProjectileStartOffset");
+
   /** The columns the timer reads besides the shared ones; the bar's own columns only show. */
   private static final Set<String> TIMER_QUEST_READS =
       Set.of(
@@ -1232,8 +1298,8 @@ public final class ActionRows {
           Map.entry(
               "ActionCreateParallelProjectiles",
               Set.of("ProjectileType", "ProjectileCount", "ProjectileDistance")),
-          Map.entry("ActionSpawn", spawnColumns()),
-          Map.entry("ActionSpawnToLocation", spawnColumns()),
+          Map.entry("ActionSpawn", SPAWN_COLUMNS),
+          Map.entry("ActionSpawnToLocation", SPAWN_COLUMNS),
           // The evolved Cannon's barrage: its bombs' areas and points. The relative offsets are
           // read only where an absolute one is missing or negative; the indicator clips and files
           // are read only by the card's placement preview.
@@ -1267,59 +1333,19 @@ public final class ActionRows {
                   "SuccessAction",
                   "FailureAction")));
 
-  /** The spawn columns: the character branch's, and the other branches' it does not read. */
-  private static Set<String> spawnColumns() {
-    return Set.of(
-        "SpawnData",
-        "SpawnType",
-        "Count",
-        "SpawnRadius",
-        "DeployTime",
-        "SpawnLevelIndex",
-        "UseDeploy",
-        "IsEnemy",
-        "IsDeathSpawn",
-        "IsSpawnConstPriority",
-        "SpawnPushback",
-        "IgnoreEffects",
-        "UseMorph",
-        "AddToSourceGroup",
-        "SpawnAsClone",
-        "InheritPrestigeFromParent",
-        "ParentGOAsSource",
-        "ShareContext",
-        "ValidatePlacementAsBuilding",
-        "ActionToRunOnSpawned",
-        "AbsoluteX",
-        "AbsoluteY",
-        "RelativeX",
-        "RelativeY",
-        "MirroredX",
-        "MirroredY",
-        "XPositionExpression",
-        "YPositionExpression",
-        // Not read by the character branch: the offsets are the area-effect branch's, the spawn
-        // time and the source as the buff's parent are the buff branch's, and the start height
-        // and the target expressions are the projectile branch's.
-        "OffsetX",
-        "OffsetY",
-        "SpawnTime",
-        "InstigatorAsBuffController",
-        "StartPositionZOffset",
-        "TargetExprX",
-        "TargetExprY",
-        // The projectile branch's target from the context, its board and the start's move
-        // toward that target.
-        "TargetFromContextName",
-        "UseScratchBlackboard",
-        "ProjectileStartOffset");
-  }
-
   /** The game tables of one data version. */
   private final GameTables tables;
 
   /** The battle's records from the same tables, for the units a spawn names. */
   private final BattleRecords records;
+
+  /**
+   * The rows whose columns and NextAction chain were checked and passed, by name. Both checks read
+   * the tables alone, so a row that passed once passes at every later build, a speed choice only; a
+   * refused row is not kept and is refused at every build. A battle's rows are built by the one
+   * thread that runs the battle.
+   */
+  private final Set<String> checkedRows = new HashSet<>();
 
   /**
    * The action a row names, and every action it names in turn, built for one entity.
@@ -1430,7 +1456,11 @@ public final class ActionRows {
         throw new UnsupportedOperationException(
             name + " is an " + type + ", which the battle does not have");
       }
-      checkColumns(row);
+      if (!checkedRows.contains(name)) {
+        checkColumns(row);
+        checkNextChain(row);
+        checkedRows.add(name);
+      }
       ActionRow shared = shared(row);
       BattleAction action =
           switch (type) {
@@ -2144,13 +2174,6 @@ public final class ActionRows {
      */
     private ActionRow shared(GameAction row) {
       JsonNode f = row.fields();
-      if (nextChainReturns(row.name())) {
-        // The loader clears a NextAction chain that leads back to its own row, whatever the rows
-        // between; in which row of a longer chain it is cleared depends on their load order.
-        throw new UnsupportedOperationException(
-            row.name()
-                + " chains NextAction back to itself, which the loader clears, not modelled");
-      }
       boolean stopLeftOut =
           !binding.asksEffectStops()
               && row.classType().equals("ActionPlayEffect")
@@ -2169,6 +2192,17 @@ public final class ActionRows {
           .pausedIf(expression(f.get("ActionPausedIfTrue")))
           .abortIfInstigatorDies(bool(f, "AbortIfInstigatorDies", true))
           .build();
+    }
+
+    /** Refuses a row whose NextAction chain leads back to it. */
+    private void checkNextChain(GameAction row) {
+      if (nextChainReturns(row.name())) {
+        // The loader clears a NextAction chain that leads back to its own row, whatever the rows
+        // between; in which row of a longer chain it is cleared depends on their load order.
+        throw new UnsupportedOperationException(
+            row.name()
+                + " chains NextAction back to itself, which the loader clears, not modelled");
+      }
     }
 
     /**
@@ -2357,14 +2391,7 @@ public final class ActionRows {
       f.fieldNames()
           .forEachRemaining(
               column -> {
-                if (spawnColumns().contains(column)
-                    && !Set.of(
-                            "SpawnData",
-                            "SpawnType",
-                            "SpawnTime",
-                            "ParentGOAsSource",
-                            "InstigatorAsBuffController")
-                        .contains(column)) {
+                if (SPAWN_COLUMNS.contains(column) && !BUFF_SPAWN_READS.contains(column)) {
                   throw new UnsupportedOperationException(
                       name + " spawns a buff and sets " + column + ", which is not modelled");
                 }
@@ -3997,7 +4024,7 @@ public final class ActionRows {
                   "ShareContext");
       for (Iterator<String> columns = f.fieldNames(); columns.hasNext(); ) {
         String column = columns.next();
-        if (spawnColumns().contains(column) && !read.contains(column)) {
+        if (SPAWN_COLUMNS.contains(column) && !read.contains(column)) {
           throw new UnsupportedOperationException(
               name + " spawns an area effect and sets " + column + ", which is not modelled");
         }
@@ -4076,19 +4103,7 @@ public final class ActionRows {
       boolean spawnClass = type.equals("ActionSpawn");
       for (Iterator<String> columns = f.fieldNames(); columns.hasNext(); ) {
         String column = columns.next();
-        if (spawnColumns().contains(column)
-            && !Set.of(
-                    "SpawnData",
-                    "SpawnType",
-                    "ParentGOAsSource",
-                    "StartPositionZOffset",
-                    "TargetExprX",
-                    "TargetExprY",
-                    "ActionToRunOnSpawned",
-                    "TargetFromContextName",
-                    "UseScratchBlackboard",
-                    "ProjectileStartOffset")
-                .contains(column)) {
+        if (SPAWN_COLUMNS.contains(column) && !PROJECTILE_SPAWN_READS.contains(column)) {
           throw new UnsupportedOperationException(
               name + " spawns a projectile and sets " + column + ", which is not modelled");
         }

@@ -9,6 +9,7 @@ package org.crforge.core.battle.data;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +64,13 @@ final class FilterRecords extends RowReader {
   private static final Set<String> LIST_ONLY_FILTER_KINDS =
       Set.of("Self", "Kamikaze", "IgnoreResurrect");
 
+  /**
+   * Each filter read so far, by name. A filter is built from the tables alone and is immutable, so
+   * the first build stands for every later ask, a speed choice only. A battle's records are read by
+   * the one thread that runs the battle.
+   */
+  private final Map<String, GameObjectFilter> filters = new HashMap<>();
+
   FilterRecords(GameTables tables, BattleRecords records) {
     super(tables, records);
   }
@@ -89,6 +97,17 @@ final class FilterRecords extends RowReader {
    *     column not modelled
    */
   GameObjectFilter filter(String name) {
+    GameObjectFilter known = filters.get(name);
+    if (known != null) {
+      return known;
+    }
+    GameObjectFilter built = buildFilter(name);
+    filters.put(name, built);
+    return built;
+  }
+
+  /** Builds a filter from its row, or refuses it, as {@link #filter(String)} first reads it. */
+  private GameObjectFilter buildFilter(String name) {
     GameTable table = tables.table(GAME_OBJECT_FILTERS);
     if (!table.has(name)) {
       throw new UnsupportedOperationException(

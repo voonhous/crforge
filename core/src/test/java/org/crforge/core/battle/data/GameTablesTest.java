@@ -132,6 +132,8 @@ class GameTablesTest {
     assertThat(wait.classType()).isEqualTo("ActionWaitToActivate");
     assertThat(wait.fields().get("Condition").asText()).isEqualTo("1");
     assertThat(tables.actionNames()).isEqualTo(List.of("Alpha_Wait", "Alpha_Curse", "Alpha_Haste"));
+    assertThat(tables.actionNames()).allMatch(tables::hasAction);
+    assertThat(tables.hasAction("Alpha")).isFalse();
   }
 
   @Test

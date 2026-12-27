@@ -17,7 +17,7 @@ package org.crforge.core.battle;
  */
 public interface BattleCommand {
 
-  /** The battle tick this command is due on. */
+  /** The battle tick this command is due on, the same for as long as it is queued. */
   int tick();
 
   /** Applies the command. */

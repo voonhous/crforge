@@ -121,7 +121,7 @@ abstract class RowReader {
     if (value.isObject() && !value.has("action")) {
       String inline = row.name() + "_" + column;
       checkArgument(
-          tables.actionNames().contains(inline),
+          tables.hasAction(inline),
           () -> row.name() + " writes its " + column + " inline, with no row " + inline);
       return inline;
     }
@@ -165,7 +165,7 @@ abstract class RowReader {
         && !value.has("action")
         && value.path("ClassType").asText().equals("ActionGroup")
         && namesOnly(value.path("SubActions"))
-        && tables.actionNames().contains(row.name() + "_" + column);
+        && tables.hasAction(row.name() + "_" + column);
   }
 
   long tagBits(String names) {

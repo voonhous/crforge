@@ -11,7 +11,9 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.crforge.core.battle.unit.BuffDamage;
 import org.crforge.core.battle.unit.BuffData;
@@ -177,6 +179,13 @@ final class BuffRecords extends RowReader {
   private static final Set<String> BUFF_HOOK_COLUMNS =
       Set.of("OnStartAction", "OnRemoveAction", "OnStackedAction");
 
+  /**
+   * Each buff read so far, by name. A buff is built from the tables alone and is immutable, so the
+   * first build stands for every later ask, a speed choice only. A battle's records are read by the
+   * one thread that runs the battle.
+   */
+  private final Map<String, BuffData> buffs = new HashMap<>();
+
   BuffRecords(GameTables tables, BattleRecords records) {
     super(tables, records);
   }
@@ -190,6 +199,17 @@ final class BuffRecords extends RowReader {
    * @param name the row's name
    */
   BuffData buff(String name) {
+    BuffData known = buffs.get(name);
+    if (known != null) {
+      return known;
+    }
+    BuffData built = buildBuff(name);
+    buffs.put(name, built);
+    return built;
+  }
+
+  /** Builds a buff from its row, as {@link #buff(String)} first reads it. */
+  private BuffData buildBuff(String name) {
     GameTable table = tables.table(CHARACTER_BUFFS);
     GameRow row = table.has(name) ? table.row(name) : tables.inlineBuff(name);
     checkArgument(row != null, () -> "the game tables have no buff " + name);
