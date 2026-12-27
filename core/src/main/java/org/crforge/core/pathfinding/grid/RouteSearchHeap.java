@@ -111,7 +111,10 @@ final class RouteSearchHeap {
   }
 
   /**
-   * Position of a node in the heap, found by scanning from the front.
+   * Position of a node in the heap, found by scanning from the back.
+   *
+   * <p>A node is in the heap at most once, so either end finds the same position. The scan starts
+   * at the back because, counted over whole battles, it is the shorter one.
    *
    * <p>The search only ever asks about a node it has already opened, and an open node is in the
    * heap exactly once, so a node that is not there is a broken invariant rather than an ordinary
@@ -120,7 +123,7 @@ final class RouteSearchHeap {
    * @throws IllegalStateException when the node is not in the heap
    */
   int indexOf(int node) {
-    for (int i = 0; i < size; i++) {
+    for (int i = size - 1; i >= 0; i--) {
       if (nodes[i] == node) {
         return i;
       }

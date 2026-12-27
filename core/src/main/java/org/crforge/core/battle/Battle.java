@@ -65,6 +65,13 @@ public class Battle {
   /** Queued commands in the order they were queued. */
   private final List<BattleCommand> commands = new ArrayList<>();
 
+  /**
+   * No queued command is due before this tick, so a step before it need not look at the queue, a
+   * speed choice only: the commands of a replay are all queued before it starts. A command taken
+   * off the queue leaves it as it was, which costs one look at the queue and no more.
+   */
+  private int nextDue = Integer.MAX_VALUE;
+
   /** Number of completed steps; the tick handed to the entity tick of the step in progress. */
   @Getter private int tick;
 
@@ -96,6 +103,7 @@ public class Battle {
         command.tick() >= tick,
         () -> "command is due on tick " + command.tick() + " but the battle is on tick " + tick);
     commands.add(command);
+    nextDue = Math.min(nextDue, command.tick());
   }
 
   /**
@@ -184,6 +192,9 @@ public class Battle {
    * another command during the pass is looked at in the same pass.
    */
   private void executeDueCommands() {
+    if (tick < nextDue) {
+      return;
+    }
     // Indexed rather than iterated, so that a command may queue another while the pass runs: the
     // newcomer lands at the end of the list and the loop reaches it.
     int i = 0;
@@ -195,6 +206,11 @@ public class Battle {
       } else {
         i++;
       }
+    }
+    // Worked out again only once the pass is through: a command that queues another lowers it.
+    nextDue = Integer.MAX_VALUE;
+    for (int c = 0, n = commands.size(); c < n; c++) {
+      nextDue = Math.min(nextDue, commands.get(c).tick());
     }
   }
 }

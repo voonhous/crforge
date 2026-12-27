@@ -176,6 +176,9 @@ public class BattleWorld implements HolderPasses {
    */
   private final Map<GridEntity, WorldEntity> known = new IdentityHashMap<>();
 
+  /** The towers among {@link #known}, so that counting a side's need not walk every entity. */
+  private final List<TowerEntity> knownTowers = new ArrayList<>();
+
   /** The battle's damage: the hits queued for the drain and the drain that deals them. */
   @Getter private final HitQueue hits = new HitQueue(this);
 
@@ -1360,10 +1363,10 @@ public class BattleWorld implements HolderPasses {
    */
   public int princessTowerCount(int side) {
     int count = 0;
-    for (WorldEntity entity : known.values()) {
-      if (entity instanceof TowerEntity tower
-          && tower.getData().summonerTower()
-          && tower.getPlacedSide() == side) {
+    // By index: an expression may ask this on every step, and the loop only reads the towers.
+    for (int i = 0, n = knownTowers.size(); i < n; i++) {
+      TowerEntity tower = knownTowers.get(i);
+      if (tower.getData().summonerTower() && tower.getPlacedSide() == side) {
         count++;
       }
     }
@@ -1488,7 +1491,9 @@ public class BattleWorld implements HolderPasses {
       }
     }
     for (WorldEntity entity : present) {
-      known.put(entity.getView(), entity);
+      if (known.put(entity.getView(), entity) == null && entity instanceof TowerEntity tower) {
+        knownTowers.add(tower);
+      }
     }
     // The entities the last pre-pass did not list: each other entity registered that one's whole
     // list then, so these are all it can still be missing.
@@ -1535,6 +1540,9 @@ public class BattleWorld implements HolderPasses {
       return;
     }
     known.remove(gone.getView());
+    if (gone instanceof TowerEntity) {
+      knownTowers.remove(gone);
+    }
     gone.leave();
     for (WorldEntity entity : known.values()) {
       entity.forget(gone.getView());

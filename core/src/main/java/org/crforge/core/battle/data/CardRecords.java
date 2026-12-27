@@ -10,6 +10,7 @@ import static org.crforge.core.util.ValidationUtils.checkArgument;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.crforge.core.battle.deploy.DeployCard;
@@ -65,6 +66,15 @@ final class CardRecords extends RowReader {
   private static final List<String> UNMODELLED_SPELL_COLUMNS =
       List.of("Mirror", "CustomFirstProjectile", "CustomClassType", "UseProjectedTimeSummon");
 
+  /**
+   * Each card read so far and each card's family of champions, by the card's name. Both are built
+   * from the tables alone and are immutable, so the first build stands for every later play of the
+   * card, a speed choice only. A battle's records are read by the one thread that runs the battle.
+   */
+  private final Map<String, DeployCard> cards = new HashMap<>();
+
+  private final Map<String, List<UnitData>> families = new HashMap<>();
+
   CardRecords(GameTables tables, BattleRecords records) {
     super(tables, records);
   }
@@ -99,6 +109,17 @@ final class CardRecords extends RowReader {
    * @param name the card row's name
    */
   DeployCard card(String name) {
+    DeployCard known = cards.get(name);
+    if (known != null) {
+      return known;
+    }
+    DeployCard built = buildCard(name);
+    cards.put(name, built);
+    return built;
+  }
+
+  /** Builds a card from its row, or refuses it, as {@link #card(String)} first reads it. */
+  private DeployCard buildCard(String name) {
     GameRow row = cardRow(name);
     // The card's unit is its summoned character, else its second group, else its list; a card with
     // none of them that casts is a spell, whichever table it is in. A card with a unit keeps the
@@ -331,6 +352,17 @@ final class CardRecords extends RowReader {
    * @return the champions found, in order; empty for none
    */
   List<UnitData> familyChampions(String name) {
+    List<UnitData> known = families.get(name);
+    if (known != null) {
+      return known;
+    }
+    List<UnitData> built = List.copyOf(buildFamilyChampions(name));
+    families.put(name, built);
+    return built;
+  }
+
+  /** Finds a card's family's champions, as {@link #familyChampions(String)} first reads them. */
+  private List<UnitData> buildFamilyChampions(String name) {
     MatchCard base = matchCard(baseCard(name));
     List<UnitData> champions = new ArrayList<>();
     addChampion(champions, base.name());

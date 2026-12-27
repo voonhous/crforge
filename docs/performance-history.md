@@ -6,6 +6,119 @@ description: 'The earlier benchmark baselines of crforge''s Clash Royale battle 
 
 The battle core's earlier baselines and each round of optimisations, newest first, kept with their numbers and profiles. The benchmark, its workloads and the profiler commands are described in [Performance](performance.md), which also holds the current baseline.
 
+## The seventh optimisations (2026-12-27)
+
+A pass over the small costs in [the profile at 42266ec7](#baseline-at-42266ec7-2026-12-27), on the same 674 battles of 17.456.261213. Each change stops the step from doing again what the tables already settled, and each was held to the observations of all 674 battles hashing byte-identical to main's, alone and together, to every reference battle of 17.456.261213 and 17.456.261212, and to the unit tests.
+
+Each change against main 42266ec7, all in one comparison: every build played all 674 battles in a fresh JVM, one warm-up pass and two measured passes, in six rounds with the order of the builds rotated. The gain is the mean of the six rounds' gains over main in the same round, with its standard error. The profile shares are of one profile of each build (about 9,900 CPU samples inside the steps):
+
+| Change | ticks/s | Gain (standard error) | Allocated a step | Its code's share of step time, main to change |
+|--------|---------|-----------------------|------------------|-----------------------------------------------|
+| main 42266ec7 | 110,028 | | 7.81 KB | |
+| each buff and each game object filter read from its row once a battle | 112,905 | +2.7% (1.4) | 7.41 KB | `BuffRecords.buff` 1.5% to 0.1%, `FilterRecords.filter` 0.6% to 0.1% |
+| an action row's columns and NextAction chain checked once a battle | 110,255 | +0.3% (1.1) | 7.45 KB | `ActionRows.build` 3.3% to 2.5% |
+| each card and its family's champions read once a battle | 109,230 | -0.7% (1.0) | 7.73 KB | a card play (`Standard1v1Battle.runPlay`) 3.0% to 2.0% |
+| the command queue left alone until a command is due | 111,796 | +1.7% (1.8) | 7.77 KB | `Battle.executeDueCommands` 4.0% to 3.0% |
+| the princess towers counted from a list of the towers | 110,394 | +0.4% (2.0) | 7.76 KB | `BattleWorld.princessTowerCount` 1.2% to 0.1% |
+| the route heap: a node looked for from the back, and nodes moved without a swap at every level | 111,782 | +1.6% (1.1) | 7.76 KB | `RouteSearchHeap.indexOf` 1.3% to 0.4% |
+| all six | 117,327 | +6.7% (2.0) | 7.07 KB | |
+
+- No single change is told apart from main by its timing: each takes 1 to 2% of the step time away, and main's own rounds differ by more. The profile shows each one's code costing less, and the six together are measured.
+- The buffs and filters: a hit of an area effect asked for its buff and its filter again, and a buff spawn row asked for its buff again each time it was built for a target. A record is built from the tables alone and is immutable, so the first build is kept by name, per battle. A refused row is not kept and is refused at every ask.
+- The action rows: a row is still built for every owner, as its expressions are compiled for that owner, but its columns and its NextAction chain are checked once. The set of spawn columns was made anew for every column compared; it is a constant now.
+- The cards: each play built the card's placement record again and searched the card tables for its family's champions. Whether an inline action row exists was asked of a copy of every action name; it is a lookup now.
+- The command queue: a replay queues all of its commands before it starts, and every step walked them all. The battle keeps the earliest tick a queued command is due on.
+- The princess towers: the expression of the king towers' waiting actions counts them on every step, and each count walked the map of every entity the battle knows.
+- The route heap: counted over the 674 battles (18.5 million lookups, in a heap of 93 nodes on average), the node is found after 28 steps from the back against 66 from the front. Moving a node without a swap at every level gave nothing in the profile (`siftDown` 3.0% before and after) and was left out. With the lookup alone, `indexOf` profiled at 1.1% of step time, not the 0.4% of the build that had both, so how much time the lookup saves by itself is not settled; it is kept as a one-line change that does fewer steps.
+
+The round as a whole, the six changes with the route heap's lookup only, full benchmark next to main 42266ec7 (main, the changes, the changes, main): `replays` 106,546 and 111,118 to 116,420 and 116,868 steps a second (+7.2% between the means), `allCases` 104,581 and 105,324 to 114,493 and 113,682 (+8.7%), about 7.6 to 7.0 KB a step. `allCasesFourThreads` was run six times each: 441,226, 430,055, 425,234, 428,250, 441,703 and 410,642 to 438,084, 434,270, 455,590, 445,337, 449,149 and 446,806 (+3.6% between the means). It gave [the baseline of 2026-12-27](performance.md#baseline-2026-12-27).
+
+## Baseline at 42266ec7 (2026-12-27)
+
+The first baseline on data version 17.456.261213, and the baseline until [the seventh optimisations](#the-seventh-optimisations-2026-12-27):
+
+- Source `main` 42266ec7 (#1033).
+- Data version 17.456.261213. The workload is 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)): a random sample with the same count and the same share of each game mode as [the workload of the baseline before](#baseline-after-the-sixth-optimisations-2026-10-28). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults. Score and error as JMH prints them.
+- Load average 2.1 to 5.8 during the run, the four-thread workload's own threads included.
+
+| Workload | Threads | ticks/s | battles/s | Allocated per battle | Allocated per tick |
+|----------|---------|---------|-----------|----------------------|--------------------|
+| `replays` | 1 | 114,331 +- 6,703 | 26.20 +- 1.43 | 32.8 MB | about 7.5 KB |
+| `allCases` | 1 | 112,656 +- 6,522 | 25.65 +- 2.11 | 34.2 MB | about 7.8 KB |
+| `allCasesFourThreads` | 4 | 430,720 +- 14,283 | 94.43 +- 2.63 | 34.7 MB | about 7.6 KB |
+
+Read as:
+
+- A real battle runs at about 114,000 steps a second on one thread, about 5,700 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 38 ms.
+- Four threads give 3.8 times one thread.
+- Against the baseline before (d7aaec93 on 674 battles of 16.635.3): `replays` 126,720 to 114,331 steps a second (-9.8%), `allCases` 122,274 to 112,656 (-7.9%), `allCasesFourThreads` 503,698 to 430,720 (-14.5%), and about 7.0 KB to about 7.5 KB allocated a step. The two ran different battles: the battle core no longer covers data version 16.635.3 and refuses all 674 of the earlier ones, and the battles of 17.456.261213 are about 9% longer. How much of the difference is the battles and how much is the code has not been measured.
+
+Why not the reference battles of 17.456.261213: most of their replay cases are short setups of one mechanic written as replays, not whole battles, so `replays` on them runs faster than a real battle does (163,183 steps a second on the 350 replay cases of the same day).
+
+What the profile of the replays shows at this baseline (async-profiler, 9,761 CPU samples inside the steps, load average about 5 during the run), beside [the profile of 2026-10-28](#baseline-after-the-sixth-optimisations-2026-10-28):
+
+| Share of step time | 2026-10-28 | Where |
+|--------------------|------------|-------|
+| 35% | 36% | choosing targets (`TargetingVisit.reselect` 31%); the six towers alone 11% |
+| 20% | 18% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 15%, before 11% |
+| 20% | 25% | preparing routes (`RoutePreparation`): the route search 13%, the scan for the cell to walk to (`ReferenceEndpoint`) 6% |
+| 9% | 10% | following routes |
+| 10% | 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 6%, before 3%; the building footprints drawn 2% |
+| 5% | 3% | the holder's cleanup |
+| 5% | 2% | the commands, most of it card plays |
+| 4% | 2% | action rows built per target of an area hit (`ActionRows.build`); within it the buff's record is read from its row again at every use (`BuffRecords.buff`, 2% of the step time over all its callers) |
+| 2% | 2% | the `WaitToActivate` action's expression, evaluated every step |
+
+The shares are of different battles, so a larger share is a place to look and not a measured slowdown. `SpatialIndex`'s code has not changed since 2026-10-28 but for an annotation, so its larger share comes from what the battles ask of it and not from a change to it. Of the bytes allocated, `SpatialIndex.query`'s result lists are 17%, as they were.
+
+![CPU flame graph of Battle.step at 42266ec7](assets/performance-42266ec7-cpu.png)
+
+![Allocation flame graph of Battle.step at 42266ec7](assets/performance-42266ec7-alloc.png)
+
+## Baseline after the sixth optimisations (2026-10-28)
+
+The baseline until [the one at 42266ec7](#baseline-at-42266ec7-2026-12-27):
+
+- Source `main` d7aaec93, after the sixth optimisations (see [below](#the-sixth-optimisations-2026-10-28)).
+- Data version 16.635.3. It had no reference battles when the baseline was taken, so the workload is 674 real Ladder battles of 16.635.3, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults as in [The benchmark](performance.md#the-benchmark). Score and error as JMH prints them.
+- Load average 4.0 to 9.0 during the run, the four-thread workload's own threads included.
+
+| Workload | Threads | ticks/s | battles/s | Allocated per battle | Allocated per tick |
+|----------|---------|---------|-----------|----------------------|--------------------|
+| `replays` | 1 | 126,720 +- 7,107 | 34.63 +- 2.24 | 25.7 MB | about 7.0 KB |
+| `allCases` | 1 | 122,274 +- 5,391 | 30.38 +- 1.63 | 29.4 MB | about 7.3 KB |
+| `allCasesFourThreads` | 4 | 503,698 +- 13,416 | 122.10 +- 5.48 | 29.5 MB | about 7.1 KB |
+
+Read as:
+
+- A real battle runs at about 127,000 steps a second on one thread, about 6,300 times the game's own 20 steps a second: a battle of about 4,000 steps (the workload's average) in about 32 ms.
+- Four threads give 4.0 times one thread.
+- Against the previous baseline (823b578b, on Java 17, [below](#baseline-after-the-fifth-optimisations-2026-10-28)): `replays` 118,097 to 126,720 steps a second (+7.3%), `allCases` 111,249 to 122,274 (+9.9%), `allCasesFourThreads` 449,622 to 503,698 (+12.0%). The move to Java 21 on its own changed none of them beyond the error; the sixth optimisations did.
+
+What the profile of the replays shows at this baseline (async-profiler, as in [Profiling](performance.md#profiling), 9,943 CPU samples inside the steps):
+
+| Share of step time | Where |
+|--------------------|-------|
+| 36% | choosing targets (`TargetingVisit.reselect` 31%); the six towers alone 11% |
+| 18% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 11% |
+| 25% | preparing routes (`RoutePreparation`): the route search 16%, the scan for the cell to walk to (`ReferenceEndpoint`) 8% |
+| 10% | following routes |
+| 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 3%, the building footprints drawn 2% |
+| 3% | the holder's cleanup |
+| 2% | the commands, nearly all card plays |
+| 2% | action rows built per target of an area hit (`ActionRows.build`) |
+| 2% | the `WaitToActivate` action's expression, evaluated every step |
+
+Every entity's candidates registered (6% at the round's start, now 0.4%) and the lane of each new unit (4%, now 0.3%) have left the profile. The bytes allocated: `SpatialIndex.query`'s result lists 17%, `SelectionChain.views` 6%, `CharacterEntity.movementQueries` 5%, `ResumeHelper.resume` 5%, `GridMovementQueries` 4%, `IndexNeighbourQuery.near` 4%, `CharacterEntity.movementChain` 4%.
+
+![CPU flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-cpu.png)
+
+![Allocation flame graph of Battle.step at d7aaec93](assets/performance-d7aaec93-alloc.png)
+
 ## The sixth optimisations (2026-10-28)
 
 The first round on Java 21 (#765), on the same 674 battles of 16.635.3 as [the fifth](#the-fifth-optimisations-2026-10-28), every change held to the observations of all 674 battles hashing byte-identical to its base, alone and together.
@@ -45,7 +158,7 @@ Each change back to back against main, `replays` only, 3 forks x 5 iterations of
 
 The four kept together against main, alternating: 121,291 then 131,207, 118,045 then 126,127 steps a second; the means 119,668 and 128,667 (+7.5%), 7.2 and 7.0 KB a step.
 
-The round as a whole, full benchmark of eb8c7da3 against d7aaec93 ([the current baseline](performance.md#baseline-2026-10-28)), both on JDK 21.0.9: `replays` 117,122 to 126,720 steps a second (+8.2%), `allCases` 108,279 to 122,274 (+12.9%), `allCasesFourThreads` 451,725 to 503,698 (+11.5%), about 7.3 to 7.0 KB a step.
+The round as a whole, full benchmark of eb8c7da3 against d7aaec93 ([the baseline it gave](#baseline-after-the-sixth-optimisations-2026-10-28)), both on JDK 21.0.9: `replays` 117,122 to 126,720 steps a second (+8.2%), `allCases` 108,279 to 122,274 (+12.9%), `allCasesFourThreads` 451,725 to 503,698 (+11.5%), about 7.3 to 7.0 KB a step.
 
 ## The fifth optimisations (2026-10-28)
 

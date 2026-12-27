@@ -260,6 +260,11 @@ public final class GameTables {
     return new ArrayList<>(actions.keySet());
   }
 
+  /** Whether the data has an action row of the given name. */
+  public boolean hasAction(String name) {
+    return actions.containsKey(name);
+  }
+
   /**
    * The buff row a buff spawn row writes inline under the given name, or null when no spawn row
    * writes one of that name.
