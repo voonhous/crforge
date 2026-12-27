@@ -78,6 +78,8 @@ def test_the_enemy_cycle_is_the_enemys_real_queue_and_hand_as_far_as_known(insta
                     if (truth["enemy.hand.card.true"][i, seat] < 0).any():
                         continue  # a slot refilling: the played card joins the queue as it refills
                     queue = out["queue"][i].tolist()
+                    # The enemy's queue as the enemy knows it: every card it lists is real, and
+                    # it lists every card the enemy has played, the only ones the adapter names.
                     real_queue = truth["enemy.queue.true"][i, seat].tolist()
                     for place, card in enumerate(queue):
                         if card >= 0:

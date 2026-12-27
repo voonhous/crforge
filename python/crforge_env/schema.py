@@ -19,7 +19,7 @@ import numpy as np
 
 from ._jvm import java_class
 
-SUPPORTED_VERSION = 4
+SUPPORTED_VERSION = 5
 """The schema version this package reads."""
 
 INT32_MIN = int(np.iinfo(np.int32).min)

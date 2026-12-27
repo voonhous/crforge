@@ -6,6 +6,7 @@ No JVM: the registry is the committed snapshot and the blocks are synthetic nump
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -117,9 +118,15 @@ def test_reading_an_undeclared_field_is_refused(registry):
         adapter.observe(adapter.view(elixir_block(registry)), 0)
 
 
+def later_minor(registry) -> str:
+    """The minor version after the registry's own: one no bump of the snapshot catches up with."""
+    major, minor = registry.version.split(".")
+    return f"{major}.{int(minor) + 1}"
+
+
 def test_bind_checks_the_version_and_every_read(registry):
     class Newer(ElixirLead):
-        registry_version = "1.2"
+        registry_version = later_minor(registry)
 
     with pytest.raises(RegistryVersionError):
         Newer().bind(registry)
@@ -194,7 +201,7 @@ def test_provenance_is_json_and_deterministic(registry):
     unfair.bind(registry)
     record = provenance({"opponent": [unfair], "learner": [fair]}, registry)
     assert record == {
-        "registry": "1.1",
+        "registry": "1.2",
         "roles": {
             "learner": {
                 "adapters": ["elixir_lead"],
@@ -242,9 +249,10 @@ def test_provenance_refuses_an_adapter_not_bound(registry):
 
 def test_provenance_refuses_an_adapter_bound_to_another_registry_version(registry):
     node = json.loads(SNAPSHOT.read_text())
-    node["version"] = "1.2"
+    node["version"] = later_minor(registry)
     other = Registry.from_metadata(node)
     lead = ElixirLead()
     lead.bind(other)
-    with pytest.raises(ValueError, match=r"elixir_lead.*1\.2.*1\.1"):
+    versions = re.escape(node["version"]) + ".*" + re.escape(registry.version)
+    with pytest.raises(ValueError, match="elixir_lead.*" + versions):
         provenance({"policy": [lead]}, registry)

@@ -60,8 +60,13 @@ public final class Schema {
     // Constants
   }
 
-  /** The version of this layout; a change to any size, field order or code moves it. */
-  public static final int VERSION = 4;
+  /**
+   * The version of this layout and of what its fields hold: a change to any size, field order or
+   * code moves it, and so does a change of what a field of the observation holds. Version 5 keeps
+   * version 4's layout: the seat's own queue ({@link #H_QUEUE}) lists a card behind the next card
+   * only once the seat's player can tell its place, where version 4 listed the whole queue.
+   */
+  public static final int VERSION = 5;
 
   /**
    * Mask rule 1: every tile of a hand slot whose card the client's try passes is open, as a drop
@@ -355,8 +360,12 @@ public final class Schema {
   public static final int H_ENEMY_PLAYS = H_ENEMY_ELIXIR + 1;
 
   /**
-   * The seat's own queue, the cards behind the hand in the order they come back, by vocabulary id,
-   * the first being {@link #H_NEXT_CARD}; -1 beyond; {@link #QUEUE_SLOTS} fields.
+   * The seat's own queue as its player knows it, the cards behind the hand in the order they come
+   * back, by vocabulary id, the first being {@link #H_NEXT_CARD}; -1 beyond; {@link #QUEUE_SLOTS}
+   * fields. The screen shows the next card alone, so the cards behind it that have not been the
+   * next card or in the hand yet are -1 while there are two or more of them: their order is the
+   * shuffle's. The last of them is the one deck card left over, so it is listed. From the second
+   * refill of the hand on, every place is listed.
    */
   public static final int H_QUEUE = H_ENEMY_PLAYS + ENEMY_PLAY_ROWS * ENEMY_PLAY_INTS;
 

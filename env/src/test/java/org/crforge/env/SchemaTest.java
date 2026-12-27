@@ -207,7 +207,7 @@ class SchemaTest {
   @Test
   void theRefusalCodesAreTheCommandsOwnAndPinnedByTheVersion() {
     // A change of the player's commands' refusals moves the codes, and with them the schema's
-    // version: this list is what version 4 means.
+    // version: this list is part of what version 5 means, as it was of version 4.
     assertThat(Schema.refusalNames().subList(0, 16))
         .containsExactly(
             "NONE",
@@ -230,7 +230,7 @@ class SchemaTest {
     assertThat(Schema.refusalNames().get(Schema.REFUSAL_NONE)).isEqualTo("NONE");
     assertThat(Schema.refusalNames().get(Schema.REFUSAL_MASKED)).isEqualTo("MASKED");
     assertThat(Schema.refusalNames().get(Schema.REFUSAL_NOT_MODELLED)).isEqualTo("NOT_MODELLED");
-    assertThat(Schema.VERSION).isEqualTo(4);
+    assertThat(Schema.VERSION).isEqualTo(5);
   }
 
   @Test
