@@ -42,6 +42,7 @@ crforge does not ship the game's data. The build makes the game tables on your m
 
 | Page | What it covers |
 |------|----------------|
+| [Side by Side with the Game](side-by-side.md) | Recordings of the game beside crforge playing the same cards, with the commit and data version of each |
 | [Architecture](architecture.md) | Modules, packages, the 50 ms step and the debug visualizer |
 | [The Battle Core](battle-core.md) | The engine: its package layout, one step and the entity tick, when a player's command runs, the tests and the game data, what is covered and the roadmap |
 | [Battle Core Tests](battle-core-tests.md) | The tests and reference battles that hold the battle core, test class by test class |

@@ -59,6 +59,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Side by Side with the Game: side-by-side.md
   - Architecture: architecture.md
   - The Battle Core: battle-core.md
   - Battle Core Tests: battle-core-tests.md

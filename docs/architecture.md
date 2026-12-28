@@ -14,6 +14,7 @@ This page is the index of the docs, the module and package layout, and the debug
 
 | Document | Description |
 |----------|-------------|
+| [Side by Side with the Game](side-by-side.md) | Recordings of the game beside crforge playing the same cards, with the commit and data version of each |
 | [The Battle Core](battle-core.md) | The engine: its package layout, one step and the entity tick, when a player's command runs, the tests and the game data, what is covered and the roadmap |
 | [Battle Core Tests](battle-core-tests.md) | The tests and reference battles that hold the battle core, test class by test class |
 | [Battle Core Assumptions](battle-core-assumptions.md) | The supplied answers the battle core carries, so they are not mistaken for settled behaviour |
