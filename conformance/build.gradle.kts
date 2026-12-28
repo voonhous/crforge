@@ -162,8 +162,10 @@ tasks.register<JavaExec>("tickBenchmark") {
     setting("crforge.references")?.let { systemProperty("crforge.references", it) }
     // By default every benchmark with the allocation profiler and a JSON result file; --args gives
     // JMH's own options instead (for example --args="TickBenchmark.replays -f 1").
+    // "-si false" keeps the threads of a workload from running further operations, here whole
+    // passes over the cases, while they wait for each other (TickBenchmark).
     val results = layout.buildDirectory.file("jmh/results.json").get().asFile
-    args("-prof", "gc", "-rf", "json", "-rff", results.absolutePath)
+    args("-si", "false", "-prof", "gc", "-rf", "json", "-rff", results.absolutePath)
     doFirst { results.parentFile.mkdirs() }
     outputs.upToDateWhen { false }
 }

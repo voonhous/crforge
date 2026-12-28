@@ -11,9 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.replay.ReplayBattle;
@@ -34,6 +32,8 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Threads;
 import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.infra.BenchmarkParams;
+import org.openjdk.jmh.infra.Blackhole;
 import org.openjdk.jmh.infra.ThreadParams;
 
 /**
@@ -42,15 +42,19 @@ import org.openjdk.jmh.infra.ThreadParams;
  *
  * <p>Each case's scenario is translated once ({@link ReplayScenario}) and run once before anything
  * is measured: a case the battle core refuses, at translation or in a step, is left out. One
- * operation builds the battle of the next case ({@link ReplayBattle#build}) and steps it until it
- * stops or reaches the case's horizon, as a reference run steps it; nothing is observed or
- * compared. Each thread runs the cases in turn, from its own place in the list; every case is in a
- * fixed shuffled order, as an iteration covers only part of it.
+ * operation is one whole pass over the workload's list: it builds the battle of every case once
+ * ({@link ReplayBattle#build}) and steps it until it stops or reaches the case's horizon, as a
+ * reference run steps it; nothing is observed or compared.
  *
- * <p>The score is battles a second; the {@code ticks} counter beside it is steps a second, the
- * figure to compare, since battles differ in length. Three workloads: the replays of real battles
- * alone on one thread ({@link #replays}), every case on one thread ({@link #allCases}), and every
- * case on four threads ({@link #allCasesFourThreads}).
+ * <p>Whole passes, because a part of a list is not a fair sample of it: battles differ in length
+ * and in what a step costs, so a figure taken from the first cases of a list depends on which cases
+ * come first. An operation that has started always completes, so every iteration is whole passes,
+ * however short its time is set, and every iteration and fork runs the same battles.
+ *
+ * <p>The score is passes a second; the {@code ticks} counter beside it is steps a second, the
+ * figure to compare. Three workloads: the replays of real battles alone on one thread ({@link
+ * #replays}), every case on one thread ({@link #allCases}), and every case on four threads ({@link
+ * #allCasesFourThreads}), where each thread plays the whole list from its own starting place.
  *
  * <p>The references folder ({@value ReferenceSuite#PROPERTY}) and the game tables are configured as
  * for the reference tests; {@code ./gradlew :conformance:tickBenchmark} sets both.
@@ -58,8 +62,8 @@ import org.openjdk.jmh.infra.ThreadParams;
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
 @Fork(3)
-@Warmup(iterations = 3, time = 2)
-@Measurement(iterations = 5, time = 2)
+@Warmup(iterations = 1, time = 6)
+@Measurement(iterations = 3, time = 2)
 public class TickBenchmark {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -69,8 +73,9 @@ public class TickBenchmark {
    *
    * @param plan the translated scenario
    * @param horizon the most steps the case runs
+   * @param steps the steps the case ran before anything was measured
    */
-  record Prepared(ScenarioPlan plan, int horizon) {}
+  record Prepared(ScenarioPlan plan, int horizon, int steps) {}
 
   /** The game tables and the cases, read once per fork and shared by its threads. */
   @State(Scope.Benchmark)
@@ -112,28 +117,47 @@ public class TickBenchmark {
           refused++;
         }
       }
-      // The listing is grouped by corpus, and an iteration runs only part of it: in a fixed
-      // shuffled order any stretch of cases is a fair sample of them all, so iterations agree.
-      Collections.shuffle(all, new Random(1));
       System.out.printf(
-          "%ndata version %s: %d of %d cases run (%d refused), %d of them replays%n",
-          tables.version(), all.size(), references.cases().size(), refused, replays.size());
+          "%ndata version %s: %d of %d cases run (%d refused), %d of them replays;"
+              + " a pass is %d steps, of the replays %d%n",
+          tables.version(),
+          all.size(),
+          references.cases().size(),
+          refused,
+          replays.size(),
+          steps(all),
+          steps(replays));
+    }
+
+    /** The steps of one pass over the cases. */
+    private static long steps(List<Prepared> cases) {
+      return cases.stream().mapToLong(Prepared::steps).sum();
     }
   }
 
-  /** A thread's place in the list of cases. */
+  /** Where in the list a thread starts its passes. */
   @State(Scope.Thread)
-  public static class Cursor {
-    int next;
+  public static class Start {
+    int thread;
+    int threads;
 
     @Setup(Level.Trial)
-    public void start(ThreadParams thread) {
-      // Threads start apart, so they do not all run the same battle at once.
-      next = thread.getThreadIndex() * 7919;
+    public void place(ThreadParams params, BenchmarkParams benchmark) {
+      thread = params.getThreadIndex();
+      threads = params.getThreadCount();
+      // With synchronised iterations a thread runs further operations, here whole passes, while it
+      // waits for the others to start and to finish. JMH leaves them out of the measured time, but
+      // the steps counter would hold them.
+      if (threads > 1 && benchmark.shouldSynchIterations()) {
+        throw new IllegalStateException(
+            "a run on several threads needs JMH's option -si false: the steps counter would count"
+                + " passes outside the measured time");
+      }
     }
 
-    Prepared take(List<Prepared> cases) {
-      return cases.get(Math.floorMod(next++, cases.size()));
+    /** The index of the thread's first case: the threads are spread evenly over the list. */
+    int first(int cases) {
+      return (int) ((long) thread * cases / threads);
     }
   }
 
@@ -152,25 +176,26 @@ public class TickBenchmark {
   /** The replays of real battles, on one thread. */
   @Benchmark
   @Threads(1)
-  public Standard1v1Battle replays(Cases cases, Cursor cursor, Ticks ticks) {
-    return run(cursor.take(cases.replays), cases.tables, ticks);
+  public void replays(Cases cases, Start start, Ticks ticks, Blackhole blackhole) {
+    pass(cases.replays, cases.tables, start, ticks, blackhole);
   }
 
   /** Every case, on one thread. */
   @Benchmark
   @Threads(1)
-  public Standard1v1Battle allCases(Cases cases, Cursor cursor, Ticks ticks) {
-    return run(cursor.take(cases.all), cases.tables, ticks);
+  public void allCases(Cases cases, Start start, Ticks ticks, Blackhole blackhole) {
+    pass(cases.all, cases.tables, start, ticks, blackhole);
   }
 
   /**
    * Every case, on four threads: battles side by side, on few enough threads to leave a shared
-   * machine's other work its cores.
+   * machine's other work its cores. Each thread plays the whole list, from its own starting place,
+   * so the threads do not all run the same battle at once.
    */
   @Benchmark
   @Threads(4)
-  public Standard1v1Battle allCasesFourThreads(Cases cases, Cursor cursor, Ticks ticks) {
-    return run(cursor.take(cases.all), cases.tables, ticks);
+  public void allCasesFourThreads(Cases cases, Start start, Ticks ticks, Blackhole blackhole) {
+    pass(cases.all, cases.tables, start, ticks, blackhole);
   }
 
   /**
@@ -187,17 +212,26 @@ public class TickBenchmark {
     } catch (IOException e) {
       throw new IllegalStateException("cannot read the scenario of " + c.key(), e);
     }
-    Prepared prepared = new Prepared(plan, c.ticks());
-    step(ReplayBattle.build(tables, plan), prepared.horizon());
-    return prepared;
+    return new Prepared(plan, c.ticks(), step(ReplayBattle.build(tables, plan), c.ticks()));
   }
 
-  /** Builds a case's battle and steps it, counting the steps. */
-  private static Standard1v1Battle run(Prepared prepared, GameTables tables, Ticks ticks) {
-    Standard1v1Battle battle = ReplayBattle.build(tables, prepared.plan());
-    ticks.ticks += step(battle, prepared.horizon());
-    // The battle is returned, so JMH consumes it and none of its steps can be left out.
-    return battle;
+  /**
+   * Plays every case of a list once, from the thread's starting place and around the end of the
+   * list, counting the steps.
+   */
+  private static void pass(
+      List<Prepared> cases, GameTables tables, Start start, Ticks ticks, Blackhole blackhole) {
+    if (cases.isEmpty()) {
+      throw new IllegalStateException("the references folder has no case of this workload");
+    }
+    int first = start.first(cases.size());
+    for (int i = 0; i < cases.size(); i++) {
+      Prepared prepared = cases.get((first + i) % cases.size());
+      Standard1v1Battle battle = ReplayBattle.build(tables, prepared.plan());
+      ticks.ticks += step(battle, prepared.horizon());
+      // JMH consumes the battle, so none of its steps can be left out.
+      blackhole.consume(battle);
+    }
   }
 
   /**
