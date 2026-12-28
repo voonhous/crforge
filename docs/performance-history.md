@@ -6,6 +6,85 @@ description: 'The earlier benchmark baselines of crforge''s Clash Royale battle 
 
 The battle core's earlier baselines and each round of optimisations, newest first, kept with their numbers and profiles. The benchmark, its workloads and the profiler commands are described in [Performance](performance.md), which also holds the current baseline.
 
+The benchmark's figures on this page were all taken before 2026-12-28, when one operation was one battle and a fork timed only some hundred battles of a long list, the same ones in every fork. They are not comparable with figures taken since, which time whole passes over the list ([why](#the-gap-to-the-baseline-of-2026-10-28)).
+
+## The gap to the baseline of 2026-10-28
+
+The baseline at 42266ec7 read 9.8% fewer steps a second for `replays` than the one of 2026-10-28 (126,720 to 114,331), on other battles. On 2026-12-28 the difference was measured in parts. No loss in the code was found. The later battles cost more a step, and the benchmark timed only part of each list.
+
+**Whole lists.** Every battle of a list played in a fresh JVM per build, 20 rounds with the builds interleaved. The difference is the mean of the 20 rounds' differences, with its standard error:
+
+| Commit | Battles | ticks/s | Difference (standard error) |
+|--------|---------|---------|-----------------------------|
+| d7aaec93 (#769) | 674 of 16.635.3 | 114,311 | |
+| 42266ec7 (#1033) | 674 of 17.456.261213 | 109,876 | -3.84% (0.57) |
+
+**The same battles, old code against new.** No commit plays both of those lists, so the code was compared in three stretches that overlap, each on battles both of its ends play. Played in the same way, 20 rounds each:
+
+| From | To | Battles | Difference (standard error) |
+|------|----|---------|-----------------------------|
+| d7aaec93 (#769) | a8faf6fe (#878) | 674 of 16.635.3 | -0.06% (0.44) |
+| 1175bef2 (#845) | 42266ec7 (#1033) | 674 of 16.635.8 | -0.43% (1.30) |
+| 16d02ac1 (#924) | 42266ec7 (#1033) | 674 of 17.456.261206 | -0.70% (0.99) |
+
+None of the three exceeds twice its standard error, so no loss in the code was found. A loss of up to about 3% in total cannot be ruled out. The only cost a profile pointed at was a lookup of a card's champion family (#965), about 0.3% of a step, which [the seventh optimisations](#the-seventh-optimisations-2026-12-27) already read once a battle.
+
+**The same code, other battles.** 42266ec7 on three lists, 20 rounds each:
+
+| Battles | Against | Difference (standard error) |
+|---------|---------|-----------------------------|
+| 674 of 17.456.261213 | 674 of 16.635.8 | -4.13% (0.92) |
+| 674 of 17.456.261213 | 674 of 17.456.261206 | -3.76% (0.71) |
+
+**The benchmark's part of the list.** One operation was one battle, so in its few seconds a fork played only some hundred battles of the list, the same ones in every fork. `allCases` ran the list in a shuffled order and `replays` in the listing's order, so the two timed different battles of the same list. The benchmark as it was then, six runs of each commit on 2026-12-28:
+
+| Workload | d7aaec93, 16.635.3 | 42266ec7, 17.456.261213 | Difference (standard error) |
+|----------|--------------------|-------------------------|-----------------------------|
+| `replays` | 122,641 | 112,826 | -8.0% (0.47) |
+| `allCases` | 117,040 | 110,694 | -5.4% (0.52) |
+| `allCasesFourThreads` | 467,357 | 445,442 | -4.7% (0.78) |
+
+- d7aaec93 gave 122,641 steps a second as `replays` and 117,040 as `allCases`, on the same 674 battles. Only the order differed. The battles `replays` timed averaged about 3,650 steps, the whole list 4,019.
+- So the battles at the front of the list of 16.635.3 made `replays` read high on the older commit: it shows -8.0% where the whole lists give -3.84%.
+- d7aaec93 also no longer reaches the 126,720 of its baseline: its six runs gave 121,155 to 123,641. Why was not measured.
+- The four-thread steps a second of the old benchmark were also too high for another reason: they counted battles the threads ran outside the measured time, while waiting for each other. By how much was not measured.
+
+Since then one operation is one whole pass over the list ([The benchmark](performance.md#the-benchmark)).
+
+What is not attributed:
+
+- why the battles of 17.456.261213 cost more a step than the other lists
+- what the rules of client 17.456 cost on its own battles: no commit before those rules plays them
+- the four-thread difference: it was measured between the two ends only, not in the three stretches
+
+## Baseline after the seventh optimisations (2026-12-27)
+
+The baseline until the benchmark was changed to time whole passes over the list ([the gap to the baseline of 2026-10-28](#the-gap-to-the-baseline-of-2026-10-28)):
+
+- Source `main` 42266ec7 (#1033) with [the seventh optimisations](#the-seventh-optimisations-2026-12-27) (#1034).
+- Data version 17.456.261213. The workload is 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)): a random sample with the same count and the same share of each game mode as [the workload of 2026-10-28](#baseline-after-the-sixth-optimisations-2026-10-28). The battle core refuses none of them, and all are replays, so `allCases` runs the same battles as `replays` in another order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults, run twice, each run next to a run of `main` 42266ec7. Score and error as JMH prints them.
+- The machine was in use: other programs took 0.6 to 1.2 cores on average during a run, and the load average was 2.4 to 18.7, the benchmark's own threads included.
+
+| Workload | Threads | Run | ticks/s | battles/s | Allocated per battle | Allocated per tick |
+|----------|---------|-----|---------|-----------|----------------------|--------------------|
+| `replays` | 1 | first | 116,420 +- 6,769 | 26.43 +- 1.44 | 31.0 MB | about 7.0 KB |
+| `replays` | 1 | second | 116,868 +- 8,104 | 26.51 +- 1.73 | 31.1 MB | about 7.0 KB |
+| `allCases` | 1 | first | 114,493 +- 10,443 | 26.01 +- 2.57 | 31.3 MB | about 7.1 KB |
+| `allCases` | 1 | second | 113,682 +- 3,038 | 25.85 +- 1.28 | 31.3 MB | about 7.1 KB |
+| `allCasesFourThreads` | 4 | first | 438,084 +- 45,311 | 95.73 +- 10.06 | 31.6 MB | about 6.9 KB |
+| `allCasesFourThreads` | 4 | second | 434,270 +- 44,399 | 94.87 +- 10.59 | 32.0 MB | about 7.0 KB |
+
+Read as:
+
+- A real battle runs at about 117,000 steps a second on one thread, about 5,800 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 38 ms.
+- Four threads give 3.9 times one thread. `allCasesFourThreads` was run four more times, with `main` in between: 455,590, 445,337, 449,149 and 446,806 steps a second, so 444,873 on average over the six runs.
+- Against `main` 42266ec7 in the runs next to these: `replays` 108,832 to 116,644 steps a second (+7.2%, the means of two runs each), `allCases` 104,953 to 114,088 (+8.7%), `allCasesFourThreads` 429,518 to 444,873 (+3.6%, six runs each), and about 7.6 KB to about 7.0 KB allocated a step.
+- The same `main` 42266ec7 ran `replays` at 114,331 steps a second that morning, with the machine quieter ([the baseline at 42266ec7](#baseline-at-42266ec7-2026-12-27)). A run moves by a few percent with what else the machine does, which is why a change is measured next to its base and not against a number on this page.
+
+The profile taken at this baseline is still the current one, with its flame graphs, in [Performance](performance.md#baseline-2026-12-28).
+
 ## The seventh optimisations (2026-12-27)
 
 A pass over the small costs in [the profile at 42266ec7](#baseline-at-42266ec7-2026-12-27), on the same 674 battles of 17.456.261213. Each change stops the step from doing again what the tables already settled, and each was held to the observations of all 674 battles hashing byte-identical to main's, alone and together, to every reference battle of 17.456.261213 and 17.456.261212, and to the unit tests.
@@ -31,7 +110,7 @@ Each change against main 42266ec7, all in one comparison: every build played all
 - The princess towers: the expression of the king towers' waiting actions counts them on every step, and each count walked the map of every entity the battle knows.
 - The route heap: counted over the 674 battles (18.5 million lookups, in a heap of 93 nodes on average), the node is found after 28 steps from the back against 66 from the front. Moving a node without a swap at every level gave nothing in the profile (`siftDown` 3.0% before and after) and was left out. With the lookup alone, `indexOf` profiled at 1.1% of step time, not the 0.4% of the build that had both, so how much time the lookup saves by itself is not settled; it is kept as a one-line change that does fewer steps.
 
-The round as a whole, the six changes with the route heap's lookup only, full benchmark next to main 42266ec7 (main, the changes, the changes, main): `replays` 106,546 and 111,118 to 116,420 and 116,868 steps a second (+7.2% between the means), `allCases` 104,581 and 105,324 to 114,493 and 113,682 (+8.7%), about 7.6 to 7.0 KB a step. `allCasesFourThreads` was run six times each: 441,226, 430,055, 425,234, 428,250, 441,703 and 410,642 to 438,084, 434,270, 455,590, 445,337, 449,149 and 446,806 (+3.6% between the means). It gave [the baseline of 2026-12-27](performance.md#baseline-2026-12-27).
+The round as a whole, the six changes with the route heap's lookup only, full benchmark next to main 42266ec7 (main, the changes, the changes, main): `replays` 106,546 and 111,118 to 116,420 and 116,868 steps a second (+7.2% between the means), `allCases` 104,581 and 105,324 to 114,493 and 113,682 (+8.7%), about 7.6 to 7.0 KB a step. `allCasesFourThreads` was run six times each: 441,226, 430,055, 425,234, 428,250, 441,703 and 410,642 to 438,084, 434,270, 455,590, 445,337, 449,149 and 446,806 (+3.6% between the means). It gave [the baseline of 2026-12-27](#baseline-after-the-seventh-optimisations-2026-12-27).
 
 ## Baseline at 42266ec7 (2026-12-27)
 
@@ -53,7 +132,7 @@ Read as:
 
 - A real battle runs at about 114,000 steps a second on one thread, about 5,700 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 38 ms.
 - Four threads give 3.8 times one thread.
-- Against the baseline before (d7aaec93 on 674 battles of 16.635.3): `replays` 126,720 to 114,331 steps a second (-9.8%), `allCases` 122,274 to 112,656 (-7.9%), `allCasesFourThreads` 503,698 to 430,720 (-14.5%), and about 7.0 KB to about 7.5 KB allocated a step. The two ran different battles: the battle core no longer covers data version 16.635.3 and refuses all 674 of the earlier ones, and the battles of 17.456.261213 are about 9% longer. How much of the difference is the battles and how much is the code has not been measured.
+- Against the baseline before (d7aaec93 on 674 battles of 16.635.3): `replays` 126,720 to 114,331 steps a second (-9.8%), `allCases` 122,274 to 112,656 (-7.9%), `allCasesFourThreads` 503,698 to 430,720 (-14.5%), and about 7.0 KB to about 7.5 KB allocated a step. The two ran different battles: the battle core no longer covers data version 16.635.3 and refuses all 674 of the earlier ones, and the battles of 17.456.261213 are about 9% longer. How much of the difference is the battles, the code and the benchmark is in [the gap to the baseline of 2026-10-28](#the-gap-to-the-baseline-of-2026-10-28).
 
 Why not the reference battles of 17.456.261213: most of their replay cases are short setups of one mechanic written as replays, not whole battles, so `replays` on them runs faster than a real battle does (163,183 steps a second on the 350 replay cases of the same day).
 
