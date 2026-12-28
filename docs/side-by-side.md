@@ -24,9 +24,7 @@ These clips are for the eye. They are not how crforge's accuracy is measured.
 | Data version | 17.456.261213 |
 | What it shows | A unit keeps its target after the target is pulled away |
 
-<video src="https://github.com/user-attachments/assets/3f9f5853-1326-4d5d-8ae4-706fa9a6021d" controls width="100%"></video>
-
-If the video does not play here, [open it directly](https://github.com/user-attachments/assets/3f9f5853-1326-4d5d-8ae4-706fa9a6021d).
+https://github.com/user-attachments/assets/3f9f5853-1326-4d5d-8ae4-706fa9a6021d
 
 The Executioner briefly turns back near the right bridge, then carries on across it.
 
@@ -42,9 +40,7 @@ It depends a lot on timing. With the plays a few ticks off, he walks straight ov
 | Data version | 17.456.261213 |
 | What it shows | A unit keeps the route it planned after it is pulled off it |
 
-<video src="https://github.com/user-attachments/assets/a8f96276-289d-4e2c-84eb-1a92ffff5b8e" controls width="100%"></video>
-
-If the video does not play here, [open it directly](https://github.com/user-attachments/assets/a8f96276-289d-4e2c-84eb-1a92ffff5b8e).
+https://github.com/user-attachments/assets/a8f96276-289d-4e2c-84eb-1a92ffff5b8e
 
 After each of two Tornado pulls the Valkyrie walks back up towards her own tower before she takes the left bridge.
 

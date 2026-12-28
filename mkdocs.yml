@@ -9,9 +9,14 @@ repo_name: voonhous/crforge
 copyright: crforge is an independent fan project, not affiliated with, endorsed by, or associated with Supercell. Clash Royale is a trademark of Supercell Oy.
 
 docs_dir: docs
-# The pinned build dependencies sit beside the pages but are not a page of the site.
+# The pinned build dependencies and the build's hook sit beside the pages but are not pages of the site.
 exclude_docs: |
   requirements.txt
+  hooks.py
+
+# docs/hooks.py plays a video attachment whose link stands alone on a line, as GitHub does in its file view.
+hooks:
+  - docs/hooks.py
 
 theme:
   name: material
