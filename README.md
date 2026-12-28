@@ -42,6 +42,8 @@ The full match of the animation above: the replay viewer plays the simulated bat
 
 https://github.com/user-attachments/assets/83b3e12e-3aa6-45c2-ab4b-3997bd8bfcd6
 
+More recordings of the game beside crforge, each one a moment that looked odd to the player who recorded it: [Side by side with the game](docs/side-by-side.md).
+
 ## Goal
 
 crforge aims to be that simulator for AI and ML research on Clash Royale: an open, deterministic and accurate 1v1 battle engine, with evolutions, heroes and champions in scope. Accuracy is measured, not assumed: every recorded reference battle is either matched tick for tick, or its first divergence or refusal is recorded. On top of the battle core sits a reinforcement learning environment, which also labels recorded replays for learning from them ([docs/environment.md](docs/environment.md)).
@@ -165,6 +167,7 @@ The docs are also published as a site: [voonhous.github.io/crforge](https://voon
 
 | Document                                                     | Description                                                          |
 |--------------------------------------------------------------|----------------------------------------------------------------------|
+| [Side by Side with the Game](docs/side-by-side.md)           | Recordings of the game beside crforge playing the same cards         |
 | [Architecture](docs/architecture.md)                         | Modules, packages, the 50 ms step and the debug visualizer           |
 | [The Battle Core](docs/battle-core.md)                       | The step, the entity tick and what is covered                        |
 | [Battle Core Assumptions](docs/battle-core-assumptions.md)   | The supplied answers the battle core carries                         |
