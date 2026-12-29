@@ -4,7 +4,7 @@
  "executed_ticks": 2429,
  "observations": 2430,
  "trace_sha256": "5cafd97eddd0ff2d08106f07af8ab74fe7b2010ed7ba0d0e31126b85c4c8a6b5",
- "scenario_sha256": "78c231e29e29b898646775a87d7d8ea5928b7cfa3c3fbfd729ab9a30ff2bbdaa",
+ "scenario_sha256": "b455bfbfeee1c62d019a991b1fc74052121a21cedb30fa0fd197c4ff3271f43c",
  "termination": {
   "reason": "battle_stopped",
   "tick": 2429

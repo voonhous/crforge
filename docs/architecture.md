@@ -346,7 +346,7 @@ The command type numbers are the tables' data version's (`org.crforge.core.battl
 | 14.593.1 | 124 | 178 | none |
 | 16.402.18 | 153 | 189 | none |
 | 16.635.8 | 153 | 189 | none |
-| 17.456.261212, 17.456.261213 | 153 | 189 | 15 |
+| 17.456.261212, 17.456.261213, 17.456.270104 | 153 | 189 | 15 |
 
 The numbers are the client's: 16.402.18's hold for every data version of client 16.402.17, and clients 16.635.1 and 16.635.13 build a play for 153 and an ability command for 189 as 16.402.17 does, 16.635.3's numbers, which hold for every data version of client 16.635.13. In both, 124 and 178 are refused. Client 17.456.261206 numbers a play and an ability command as 16.635.13 does, and gives 15 to a best-of Duel's deck pick, whose field `didx` is the index of the deck picked, established by Duels recorded on 17.456.261213; a deck pick is read in a best-of Duel only. A version whose command types are not established has every command refused rather than read by another version's numbers.
 
@@ -424,12 +424,12 @@ At startup the launcher prints:
 - its battle header: the game mode and location, both decks by card name, the end tick, the command count by type
 - either what the mapping read or every reason the replay is refused
 
-For the example replay (`examples/17.456.261213/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 17.456.261213:
+For the example replay (`examples/17.456.270104/battles/scripted_ladder/scenario.json`, whose capture block names no capture time) on the tables of 17.456.270104:
 
 ```
-replay: /home/me/crforge/examples/17.456.261213/battles/scripted_ladder/scenario.json
-  recorded on: client 17.456.261206, data version 17.456.261213 (content sha 666a01abe1ec55d734922c52b5b585480b37aa38)
-  data version: 17.456.261213 (content sha 666a01abe1ec55d734922c52b5b585480b37aa38), named by the replay
+replay: /home/me/crforge/examples/17.456.270104/battles/scripted_ladder/scenario.json
+  recorded on: client 17.456.261206, data version 17.456.270104 (content sha fad12c99f05520f6d83226b7072fcc37ab921c85)
+  data version: 17.456.270104 (content sha fad12c99f05520f6d83226b7072fcc37ab921c85), named by the replay
   game mode: Ladder, location FirstMatch
   side 0 deck (red, top): LavaHound, MegaMinion, SkeletonArmy, Lightning, Minions, Tombstone, Arrows, Miner
   side 1 deck (blue, bottom): MegaKnight, ElectroGiant, Assassin, SkeletonWarriors, Tombstone, DarkWitch, SkeletonArmy, RamRider
