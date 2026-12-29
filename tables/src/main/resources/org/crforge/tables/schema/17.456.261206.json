@@ -1577,6 +1577,7 @@
    "logic.data.actions.LogicActionAddGameObjectToContextListData",
    "logic.data.actions.LogicActionAeoRunActionAtAliveTimerData",
    "logic.data.actions.LogicActionAirToGroundData",
+   "logic.data.actions.LogicActionArcPullToPositionData",
    "logic.data.actions.LogicActionAreaPushbackData",
    "logic.data.actions.LogicActionAttackChainData",
    "logic.data.actions.LogicActionBarbBarrelHeroReRollData",
@@ -3819,6 +3820,19 @@
     "ActionOnLanding": "logic.data.LogicActionData",
     "ActionOnLandingEnd": "logic.data.LogicActionData",
     "ActionOnGround": "logic.data.LogicActionData"
+   }
+  },
+  "logic.data.actions.LogicActionArcPullToPositionData": {
+   "parent": "logic.data.LogicActionData",
+   "key": "ClassType",
+   "classtype": "ActionArcPullToPosition",
+   "tables": [
+    -1
+   ],
+   "refs": {
+    "OnPullStartAction": "logic.data.LogicActionData",
+    "OnLandingAction": "logic.data.LogicActionData",
+    "OnPullInterruptedAction": "logic.data.LogicActionData"
    }
   },
   "logic.data.actions.LogicActionAreaPushbackData": {
@@ -9341,6 +9355,42 @@
     "IconExportName": "string",
     "ConstraintCardCount": "int",
     "AwardBadge": "string"
+   }
+  },
+  "logic.data.actions.LogicActionArcPullToPositionData": {
+   "133": {
+    "TimeExpression": "string",
+    "XPositionExpression": "string",
+    "YPositionExpression": "string",
+    "DestinationMode": "string",
+    "LandingSpread": "string",
+    "SpreadRadiusExpression": "string",
+    "SpreadAngleShift": "int",
+    "TargetListKey": "string",
+    "PeakHeight": "int",
+    "PeakHeightCap": "int",
+    "FacePullDirection": "bool",
+    "AvoidWaterOnLanding": "bool",
+    "AvoidBlockedTilesOnLanding": "bool",
+    "RequirePositionLock": "bool",
+    "DisablePhysicalInteractions": "bool",
+    "OnPullStartAction": "string",
+    "OnLandingAction": "string",
+    "OnPullInterruptedAction": "string",
+    "Singleton": "bool",
+    "ActionDelay": "int",
+    "NextAction": "string",
+    "NextActionWait": "bool",
+    "AbortIfInstigatorDies": "bool",
+    "GameTagsToSet": "string",
+    "ExecuteIfTrue": "string",
+    "ForceStopIfTrue": "string",
+    "ActionPausedIfTrue": "string",
+    "AIStateName": "string",
+    "UpdatePhase": "string",
+    "Tid": "string",
+    "IconSwf": "string",
+    "IconExportName": "string"
    }
   },
   "logic.data.actions.LogicActionAreaPushbackData": {
