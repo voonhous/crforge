@@ -25,7 +25,7 @@ This plays one of the [example battles](https://github.com/voonhous/crforge/blob
 
 ```java
 GameTables tables = GameTables.loadConfigured(); // or GameTables.load(folder)
-Path folder = Path.of("examples/17.456.261213/battles/scripted_ladder");
+Path folder = Path.of("examples/17.456.270104/battles/scripted_ladder");
 ObjectMapper mapper = new ObjectMapper();
 JsonNode scenario = mapper.readTree(folder.resolve("scenario.json").toFile());
 int ticks =

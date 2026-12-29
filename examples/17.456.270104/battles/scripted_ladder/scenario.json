@@ -627,7 +627,7 @@
   "srs" : [ ],
   "capture" : {
     "client_version" : "17.456.261206",
-    "content_version" : "17.456.261213",
-    "content_sha" : "666a01abe1ec55d734922c52b5b585480b37aa38"
+    "content_version" : "17.456.270104",
+    "content_sha" : "fad12c99f05520f6d83226b7072fcc37ab921c85"
   }
 }
