@@ -24,7 +24,7 @@ Three workloads:
 - `allCases`: every case, replays and generated cases, on one thread. The generated cases are mostly short, targeted battles. They run in the listing's order.
 - `allCasesFourThreads`: every case on four threads: battles side by side. Each thread plays the whole list, starting a quarter of the list after the thread before it and going around its end, so the threads do not all run the same battle at once. Four threads leave a shared machine room for its other work. More threads give at most proportionally more, as each thread shares the memory bandwidth and the garbage collector with the others (each step allocates).
 
-Each workload runs in 3 fresh JVMs (forks), with JMH's allocation profiler (`-prof gc`). A fork runs every case once while it loads, then 1 warm-up iteration (one pass, or as many as fit in 6 seconds) and 3 measured iterations (one pass each, or as many as fit in 2 seconds). How long a run takes depends on the list: about 18 minutes for the 674 battles of the current baseline, about 2 minutes for the example battles. The results are also written to `conformance/build/jmh/results.json`.
+Each workload runs in 3 fresh JVMs (forks), with JMH's allocation profiler (`-prof gc`). A fork runs every case once while it loads, then 1 warm-up iteration (one pass, or as many as fit in 6 seconds) and 3 measured iterations (one pass each, or as many as fit in 2 seconds). How long a run takes depends on the list: about 17 minutes for the 674 battles of the current baseline, about 2 minutes for the example battles. The results are also written to `conformance/build/jmh/results.json`.
 
 `--args` replaces the default options with JMH's own, for example `--args="TickBenchmark.replays -f 1 -prof gc"`. The four-thread workload needs `-si false` among them, which the default options have. Without it JMH lets a thread run further passes while it waits for the others and leaves them out of the measured time, but the steps counter would count them, so the benchmark refuses to run.
 
@@ -107,53 +107,52 @@ The flame graphs on these pages are the same graphs rooted at `Battle.step`, as 
 
 The baseline to measure the next change against:
 
-- Source `main` 74816ca1 (#1044), after [the eighth optimisations](performance-history.md#the-eighth-optimisations-2026-12-31).
+- Source `main` 8819cf95 (#1046), after [the ninth optimisations](performance-history.md#the-ninth-optimisations-2026-12-31).
 - Data version 17.456.261213. The workload is the one of [the baseline of 2026-12-28](performance-history.md#baseline-with-whole-passes-2026-12-28): 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](#a-data-version-without-references)). The battle core refuses none of them. All are replays, so `allCases` runs the same battles as `replays`, in the same order.
 - Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
-- JMH defaults as above, run twice, about 18 minutes a run, between two runs of `main` before the change (133d13b0). Score and error as JMH prints them.
-- The machine was in use. The load average over one minute was 3.5 to 15.4 in the first run (6.4 on average) and 2.1 to 6.4 in the second (4.3 on average), the benchmark's own threads included.
+- JMH defaults as above, run twice, about 17 minutes a run, with a run of the commit before #1046 (ed6ed9a1) between the two. Score and error as JMH prints them.
+- The machine was in use. The load average over one minute was 2.6 to 7.6 in the first run (4.5 on average) and 2.7 to 8.7 in the second (4.8 on average), the benchmark's own threads included.
 
 A pass is 2,967,413 steps, and every measured iteration ran one pass on each thread. The bytes a step are the bytes of a pass divided by those steps:
 
 | Workload | Threads | Run | ticks/s | passes/s | Allocated per pass | Allocated per tick |
 |----------|---------|-----|---------|----------|--------------------|--------------------|
-| `replays` | 1 | first | 132,897 +- 6,835 | 0.0448 +- 0.0023 | 21.0 GB | about 7.1 KB |
-| `replays` | 1 | second | 133,358 +- 3,116 | 0.0449 +- 0.0011 | 20.9 GB | about 7.0 KB |
-| `allCases` | 1 | first | 133,250 +- 4,834 | 0.0449 +- 0.0016 | 21.2 GB | about 7.1 KB |
-| `allCases` | 1 | second | 137,927 +- 1,220 | 0.0465 +- 0.0004 | 21.0 GB | about 7.1 KB |
-| `allCasesFourThreads` | 4 | first | 507,296 +- 14,165 | 0.1710 +- 0.0048 | 21.5 GB | about 7.2 KB |
-| `allCasesFourThreads` | 4 | second | 530,345 +- 7,524 | 0.1787 +- 0.0025 | 21.0 GB | about 7.1 KB |
+| `replays` | 1 | first | 138,082 +- 3,567 | 0.0465 +- 0.0012 | 21.4 GB | about 7.2 KB |
+| `replays` | 1 | second | 142,894 +- 1,718 | 0.0482 +- 0.0006 | 21.0 GB | about 7.1 KB |
+| `allCases` | 1 | first | 138,898 +- 6,910 | 0.0468 +- 0.0023 | 21.0 GB | about 7.1 KB |
+| `allCases` | 1 | second | 142,074 +- 2,670 | 0.0479 +- 0.0009 | 21.0 GB | about 7.1 KB |
+| `allCasesFourThreads` | 4 | first | 552,340 +- 6,979 | 0.1861 +- 0.0024 | 21.0 GB | about 7.1 KB |
+| `allCasesFourThreads` | 4 | second | 546,308 +- 12,127 | 0.1841 +- 0.0041 | 21.1 GB | about 7.1 KB |
 
 Read as:
 
-- A real battle runs at about 134,000 steps a second on one thread (the mean of the four runs on one thread), about 6,700 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 33 ms.
+- A real battle runs at about 140,000 steps a second on one thread (the mean of the four runs on one thread), about 7,000 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 31 ms.
 - Four threads give 3.9 times one thread.
-- Against `main` before the change in the runs next to these (one before the two runs, one after): `replays` 115,570 to 133,127 steps a second (+15.2%, the means of two runs each), `allCases` 114,934 to 135,589 (+18.0%), `allCasesFourThreads` 449,234 to 518,821 (+15.5%). The bytes allocated a step did not change.
-- `replays` and `allCases` do the same work here, so the difference between them is noise: 132,897 to 137,927 steps a second over the four runs. That is why a change is measured next to its base and not against a number on this page.
+- Against the commit before #1046 in the run between these two: `replays` 133,302 to 140,488 steps a second (+5.4%, one run against the mean of two), `allCases` 132,055 to 140,486 (+6.4%), `allCasesFourThreads` 522,715 to 549,324 (+5.1%). The run in between had more other work beside it (load average 6.7 on average, up to 16.4), so these read a little high: the interleaved rounds of [the ninth optimisations](performance-history.md#the-ninth-optimisations-2026-12-31) gave +3.5% (standard error 1.5). The bytes allocated a step did not change.
+- `replays` and `allCases` do the same work here, so the difference between them is noise: 138,082 to 142,894 steps a second over the four runs. That is why a change is measured next to its base and not against a number on this page.
 - Figures from before 2026-12-28 timed part of each list and are not comparable with these ([the gap to the baseline of 2026-10-28](performance-history.md#the-gap-to-the-baseline-of-2026-10-28)).
-- Since this baseline the spatial index fills its buckets only for a query that walks them ([the ninth optimisations](performance-history.md#the-ninth-optimisations-2026-12-31)): +3.5% (standard error 1.5) next to its base. The figures above were not taken again.
 
-What the profile of the replays shows at this baseline (async-profiler, as above, 67,137 CPU samples inside the steps, load average 2.7 to 7.3 during the run), beside a profile of `main` before the change taken the same day (133d13b0, 77,218 samples for the same passes, load average 4.6 to 8.1):
+What the profile of the replays shows at this baseline (async-profiler, as above, 67,235 CPU samples inside the steps, load average 3.5 to 5.3 during the run), beside the profile of [the baseline after the eighth optimisations](performance-history.md#baseline-after-the-eighth-optimisations-2026-12-31), taken the same day (74816ca1, 67,137 samples):
 
-| Share of step time | At 133d13b0 | Where |
+| Share of step time | At 74816ca1 | Where |
 |--------------------|-------------|-------|
-| 32% | 39% | choosing targets (`TargetingVisit.reselect` 27%, before 34%); the six towers alone 9%, before 12% |
-| 12% | 23% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own work 7%, now a scan of the entities, before 17%, the walk over the buckets |
-| 25% | 22% | preparing routes (`RoutePreparation`): the route search 17%, the scan for the cell to walk to (`ReferenceEndpoint`) 7% |
-| 10% | 10% | following routes |
-| 9% | 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 4%; the building footprints drawn 2% |
-| 3% | 3% | the holder's cleanup |
-| 2% | 2% | the commands, most of it card plays |
-| 1.6% | 1.5% | action rows built per target of an area hit (`ActionRows.build`) |
-| 1.5% | 1.4% | the `WaitToActivate` action's expression, evaluated every step |
+| 33% | 32% | choosing targets (`TargetingVisit.reselect` 28%, before 27%); the six towers alone 9%, as before |
+| 12% | 12% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its scan of the entities |
+| 26% | 25% | preparing routes (`RoutePreparation`): the route search 17%, the scan for the cell to walk to (`ReferenceEndpoint`) 8% |
+| 11% | 10% | following routes |
+| 6% | 9% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 0.8%, before 4.1%; the building footprints drawn 2% |
+| 0.1% | 1.2% | the spatial index emptied at the end of the step (`SpatialIndex.clear`) |
+| 3.5% | 3% | the holder's cleanup |
+| 3% | 2% | the commands, most of it card plays |
+| 1.8% | 1.6% | action rows built per target of an area hit (`ActionRows.build`) |
+| 1.6% | 1.5% | the `WaitToActivate` action's expression, evaluated every step |
 
-Only the query was changed. The other parts take the same time as before and show a larger share because the step as a whole takes less: 67,137 samples against 77,218 for the same passes. Of the bytes allocated, `SpatialIndex.query`'s result lists are 17%, as before.
+Only the index's rebuild and its emptying were changed. The two profiles hold about as many samples although the change is faster by its timing: the samples of one profile run move by some percent with what else the machine does, so the shares of the named parts are what to read here, not a speed from the totals. Of the bytes allocated, `SpatialIndex.query`'s result lists are about 17%, as before.
 
 The flame graphs of `Battle.step`, as pages to hover and search (GitHub shows a page's source: download it and open it in a browser):
 
-- [CPU at this baseline](assets/performance-2026-12-31-cpu.html)
-- [Allocation at this baseline](assets/performance-2026-12-31-alloc.html)
-- [CPU at 133d13b0, before the change](assets/performance-133d13b0-cpu.html)
+- [CPU at this baseline](assets/performance-8819cf95-cpu.html)
+- [Allocation at this baseline](assets/performance-8819cf95-alloc.html)
 
 Earlier baselines and each round of optimisations, with the numbers before and after, are in [Performance history](performance-history.md). What a coverage score costs, and how to profile it, is in the conformance module's [README](https://github.com/voonhous/crforge/blob/main/conformance/README.md#what-a-score-costs).
 

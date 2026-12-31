@@ -45,9 +45,60 @@ Against main ed6ed9a1, played as in the eighth optimisations: all 674 battles in
 - The gain is a little over twice its standard error, the rule a change is kept by. The machine was in use, and round 3 fell while other work ran.
 - In a profile of the change, `SpatialIndex.rebuild` is 0.8% of the step time (before 4.1%) and `clear` 0.1% (before 1.2%); filling the buckets when a query walks them is 0.1%.
 - The bytes allocated a step did not change (about 7.1 KB).
-- The full benchmark was not run again: [the baseline of 2026-12-31](performance.md#baseline-2026-12-31) stands, taken before this change.
+- The full benchmark, run after the merge with a run of the commit before it in between (the change, before, the change): `replays` 133,302 to 138,082 and 142,894 steps a second (+5.4% to their mean), `allCases` 132,055 to 138,898 and 142,074 (+6.4%), `allCasesFourThreads` 522,715 to 552,340 and 546,308 (+5.1%). The run in between had more other work beside it (load average 6.7 on average, against 4.5 and 4.8), so the rounds above are the measure of the gain. It gave [the current baseline](performance.md#baseline-2026-12-31).
 
 Left out, measured in the same rounds: writing the crown towers last within the scan, where the answer's crown towers are today taken out of the finished list and added again (`moveKingsLast`, 1.4% of the step time). It gave +0.4% (standard error 1.0), and in the profile the work only moved into the scan (`SpatialIndex.query` 11.9% to 11.5%).
+
+## Baseline after the eighth optimisations (2026-12-31)
+
+The baseline between the eighth and [the ninth optimisations](#the-ninth-optimisations-2026-12-31):
+
+- Source `main` 74816ca1 (#1044), after [the eighth optimisations](#the-eighth-optimisations-2026-12-31).
+- Data version 17.456.261213. The workload is the one of [the baseline of 2026-12-28](#baseline-with-whole-passes-2026-12-28): 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)). The battle core refuses none of them. All are replays, so `allCases` runs the same battles as `replays`, in the same order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults, run twice, about 18 minutes a run, between two runs of `main` before the change (133d13b0). Score and error as JMH prints them.
+- The machine was in use. The load average over one minute was 3.5 to 15.4 in the first run (6.4 on average) and 2.1 to 6.4 in the second (4.3 on average), the benchmark's own threads included.
+
+A pass is 2,967,413 steps, and every measured iteration ran one pass on each thread. The bytes a step are the bytes of a pass divided by those steps:
+
+| Workload | Threads | Run | ticks/s | passes/s | Allocated per pass | Allocated per tick |
+|----------|---------|-----|---------|----------|--------------------|--------------------|
+| `replays` | 1 | first | 132,897 +- 6,835 | 0.0448 +- 0.0023 | 21.0 GB | about 7.1 KB |
+| `replays` | 1 | second | 133,358 +- 3,116 | 0.0449 +- 0.0011 | 20.9 GB | about 7.0 KB |
+| `allCases` | 1 | first | 133,250 +- 4,834 | 0.0449 +- 0.0016 | 21.2 GB | about 7.1 KB |
+| `allCases` | 1 | second | 137,927 +- 1,220 | 0.0465 +- 0.0004 | 21.0 GB | about 7.1 KB |
+| `allCasesFourThreads` | 4 | first | 507,296 +- 14,165 | 0.1710 +- 0.0048 | 21.5 GB | about 7.2 KB |
+| `allCasesFourThreads` | 4 | second | 530,345 +- 7,524 | 0.1787 +- 0.0025 | 21.0 GB | about 7.1 KB |
+
+Read as:
+
+- A real battle runs at about 134,000 steps a second on one thread (the mean of the four runs on one thread), about 6,700 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 33 ms.
+- Four threads give 3.9 times one thread.
+- Against `main` before the change in the runs next to these (one before the two runs, one after): `replays` 115,570 to 133,127 steps a second (+15.2%, the means of two runs each), `allCases` 114,934 to 135,589 (+18.0%), `allCasesFourThreads` 449,234 to 518,821 (+15.5%). The bytes allocated a step did not change.
+- `replays` and `allCases` do the same work here, so the difference between them is noise: 132,897 to 137,927 steps a second over the four runs. That is why a change is measured next to its base and not against a number on this page.
+- Figures from before 2026-12-28 timed part of each list and are not comparable with these ([the gap to the baseline of 2026-10-28](#the-gap-to-the-baseline-of-2026-10-28)).
+
+What the profile of the replays shows at this baseline (async-profiler, 67,137 CPU samples inside the steps, load average 2.7 to 7.3 during the run), beside a profile of `main` before the change taken the same day (133d13b0, 77,218 samples for the same passes, load average 4.6 to 8.1):
+
+| Share of step time | At 133d13b0 | Where |
+|--------------------|-------------|-------|
+| 32% | 39% | choosing targets (`TargetingVisit.reselect` 27%, before 34%); the six towers alone 9%, before 12% |
+| 12% | 23% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own work 7%, now a scan of the entities, before 17%, the walk over the buckets |
+| 25% | 22% | preparing routes (`RoutePreparation`): the route search 17%, the scan for the cell to walk to (`ReferenceEndpoint`) 7% |
+| 10% | 10% | following routes |
+| 9% | 8% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 4%; the building footprints drawn 2% |
+| 3% | 3% | the holder's cleanup |
+| 2% | 2% | the commands, most of it card plays |
+| 1.6% | 1.5% | action rows built per target of an area hit (`ActionRows.build`) |
+| 1.5% | 1.4% | the `WaitToActivate` action's expression, evaluated every step |
+
+Only the query was changed. The other parts take the same time as before and show a larger share because the step as a whole takes less: 67,137 samples against 77,218 for the same passes. Of the bytes allocated, `SpatialIndex.query`'s result lists are 17%, as before.
+
+The flame graphs of `Battle.step`, as pages to hover and search (GitHub shows a page's source: download it and open it in a browser):
+
+- [CPU at this baseline](assets/performance-2026-12-31-cpu.html)
+- [Allocation at this baseline](assets/performance-2026-12-31-alloc.html)
+- [CPU at 133d13b0, before the change](assets/performance-133d13b0-cpu.html)
 
 ## The eighth optimisations (2026-12-31)
 
@@ -91,7 +142,7 @@ Against main 133d13b0: both builds played all 674 battles in a fresh JVM, one wa
 
 The bytes allocated a step did not change (about 7.1 KB): the answer is the same list, made the same way.
 
-The full benchmark next to main 133d13b0 (main, the change, the change, main): `replays` 118,610 and 112,530 to 132,897 and 133,358 steps a second (+15.2% between the means), `allCases` 116,836 and 113,033 to 133,250 and 137,927 (+18.0%), `allCasesFourThreads` 451,412 and 447,057 to 507,296 and 530,345 (+15.5%). It gave [the current baseline](performance.md#baseline-2026-12-31), which also holds the profile before and after with its flame graphs.
+The full benchmark next to main 133d13b0 (main, the change, the change, main): `replays` 118,610 and 112,530 to 132,897 and 133,358 steps a second (+15.2% between the means), `allCases` 116,836 and 113,033 to 133,250 and 137,927 (+18.0%), `allCasesFourThreads` 451,412 and 447,057 to 507,296 and 530,345 (+15.5%). It gave [the baseline after the eighth optimisations](#baseline-after-the-eighth-optimisations-2026-12-31), which also holds the profile before and after with its flame graphs.
 
 ## Baseline with whole passes (2026-12-28)
 
