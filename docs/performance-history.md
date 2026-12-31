@@ -8,6 +8,47 @@ The battle core's earlier baselines and each round of optimisations, newest firs
 
 Since [the baseline of 2026-12-28](#baseline-with-whole-passes-2026-12-28) the benchmark times whole passes over the list. The benchmark's figures in the sections below that one were taken before, when one operation was one battle and a fork timed only some hundred battles of a long list, the same ones in every fork. They are not comparable with the figures taken since ([why](#the-gap-to-the-baseline-of-2026-10-28)).
 
+## The ninth optimisations (2026-12-31)
+
+One change, to what [the eighth optimisations](#the-eighth-optimisations-2026-12-31) left behind: the spatial index's buckets were still filled at the start of every step and emptied at its end, 5% of the step time (`SpatialIndex.rebuild` 4.1%, `clear` 1.2%), though the circle and box query no longer reads them.
+
+Only the centre, box, segment and list queries walk the buckets, and few steps ask one. Counted on all 674 battles of 17.456.261213:
+
+| | |
+|---|---|
+| Steps | 2,967,413 |
+| Steps with a query that walks the buckets | 29,482 (0.99%) |
+| Battles with such a step | 130 of 674 |
+| Entities in the index on such a step, on average | 12.5 |
+
+The buckets are now filled late:
+
+- Putting an entity in the index notes its slot and its bucket columns and rows, as before, and no longer writes the slot into each bucket.
+- The first query of a step that walks the buckets fills them from those notes: each slot in turn, into the buckets of its columns and rows. That is the order in which the entities were put in, so a bucket holds what it held before, in the same order.
+- An entity put in a second time fills the buckets first and then goes into the buckets of where it stands now, as before. From a fill on, an entity put in goes into its buckets at once.
+- A step whose buckets were never filled has none to empty.
+
+It was held to the observations of all 674 battles hashing byte-identical to main's, to every reference battle of 17.456.261212, 17.456.261213 and 17.456.270104, and to the unit tests. Three new tests hold the buckets filled late to buckets that took each entity as it was put in, for each query that walks them.
+
+Against main ed6ed9a1, played as in the eighth optimisations: all 674 battles in a fresh JVM per build, one warm-up pass and two measured passes, six rounds with the builds interleaved:
+
+| Round | main ed6ed9a1 (ticks/s) | The change | Gain |
+|-------|-------------------------|------------|------|
+| 1 | 134,326 | 139,166 | +3.6% |
+| 2 | 134,070 | 139,039 | +3.7% |
+| 3 | 131,938 | 127,448 | -3.4% |
+| 4 | 130,174 | 137,677 | +5.8% |
+| 5 | 128,982 | 134,748 | +4.5% |
+| 6 | 125,298 | 133,704 | +6.7% |
+| Mean | 130,798 | 135,297 | +3.5% (1.5) |
+
+- The gain is a little over twice its standard error, the rule a change is kept by. The machine was in use, and round 3 fell while other work ran.
+- In a profile of the change, `SpatialIndex.rebuild` is 0.8% of the step time (before 4.1%) and `clear` 0.1% (before 1.2%); filling the buckets when a query walks them is 0.1%.
+- The bytes allocated a step did not change (about 7.1 KB).
+- The full benchmark was not run again: [the baseline of 2026-12-31](performance.md#baseline-2026-12-31) stands, taken before this change.
+
+Left out, measured in the same rounds: writing the crown towers last within the scan, where the answer's crown towers are today taken out of the finished list and added again (`moveKingsLast`, 1.4% of the step time). It gave +0.4% (standard error 1.0), and in the profile the work only moved into the scan (`SpatialIndex.query` 11.9% to 11.5%).
+
 ## The eighth optimisations (2026-12-31)
 
 One change, to the largest single cost in the profile: `SpatialIndex.query`, 23% of the step time at `main` 133d13b0, 17% of it the walk over the buckets itself (#1044).

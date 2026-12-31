@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 import org.crforge.core.pathfinding.GridEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -488,11 +489,59 @@ class SpatialIndexTest {
     assertThat(tested).containsExactly("corner_1", "corner_2", "corner_2", "corner_2", "corner_2");
   }
 
+  /** Random entities on and around an arena, as varied as a query's tests tell them apart. */
+  private static List<GridEntity> randomEntities(
+      Random random, int count, int unitsWide, int unitsHigh) {
+    List<GridEntity> entities = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      GridEntity e = new GridEntity();
+      e.setId(i + 1);
+      e.setSide(random.nextInt(8) == 0 ? SpatialIndex.NEUTRAL_SIDE : random.nextInt(2));
+      e.setType(random.nextInt(4) == 0 ? 3 : 5);
+      // Some stand past the arena's edges, wholly or in part.
+      e.setX(random.nextInt(unitsWide + 6000) - 3000);
+      e.setY(random.nextInt(unitsHigh + 6000) - 3000);
+      e.setCollisionRadius(
+          switch (random.nextInt(6)) {
+            case 0 -> 0;
+            case 1 -> 1000 + random.nextInt(1500);
+            default -> 1 + random.nextInt(900);
+          });
+      e.setMovementActive(random.nextBoolean());
+      e.setCrownTower(random.nextInt(5) == 0);
+      e.setBuilding(random.nextInt(3) == 0);
+      entities.add(e);
+    }
+    return entities;
+  }
+
+  /** Moves every entity a little, as the entities move after the index is built within a step. */
+  private static void move(Random random, List<GridEntity> entities) {
+    for (GridEntity e : entities) {
+      e.setX(e.getX() + random.nextInt(401) - 200);
+      e.setY(e.getY() + random.nextInt(401) - 200);
+    }
+  }
+
+  /**
+   * An index whose buckets take each entity as it is put in: a query that walks the buckets is
+   * asked of the empty index first, after which the buckets are kept filled until the next clear.
+   */
+  private static SpatialIndex filledAsPutIn(
+      int cellsWide, int cellsHigh, List<GridEntity> entities) {
+    SpatialIndex index = new SpatialIndex(cellsWide, cellsHigh);
+    index.release(index.listQuery(false));
+    for (GridEntity entity : entities) {
+      index.insert(entity);
+    }
+    return index;
+  }
+
   /**
    * A query answers from the entities by slot while each was put in once, and from the walk over
    * the buckets once one was put in twice. Putting an entity in again where it stands adds nothing
    * to an answer, so the two indexes below must answer every query alike: the same entities in the
-   * same order.
+   * same order. The second one's buckets took each entity as it was put in.
    */
   @Test
   @DisplayName("a query answers the same list in the same order with and without the bucket walk")
@@ -505,37 +554,13 @@ class SpatialIndexTest {
       int unitsWide = cellsWide * 500;
       int unitsHigh = cellsHigh * 500;
       for (int round = 0; round < 300; round++) {
-        List<GridEntity> entities = new ArrayList<>();
         int count = 1 + random.nextInt(round % 10 == 0 ? 90 : 24);
-        for (int i = 0; i < count; i++) {
-          GridEntity e = new GridEntity();
-          e.setId(i + 1);
-          e.setSide(random.nextInt(8) == 0 ? SpatialIndex.NEUTRAL_SIDE : random.nextInt(2));
-          e.setType(random.nextInt(4) == 0 ? 3 : 5);
-          // Some stand past the arena's edges, wholly or in part.
-          e.setX(random.nextInt(unitsWide + 6000) - 3000);
-          e.setY(random.nextInt(unitsHigh + 6000) - 3000);
-          e.setCollisionRadius(
-              switch (random.nextInt(6)) {
-                case 0 -> 0;
-                case 1 -> 1000 + random.nextInt(1500);
-                default -> 1 + random.nextInt(900);
-              });
-          e.setMovementActive(random.nextBoolean());
-          e.setCrownTower(random.nextInt(5) == 0);
-          e.setBuilding(random.nextInt(3) == 0);
-          entities.add(e);
-        }
+        List<GridEntity> entities = randomEntities(random, count, unitsWide, unitsHigh);
         SpatialIndex bySlot = new SpatialIndex(cellsWide, cellsHigh);
         bySlot.rebuild(entities);
-        SpatialIndex byBucket = new SpatialIndex(cellsWide, cellsHigh);
-        byBucket.rebuild(entities);
+        SpatialIndex byBucket = filledAsPutIn(cellsWide, cellsHigh, entities);
         byBucket.insert(entities.get(random.nextInt(count)));
-        // The entities move after the index is built, as they do within a step.
-        for (GridEntity e : entities) {
-          e.setX(e.getX() + random.nextInt(401) - 200);
-          e.setY(e.getY() + random.nextInt(401) - 200);
-        }
+        move(random, entities);
         for (int q = 0; q < 40; q++) {
           SpatialQuery query =
               new SpatialQuery(
@@ -557,6 +582,131 @@ class SpatialIndexTest {
         }
       }
     }
+  }
+
+  /**
+   * A rebuild notes each entity's buckets and fills them only when a query walks them. The queries
+   * that walk must then find what they find in buckets that took each entity as it was put in: the
+   * same entities in the same order, from the first such query on and whichever comes first.
+   */
+  @Test
+  @DisplayName("the queries that walk the buckets answer alike on buckets filled late and at once")
+  void theWalkingQueriesAnswerAlikeOnBucketsFilledLate() {
+    Random random = new Random(20270101);
+    int unitsWide = ARENA_CELLS_WIDE * 500;
+    int unitsHigh = ARENA_CELLS_HIGH * 500;
+    for (int round = 0; round < 400; round++) {
+      int count = 1 + random.nextInt(round % 10 == 0 ? 90 : 24);
+      List<GridEntity> entities = randomEntities(random, count, unitsWide, unitsHigh);
+      SpatialIndex late = new SpatialIndex(ARENA_CELLS_WIDE, ARENA_CELLS_HIGH);
+      late.rebuild(entities);
+      SpatialIndex atOnce = filledAsPutIn(ARENA_CELLS_WIDE, ARENA_CELLS_HIGH, entities);
+      move(random, entities);
+      // Starting at another kind each round, so each kind is the first to walk in some rounds.
+      for (int q = 0; q < 12; q++) {
+        int x = random.nextInt(unitsWide + 4000) - 2000;
+        int y = random.nextInt(unitsHigh + 4000) - 2000;
+        int reach = random.nextInt(4) == 0 ? random.nextInt(900) : random.nextInt(9000);
+        Predicate<GridEntity> passes = e -> e.getId() % 3 != 0;
+        List<GridEntity> found;
+        List<GridEntity> expected;
+        switch ((round + q) % 4) {
+          case 0 -> {
+            found = late.centreQuery(x, y, reach, passes);
+            expected = atOnce.centreQuery(x, y, reach, passes);
+          }
+          case 1 -> {
+            int halfHeight = 1 + random.nextInt(5000);
+            found = late.boxQuery(x, y, reach, halfHeight, passes);
+            expected = atOnce.boxQuery(x, y, reach, halfHeight, passes);
+          }
+          case 2 -> {
+            int bx = random.nextInt(unitsWide);
+            int by = random.nextInt(unitsHigh);
+            found = late.segmentQuery(x, y, bx, by, reach / 4, passes);
+            expected = atOnce.segmentQuery(x, y, bx, by, reach / 4, passes);
+          }
+          default -> {
+            boolean kingsLast = random.nextBoolean();
+            found = late.listQuery(kingsLast);
+            expected = atOnce.listQuery(kingsLast);
+          }
+        }
+        assertThat(found)
+            .as("query %d of round %d over %d entities", q, round, count)
+            .containsExactlyElementsOf(expected);
+        if ((round + q) % 4 != 1) {
+          // The box query's answer is the caller's own list, not one of the pool's.
+          late.release(found);
+          atOnce.release(expected);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("an entity put in after a query walked the buckets is found by every kind of query")
+  void anEntityPutInAfterAWalkIsFound() {
+    // The first centre query fills the buckets from what the rebuild noted.
+    List<GridEntity> before = index.centreQuery(3500, 10_000, 4000, e -> true);
+    assertThat(before).containsExactly(princessTopLeft, unit);
+    index.release(before);
+
+    // A newcomer left of the unit and above it: its first bucket comes before both of theirs.
+    GridEntity newcomer = new GridEntity();
+    newcomer.setName("newcomer");
+    newcomer.setId(8);
+    newcomer.setSide(1);
+    newcomer.setX(1200);
+    newcomer.setY(8000);
+    newcomer.setCollisionRadius(400);
+    index.insert(newcomer);
+
+    List<GridEntity> centred = index.centreQuery(3500, 10_000, 4000, e -> true);
+    assertThat(centred).containsExactly(newcomer, princessTopLeft, unit);
+    index.release(centred);
+    List<GridEntity> circled = index.query(SpatialQuery.targetCandidates(3500, 10_000, 3000));
+    assertThat(circled).containsExactly(newcomer, princessTopLeft, unit);
+    index.release(circled);
+    assertThat(index.boxQuery(3500, 10_000, 4000, 4000, e -> true))
+        .containsExactly(newcomer, princessTopLeft, unit);
+  }
+
+  @Test
+  @DisplayName("an entity put in again after it moved is in the buckets of both places")
+  void anEntityPutInAgainAfterItMovedIsInBothPlaces() {
+    index.clear();
+    index.insert(unit);
+    index.insert(princessTopLeft);
+    // Far from where it was first put in: none of its first buckets is near.
+    unit.setX(12_000);
+    unit.setY(20_000);
+    index.insert(unit);
+
+    // Around where it stands now, by the walk over the buckets its second put-in filled.
+    List<GridEntity> circled = index.query(SpatialQuery.targetCandidates(12_000, 20_000, 300));
+    assertThat(circled).containsExactly(unit);
+    index.release(circled);
+    List<GridEntity> centred = index.centreQuery(12_000, 20_000, 300, e -> true);
+    assertThat(centred).containsExactly(unit);
+    index.release(centred);
+
+    // Its first buckets still hold it: a segment through them alone tests it, once.
+    List<String> tested = new ArrayList<>();
+    List<GridEntity> segment =
+        index.segmentQuery(
+            3500,
+            9800,
+            3500,
+            10_200,
+            100,
+            e -> {
+              tested.add(e.getName());
+              return false;
+            });
+    assertThat(segment).isEmpty();
+    assertThat(tested).containsExactly("owner");
+    index.release(segment);
   }
 
   @Test
