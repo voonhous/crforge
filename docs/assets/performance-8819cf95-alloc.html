@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<style>
+	:root      {--bg: #ffffff; --fg: #000000; --hl-bg: #ffffe0; --hl-border: #ffc000; --link: #0366d6; --legend-bg: #ffffe0; --legend-border: #666666}
+	:root.dark {--bg: #1e1e1e; --fg: #cccccc; --hl-bg: #3a3a00; --hl-border: #8a7000; --link: #58a6ff; --legend-bg: #333333; --legend-border: #888888}
+	body {margin: 0; padding: 10px 10px 22px 10px; background-color: var(--bg); color: var(--fg)}
+	h1 {margin: 5px 0 0 0; font-size: 18px; font-weight: normal; text-align: center}
+	header {margin: -22px 0 6px 0}
+	button {border: none; background: none; width: 24px; height: 24px; cursor: pointer; margin: 0; padding: 2px 0 0 0; text-align: center}
+	button:hover {background-color: var(--hl-bg); outline: 1px solid var(--hl-border); border-radius: 4px}
+	dl {margin: 0 4px 8px 4px}
+	dt {margin: 1px; padding: 2px 0; font-weight: bold}
+	dd {margin: 1px; padding: 2px 4px}
+	dl.frames {float: left; width: 160px}
+	dl.frames > dd {color: #000000}
+	dl.hotkeys {clear: left; border-top: 1px solid var(--legend-border)}
+	dl.hotkeys > dt {float: left; clear: left; width: 158px; margin-right: 4px; text-align: right}
+	dl.hotkeys > dd {float: left}
+	p {position: fixed; bottom: 0; margin: 0; padding: 2px 3px 2px 3px; outline: 1px solid var(--hl-border); display: none; overflow: hidden; white-space: nowrap; background-color: var(--hl-bg); color: var(--fg)}
+	a {color: var(--link)}
+	#legend {padding: 4px; border-radius: 4px; background: var(--legend-bg); border: 1px solid var(--legend-border); display: none}
+	#hl {position: absolute; display: none; overflow: hidden; white-space: nowrap; pointer-events: none; background-color: var(--hl-bg); outline: 1px solid var(--hl-border); height: 15px}
+	#hl span {padding: 0 3px 0 3px}
+	#status {left: 0}
+	#match {right: 0}
+	#reset {cursor: pointer}
+	#canvas {width: 100%; height: 400px}
+</style>
+<script>
+{
+	let theme;
+	try { theme = localStorage.getItem('flame-theme'); } catch (ignored) {}
+	if (theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) {
+		document.documentElement.classList.add('dark');
+	}
+}
+</script>
+</head>
+<body style='font: 12px Verdana, sans-serif'>
+<h1>Allocation: Battle.step at main 8819cf95 (2026-12-31)</h1>
+<header style='float: left'>
+<button id='inverted' title='Invert (I)'><svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 392 392'><path d='M196,36 L316,156 L76,156 Z' fill='#004d80'/><path d='M196,356 L76,236 L316,236 Z' fill='#004d80'/><path d='M196,54 L298,156 L94,156 Z' fill='#ff8d40'/><path d='M196,338 L94,236 L298,236 Z' fill='#40b2ff'/><rect x='94' y='188' width='204' height='16' fill='#004d80'/></svg></button>
+<button id='search' title='Search (Ctrl+F)'><svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='-39.3 -39.3 471.1 471.1'><circle cx='147.7' cy='147.8' r='125.9' fill='#fff'/><path fill='#40b2ff' d='M370.7 348.7c0 1.4-1.6 6.3-7.2 12.3-6.2 6.7-12.5 9.8-14.7 9.8h-.1c-19.5-1.6-62-43.2-109.6-106.8 9.2-7.2 17.5-15.5 24.6-24.6 63.6 47.6 105.2 90.2 106.8 109.6z'/><path fill='#ff8d40' d='M208.7 86.9l-14.5 14.5c-17.1 17.1-46.5 5-46.5-19.3V61.6c-49 0-88.4 40.8-86.1 90.2 2 43.9 38.1 80 82 82 49.5 2.3 90.2-37.2 90.2-86.1 0-23.7-9.6-45.2-25.1-60.8z'/><path fill='#004d80' d='M276.1 221c12.3-21.5 19.5-46.5 19.5-73.2C295.6 66.3 229.2.1 147.7.1S0 66.3 0 147.9s66.3 147.7 147.7 147.7c26.6 0 51.5-7.1 73.2-19.5 39.8 53.3 91.9 113.5 126.1 116.4 12.3.5 22.9-6.7 32.8-16.7 5.2-5.6 13.8-16.9 12.8-28.8-2.9-34.1-63.1-86.2-116.4-126.1zM147.7 273.8c-69.5 0-125.9-56.5-125.9-125.9S78.3 21.9 147.7 21.9 273.6 78.4 273.6 147.8s-56.4 126-125.9 126zm215.9 87.2c-6.2 6.7-12.4 9.8-14.7 9.8h-.1c-19.5-1.6-62-43.2-109.6-106.8 9.2-7.2 17.5-15.5 24.6-24.6 63.6 47.6 105.2 90.2 106.8 109.6 0 1.4-1.6 6.3-7.2 12.4z'/></svg></button>
+<button id='darkmode' title='Toggle dark mode (D)'><svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><path d='M10 4a6 6 0 0 1 0 12z' fill='#ff8d40'/><path d='M10 4a6 6 0 0 0 0 12z' fill='#ffffff'/><circle cx='10' cy='10' r='8' fill='none' stroke='#004d80'/></svg></button>
+<button id='info'><svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><circle cx='10' cy='10' r='8' stroke='#004d80' fill='none'/><path d='M10 5.5c-1.25 0-2.25 1-2.25 2.25H9a1.25 1.25 0 0 1 2.5 0c0 .65-.55 1-1 1.2-.7.35-1.25.85-1.25 1.8V11h1.5v-.25c0-.37.29-.65.68-.83.73-.34 1.32-.87 1.32-2.17 0-1.25-1.5-2.25-2.75-2.25' fill='#ff8d40' stroke='#ff8d40' stroke-width='.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10' cy='13.5' r='1.2' fill='#ff8d40'/></svg></button>
+</header>
+<header style='float: right'>Produced by <a href='https://github.com/async-profiler/async-profiler'>async-profiler</a></header>
+<div id='legend' style='position: absolute'>
+<dl class='frames'>
+	<dt>Frame types</dt>
+	<dd style='background-color: #e17d00'>Kernel</dd>
+	<dd style='background-color: #e15a5a'>Native</dd>
+	<dd style='background-color: #c8c83c'>C++ (VM)</dd>
+	<dd style='background-color: #50e150'>Java compiled</dd>
+	<dd style='background-color: #cce880'>Java compiled by C1</dd>
+	<dd style='background-color: #50cccc'>Inlined</dd>
+	<dd style='background-color: #b2e1b2'>Interpreted</dd>
+</dl>
+<dl class='frames'>
+	<dt>Allocation profile</dt>
+	<dd style='background-color: #50cccc'>Allocated class</dd>
+	<dd style='background-color: #e17d00'>Allocation outside TLAB</dd>
+	<dt>Lock profile</dt>
+	<dd style='background-color: #50cccc'>Lock class</dd>
+	<dt>&nbsp;</dt>
+	<dt>Search</dt>
+	<dd style='background-color: #ee00ee'>Matches regexp</dd>
+</dl>
+<dl class='hotkeys'>
+	<dt>Click frame</dt><dd>Zoom into frame</dd>
+	<dt>Ctrl/Alt+Click</dt><dd>Remove stack</dd>
+	<dt>0</dt><dd>Reset zoom</dd>
+	<dt>I</dt><dd>Invert graph</dd>
+	<dt>Ctrl+F</dt><dd>Search</dd>
+	<dt>N</dt><dd>Next match</dd>
+	<dt>Shift+N</dt><dd>Previous match</dd>
+	<dt>Esc</dt><dd>Cancel search</dd>
+</dl>
+</div>
+<canvas id='canvas'></canvas>
+<div id='hl'><span></span></div>
+<p id='status'></p>
+<p id='match'>Matched: <span id='matchval'></span> <span id='reset' title='Clear'>&#x274c;</span></p>
+<script>
+	// Copyright The async-profiler authors
+	// SPDX-License-Identifier: Apache-2.0
+	'use strict';
+	let root, px, pattern;
+	let level0 = 0, left0 = 0, width0 = 0, d = 0;
+	let nav = [], navIndex, matchval;
+	let inverted = true;
+	const U = undefined;
+	const maxdiff = -1;
+	const levels = Array(25);
+	for (let h = 0; h < levels.length; h++) {
+		levels[h] = [];
+	}
+
+	const canvas = document.getElementById('canvas');
+	const c = canvas.getContext('2d');
+	const hl = document.getElementById('hl');
+	const status = document.getElementById('status');
+
+	const canvasWidth = canvas.offsetWidth;
+	const canvasHeight = canvas.offsetHeight;
+	canvas.style.width = canvasWidth + 'px';
+	canvas.width = canvasWidth * (devicePixelRatio || 1);
+	canvas.height = canvasHeight * (devicePixelRatio || 1);
+	if (devicePixelRatio) c.scale(devicePixelRatio, devicePixelRatio);
+	c.font = document.body.style.font;
+
+	const palette = [
+		[11723186, 20, 20, 20],
+		[5300560, 30, 30, 30],
+		[5295308, 30, 30, 30],
+		[14768730, 30, 40, 40],
+		[13158460, 30, 30, 10],
+		[14777600, 30, 30,  0],
+		[13428864, 20, 20, 20],
+	];
+
+	function getColor(p) {
+		const v = Math.random();
+		return '#' + (p[0] + ((p[1] * v) << 16 | (p[2] * v) << 8 | (p[3] * v))).toString(16);
+	}
+
+	function getDiffColor(diff) {
+		if (diff === U) return '#ffdd33';
+		if (diff === 0) return '#e0e0e0';
+		const v = Math.round(128 * (maxdiff - Math.abs(diff)) / maxdiff) + 96;
+		return diff > 0 ? 'rgb(255,' + v + ',' + v + ')' : 'rgb(' + v + ',' + v + ',255)';
+	}
+
+	function f(key, level, left, width, inln, c1, int) {
+		levels[level0 = level].push({level, left: left0 += left, width: width0 = width || width0,
+			color: maxdiff >= 0 ? getDiffColor(d) : getColor(palette[key & 7]),
+			title: cpool[key >>> 3],
+			details: (d ? (d > 0 ? ', +' : ', ') + d : '') + (int ? ', int=' + int : '') + (c1 ? ', c1=' + c1 : '') + (inln ? ', inln=' + inln : '')
+		});
+	}
+
+	function u(key, width, inln, c1, int) {
+		f(key, level0 + 1, 0, width, inln, c1, int)
+	}
+
+	function n(key, width, inln, c1, int) {
+		f(key, level0, width0, width, inln, c1, int)
+	}
+
+	function samples(n) {
+		return n === 1 ? '1 sample' : n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' samples';
+	}
+
+	function pct(a, b) {
+		return a >= b ? '100' : (100 * a / b).toFixed(2);
+	}
+
+	function findFrame(frames, x) {
+		let left = 0;
+		let right = frames.length - 1;
+
+		while (left <= right) {
+			const mid = (left + right) >>> 1;
+			const f = frames[mid];
+
+			if (f.left > x) {
+				right = mid - 1;
+			} else if (f.left + f.width <= x) {
+				left = mid + 1;
+			} else {
+				return f;
+			}
+		}
+
+		if (frames[left] && (frames[left].left - x) * px < 0.5) return frames[left];
+		if (frames[right] && (x - (frames[right].left + frames[right].width)) * px < 0.5) return frames[right];
+
+		return null;
+	}
+
+	function removeStack(left, width) {
+		for (let h = 0; h < levels.length; h++) {
+			const frames = levels[h], newFrames = [];
+			for (let i = 0; i < frames.length; i++) {
+				const f = frames[i];
+				if (f.left >= left + width) {
+					f.left -= width;
+				} else if (f.left + f.width > left) {
+					if ((f.width -= width) <= 0 && h) continue;
+				}
+				newFrames.push(f);
+			}
+			levels[h] = newFrames;
+		}
+	}
+
+	function search(r) {
+		if (r === true && (r = prompt('Enter regexp to search:', '')) === null) {
+			return;
+		}
+
+		pattern = r ? RegExp(r) : undefined;
+		const matched = render(root, nav = []);
+		navIndex = -1;
+		document.getElementById('matchval').textContent = matchval = pct(matched, root.width) + '%';
+		document.getElementById('match').style.display = r ? 'inline-block' : 'none';
+	}
+
+	function render(newRoot, nav) {
+		const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+
+		if (root) {
+			c.fillStyle = bg;
+			c.fillRect(0, 0, canvasWidth, canvasHeight);
+		}
+
+		root = newRoot || levels[0][0];
+		px = canvasWidth / root.width;
+
+		const x0 = root.left;
+		const x1 = x0 + root.width;
+		const marked = [];
+
+		function mark(f) {
+			return marked[f.left] || (marked[f.left] = f);
+		}
+
+		function totalMarked() {
+			let total = 0;
+			let left = 0;
+			Object.keys(marked).sort(function(a, b) { return a - b; }).forEach(function(x) {
+				if (+x >= left) {
+					const m = marked[x];
+					if (nav) nav.push(m);
+					total += m.width;
+					left = +x + m.width;
+				}
+			});
+			return total;
+		}
+
+		function drawFrame(f, y) {
+			if (f.left < x1 && f.left + f.width > x0) {
+				c.fillStyle = pattern && f.title.match(pattern) && mark(f) ? '#ee00ee' : f.color;
+				c.fillRect((f.left - x0) * px, y, f.width * px, 15);
+
+				if (f.width * px >= 21) {
+					const chars = Math.floor(f.width * px / 7);
+					const title = f.title.length <= chars ? f.title : f.title.substring(0, chars - 2) + '..';
+					c.fillStyle = '#000000';
+					c.fillText(title, Math.max(f.left - x0, 0) * px + 3, y + 12, f.width * px - 6);
+				}
+
+				if (f.level < root.level) {
+					c.fillStyle = bg + '80';
+					c.fillRect((f.left - x0) * px, y, f.width * px, 15);
+				}
+			}
+		}
+
+		for (let h = 0; h < levels.length; h++) {
+			const y = inverted ? h * 16 : canvasHeight - (h + 1) * 16;
+			const frames = levels[h];
+			for (let i = 0; i < frames.length; i++) {
+				drawFrame(frames[i], y);
+			}
+		}
+
+		return totalMarked();
+	}
+
+	function unpack(cpool) {
+		for (let i = 1; i < cpool.length; i++) {
+			cpool[i] = cpool[i - 1].substring(0, cpool[i].charCodeAt(0) - 32) + cpool[i].substring(1);
+		}
+	}
+
+	canvas.onmousemove = function() {
+		const h = Math.floor((inverted ? event.offsetY : (canvasHeight - event.offsetY)) / 16);
+		if (h >= 0 && h < levels.length) {
+			const f = findFrame(levels[h], event.offsetX / px + root.left);
+			if (f) {
+				if (f !== root) getSelection().removeAllRanges();
+				hl.style.left = (Math.max(f.left - root.left, 0) * px + canvas.offsetLeft) + 'px';
+				hl.style.width = (Math.min(f.width, root.width) * px) + 'px';
+				hl.style.top = ((inverted ? h * 16 : canvasHeight - (h + 1) * 16) + canvas.offsetTop) + 'px';
+				hl.firstChild.textContent = f.title;
+				hl.style.display = 'block';
+				canvas.title = f.title + '\n(' + samples(f.width) + f.details + ', ' + pct(f.width, levels[0][0].width) + '%)';
+				canvas.style.cursor = 'pointer';
+				canvas.onclick = function() {
+					if ((event.altKey || event.ctrlKey) && h >= root.level && h > 0) {
+						removeStack(f.left, f.width);
+						root.width > f.width ? render(root) : render();
+					} else if (f !== root) {
+						render(f);
+					}
+					canvas.onmousemove();
+				};
+				status.textContent = 'Function: ' + canvas.title;
+				status.style.display = 'inline-block';
+				return;
+			}
+		}
+		canvas.onmouseout();
+	}
+
+	canvas.onmouseout = function() {
+		hl.style.display = 'none';
+		status.style.display = 'none';
+		canvas.title = '';
+		canvas.style.cursor = '';
+		canvas.onclick = null;
+	}
+
+	canvas.ondblclick = function() {
+		getSelection().selectAllChildren(hl);
+	}
+
+	document.getElementById('inverted').onclick = function() {
+		inverted = !inverted;
+		render();
+	}
+
+	document.getElementById('search').onclick = function() {
+		search(true);
+	}
+
+	document.getElementById('reset').onclick = function() {
+		search(false);
+	}
+
+	document.getElementById('darkmode').onclick = function() {
+		const theme = document.documentElement.classList.toggle('dark') ? 'dark' : 'light';
+		try { localStorage.setItem('flame-theme', theme); } catch (ignored) {}
+		render(root);
+	}
+
+	const btnInfo = document.getElementById('info');
+	const legend = document.getElementById('legend');
+
+	btnInfo.onmouseover = function() {
+		legend.style.left = (btnInfo.offsetLeft + 24) + 'px';
+		legend.style.top = (btnInfo.offsetTop + 24) + 'px';
+		legend.style.display = 'block';
+	}
+
+	btnInfo.onmouseout = function() {
+		legend.style.display = 'none';
+	}
+
+	window.onkeydown = function(event) {
+		if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
+			event.preventDefault();
+			search(true);
+			return false;
+		} else if (event.key === 'Escape') {
+			search(false);
+		} else if ((event.key === 'n' || event.key === 'N') && nav.length > 0) {
+			navIndex = (navIndex + (event.shiftKey ? nav.length - 1 : 1)) % nav.length;
+			render(nav[navIndex]);
+			document.getElementById('matchval').textContent = matchval + ' (' + (navIndex + 1) + ' of ' + nav.length + ')';
+			window.scroll(0, inverted ? root.level * 16 : canvasHeight - (root.level + 1) * 16);
+			canvas.onmousemove();
+			return false;
+		} else if (event.key === 'i') {
+			canvas.onmouseout();
+			document.getElementById('inverted').onclick();
+			return false;
+		} else if (event.key === 'd') {
+			document.getElementById('darkmode').onclick();
+			return false;
+		} else if (event.key === '0') {
+			canvas.onmouseout();
+			root = levels[0][0];
+			search(false);
+			return false;
+		}
+	}
+
+const cpool = [
+'all',
+' boolean[]',
+'!yte[]',
+' com/fasterxml/jackson/databind/JsonNode.iterator',
+'?node/ArrayNode.elements',
+'DObjectNode.fieldNames',
+'Ts',
+' int[]',
+'%[]',
+' java.lang.Integer',
+'*Long',
+'*Object[]',
+'*String',
+'0[]',
+'%math.BigInteger',
+'%util.AbstractList$RandomAccessSpliterator',
+'+rrayList',
+'3$ArrayListSpliterator',
+'4Itr',
+'4ListItr',
+'4SubList',
+'*Collections$UnmodifiableMap',
+'BRandomAccessList',
+',mparator$$Lambda',
+'*HashMap',
+'1$KeyIterator',
+'5Set',
+'2Node',
+'6[]',
+'2ValueIterator',
+'.Set',
+'*IdentityHashMap',
+'9$Values',
+'+mmutableCollections$List12',
+'CItr',
+'CN',
+'?SetN',
+'*LinkedHashMap',
+'7$Entry',
+'8LinkedEntryIterator',
+'>KeyIterator',
+'>ValueIterator',
+'*OptionalLong',
+'*TimSort',
+'+reeMap',
+'1$Entry',
+'2ValueIterator',
+'7s',
+'*stream.MatchOps$$Lambda',
+':1MatchSink',
+':MatchOp',
+'1Nodes$FixedNodeBuilder',
+'7SpinedNodeBuilder',
+'1ReduceOps$9ReducingSink',
+'3ferencePipeline$2',
+'D$1',
+'C3',
+'D$1',
+'CHead',
+'$/lang/Integer.valueOf',
+'+terable.forEach',
+'*Long.valueOf',
+'*String.encode',
+'7UTF8',
+'1getBytes',
+'1split',
+'2ubstring',
+'1toLowerCase',
+'0ConcatHelper.newArray',
+'@String',
+'=simpleConcat',
+'0Latin1.newString',
+'7toLowerCase',
+'*invoke/DirectMethodHandle$Holder.invokeStatic',
+'KnewInvokeSpecial',
+'C.allocateInstance',
+'1Invokers$Holder.linkToTargetMethod',
+'1LambdaForm$DMH.newInvokeSpecial',
+'<MH.invoke',
+'?linkToTargetMethod',
+'*reflect/Array.newInstance',
+'%math/BigInteger.<init>',
+'%util/AbstractCollection.containsAll',
+'2List$RandomAccessSpliterator.forEachRemaining',
+'+rrayList.<init>',
+'4add',
+'7All',
+'4grow',
+'4iterator',
+'4listIterator',
+'4sort',
+'5pliterator',
+'5ubList',
+'4toArray',
+'/s.copyOf',
+'7Range',
+'<Byte',
+'1sort',
+'*Collection.stream',
+'4s$UnmodifiableCollection$1.<init>',
+'L.iterator',
+'MtoArray',
+'5.unmodifiableList',
+'BMap',
+',mparator.comparingInt',
+'*HashMap$KeySet.iterator',
+'2Values.iterator',
+'1.computeIfAbsent',
+'2keySet',
+'2merge',
+'2newNode',
+'2put',
+'5Val',
+'2resize',
+'.Set.<init>',
+'2add',
+'2iterator',
+'*IdentityHashMap.<init>',
+':init',
+':put',
+':resize',
+':values',
+'+mmutableCollections$AbstractImmutableList.iterator',
+'@ccess$1.listFromTrustedArrayNullsAllowed',
+'?List12.toArray',
+'CN.toArray',
+'?SetN.<init>',
+'>.listCopy',
+'CFromArray',
+'GTrustedArray',
+'SNullsAllowed',
+'+terator.forEachRemaining',
+'*LinkedHashMap$LinkedEntrySet.iterator',
+'>KeySet.iterator',
+'>Values.iterator',
+'7.newNode',
+',st.copyOf',
+'/of',
+'/spliterator',
+'*OptionalLong.of',
+'*Set.of',
+'*TimSort.<init>',
+'2sort',
+'+reeMap$Values.iterator',
+'1.addEntry',
+'2put',
+'2values',
+'*stream/AbstractPipeline.copyInto',
+'Bevaluate',
+'JToArrayNode',
+'BwrapAndCopyInto',
+'FSink',
+'1LongPipeline.min',
+'>reduce',
+'1MatchOps$$Lambda.get',
+':MatchOp.evaluateSequential',
+'9.lambda$makeRef$0',
+':makeRef',
+'1Nodes$ArrayNode.<init>',
+'7FixedNodeBuilder.<init>',
+'7SpinedNodeBuilder.<init>',
+'IasArray',
+'6.builder',
+'1ReduceOps$11.makeSink',
+';9ReducingSink.get',
+';ReduceOp.evaluateSequential',
+'3ferencePipeline$$Lambda.apply',
+'C2$1.accept',
+'D.opWrapSink',
+'C3$1.accept',
+'D.opWrapSink',
+'B.allMatch',
+'DnyMatch',
+'Cfilter',
+'Clambda$toArray$0',
+'CmakeNodeBuilder',
+'Ep',
+'CnoneMatch',
+'CtoArray',
+'EList',
+'1SpinedBuffer.<init>',
+'>asArray',
+'2treamSupport.stream',
+'!dk/internal/misc/Unsafe.allocateInstance',
+'AUninitializedArray',
+' long[]',
+' org.crforge.core.battle.BattleComponent[]',
+'8action.ActionHolder',
+'K$1',
+'LEntry',
+'ERow',
+'H$ActionRowBuilder',
+'?BlowdartDamage',
+'M$Columns',
+'?ChangeGameObjectData',
+'@ontextToVariable',
+'?DamageHeard',
+'?FilterByEnemy',
+'?GoblinHutLifeState',
+'EsteinAbility$Columns',
+'@roup',
+'DChain',
+'I$Member',
+'?Hide',
+'?InertAction',
+'J$1',
+'Aterval',
+'?LaserBall',
+'?MegaMinionHeroAbility$Run',
+'?RunActionAtHealth$1',
+'HOnTroopDestroyed$Run',
+'BIfUnitGroupContains',
+'?Select',
+'AtAttackSequenceIndex',
+'BCharacterLevel',
+'@hapeSelector$Columns$ColumnsBuilder',
+'@oulDrain$Run',
+'@pawnBuff',
+'?TakeDamage',
+'I$Damage',
+'?UseAbility',
+'?WithDuration',
+'8data.ActionRows$Build',
+'M$$Lambda',
+'=DamageTypeRow',
+'=GameRow',
+'ATables$$Lambda',
+'=ProjectileRecords$$Lambda',
+'9eploy.CardPlacement$Result',
+'MUnit',
+'?DeployCard',
+'?InitialDelay',
+'?MaskEntity',
+'8expression.Expression',
+'MCompiler',
+'U$Node',
+'MEnvironment$Function',
+'8filter.GameObjectFilter',
+'8match.EvolutionItem',
+'>MatchCard',
+'8projectile.ProjectileData',
+'Q$ProjectileDataBuilder',
+'MEntity',
+'MFlight$1',
+'8spawn.PlayIdentity',
+'>SpawnArguments',
+'CRow$SpawnRowBuilder',
+'8unit.AbilityCommand$Outcome',
+'>irToGroundRun',
+'>reaEffectBinding',
+'N$$Lambda',
+'O1',
+'GData',
+'K$AreaEffectDataBuilder',
+'GEntity',
+'M$$Lambda',
+'NPull',
+'>ttackSequence',
+'K$Entry',
+'=BattleExpressionEnvironment',
+'CWorld$$Lambda',
+'I1',
+'J$$Lambda',
+'>uffComponent',
+'J$$Lambda',
+'ADamage',
+'Cta',
+'E$BuffDataBuilder',
+'AInstance',
+'I$SourceApplication',
+'=CharacterEntity',
+'L$$Lambda',
+'M1',
+'N5',
+'M2',
+'M3',
+'MHitPointsComponent',
+'NookStates',
+'MMovementComponent',
+'MTargetingComponent',
+'FSpawns$$Lambda',
+'=EntityFilterSubject',
+'=HitQueue$ActionDamageDue',
+'GreaHitDue',
+'FBuffHealDue',
+'KitDue',
+'FDirectHitDue',
+'FProjectileAreaHitDue',
+'PHitDue',
+'FTravellingHitDue',
+'=KindOnlySubject',
+'=MarkCandidate',
+'=ProjectileDeflection$IndexedDeflector',
+'=Reflection',
+'=Standard1v1Battle$$Lambda',
+'OAbilityUse',
+'OPlay',
+'=TowerEntity$$Lambda',
+'=UnitData',
+'E$UnitDataBuilder',
+'=WorldEntity$$Lambda',
+'I2',
+'I4',
+'I5',
+'1pathfinding.GridEntity',
+'AMovementQueries',
+'P$$Lambda',
+'AStateSetter',
+'L$Casting',
+'AUnitState',
+'=combat.AreaDamage$Area',
+'OChain',
+'OOutcome',
+'DDamageResult',
+'DHitPoints',
+'DScalingGlobals$Percentages',
+'=grid.CellCostField$$Lambda',
+'BReferenceEndpoint$$Lambda',
+'Coute',
+'GSearch$Run',
+'MResult',
+'=index.SpatialQuery',
+'=move.AttachedParent',
+'BGridMoveEntity',
+'BMovementChain',
+'Konfig',
+'JOutcome',
+'JState',
+'BReferencePoint',
+'BSpeedConfig',
+'=state.StateQueries',
+'HTimers',
+'HVisitConfig',
+'=target.AttackSequenceEntry',
+'DSelectionChain',
+'R$$Lambda',
+'DTargetView',
+'JingConfig',
+'S$TargetingConfigBuilder',
+'MOutcome',
+'MState',
+'DValidatorQueries$1',
+'#/crforge/core/battle/Battle.executeDueCommands',
+'?runUpdate',
+'?step',
+'>Entity.<init>',
+'Eleaving',
+'EregistrationVisit',
+'8EntityHolder.add',
+'HRegistered',
+'Ecleanup',
+'EdrainRemovable',
+'Eentities',
+'EnotifyRemoval',
+'EpendingPass',
+'EremovalRound',
+'Etick',
+'8TargetLocks.postPass',
+'ErePass',
+'Drequest',
+'8action/ActionContext$$Lambda.apply',
+'L.<init>',
+'Mkey',
+'Mlambda$objectList$0',
+'MobjectLeft',
+'Tist',
+'Mread',
+'QBoard',
+'Mwrite',
+'EHolder.<init>',
+'LabilityPaid',
+'MttackEnded',
+'LchildSpawned',
+'LdamageHeard',
+'Lholds',
+'Lleaving',
+'LobjectLeft',
+'LpendingPass',
+'LreferenceStored',
+'Nleased',
+'MunPass',
+'Oning',
+'Lschedule',
+'Mtart',
+'EInstance.retrigger',
+'ERow$ActionRowBuilder.build',
+'H.builder',
+'@irToGround.start',
+'@rcPullToPosition.start',
+'?BattleAction.scheduled',
+'Mtart',
+'@lackboardSetInt.start',
+'AowdartDamage$Columns$ColumnsBuilder.build',
+'@ossBanditAbility.start',
+'?CannonProjectileSpawn.start',
+'AptureCharacter.start',
+'@hainProjectileAttack$Run.find',
+'Yhop',
+'Ysearch',
+'Yupdate',
+'BngeGameObjectData.start',
+'AefCooking$Run.chooseTarget',
+'OtryThrow',
+'Oupdate',
+'@laimLocksOnResolvedObjects.start',
+'Aone.start',
+'@ollectFriends$Run.forgetTheLost',
+'Rgather',
+'Rlook',
+'Roffer',
+'Rupdate',
+'RwaitAndClaim',
+'AntextToVariable.start',
+'Aunter$Run.damageHeard',
+'@reateParallelProjectiles.start',
+'?DashingAttackChain.start',
+'?Filter.start',
+'EByEnemy.start',
+'@lipFlop$Run.update',
+'?GhostEvo$Run.attackEnded',
+'Lupdate',
+'HSummonRun.update',
+'@iantBufferBuff$Run.update',
+'@oblinDrillEvoRelocate.start',
+'EHutLifeState$Run.begin',
+'Vfind',
+'Vkeep',
+'Vspawn',
+'Wtep',
+'Vupdate',
+'Q.start',
+'@roup.<init>',
+'Escheduled',
+'DChain.<init>',
+'?HunterNetAttack$Run.find',
+'Sshoot',
+'Supdate',
+'?InertAction.start',
+'Aterval$Run.update',
+'?LaserBall$Run.update',
+'@umberjackGhostWait$Run.update',
+'?MegaMinionHeroAbility$Run.idle',
+'Yupdate',
+'T.listed',
+'Ustart',
+'@irroredExtraSpell.start',
+'@usketeerSnipe$Run.acrossTheLane',
+'Rlook',
+'Rupdate',
+'?PopBalloons$1.drop',
+'Mretrigger',
+'?RunActionAtHealth.<init>',
+'Qstart',
+'HOnObjectsInContext.start',
+'JShooter.start',
+'JTroopDestroyed$Run.childSpawned',
+'X.start',
+'BIfGameObjectExists.matches',
+'Ustart',
+'DUnitGroupContains.start',
+'BOnAttached.start',
+'DInstigator.start',
+'DMatchingUnitsInGroup.start',
+'DResolvedObjects.ranked',
+'Tstart',
+'Tties',
+'?Select.<init>',
+'Fchoose',
+'Fscheduled',
+'AtCharacterLevel.ofExpression',
+'Qstart',
+'BIndicatorOnTarget$Run.search',
+'Xties',
+'Xupdate',
+'BVariable.start',
+'@hapeSelector$Columns$ColumnsBuilder.build',
+'T.<init>',
+'Ubuilder',
+'MRun.choose',
+'Qfinish',
+'Qupdate',
+'@oulDrain$Run.update',
+'H.start',
+'@pawnBuff.start',
+'DGuard$GuardRun.step',
+'Supdate',
+'I.start',
+'DResetableAreaEffect.start',
+'?TargetIndicatorAttack$Run.attack',
+'Yfields',
+'[nd',
+'YinRing',
+'YringFind',
+'Ystep',
+'Yupdate',
+'Aunt.start',
+'@imerQuest$Run.update',
+'?UseAbility.start',
+'?WaitToActivate$1.update',
+'8data/ActionRows$Build$$Lambda.accept',
+'M.<init>',
+'Naction',
+'Ts',
+'OirToGround',
+'OliveTimer',
+'NbarbBarrelReRoll',
+'OuildRow',
+'NcannonBarrage',
+'TProjectileSpawn',
+'PptureCharacter',
+'OhainProjectileAttack',
+'PeckColumns',
+'SNextChain',
+'OlaimLocks',
+'OollectFriends',
+'Punter',
+'NdamagingPushBack',
+'PshingAttackChain',
+'Nexpression',
+'Xs',
+'NgiantBufferBuff',
+'OlobalIds',
+'OroundToAir',
+'Nlambda$actions$18',
+'UchainProjectileAttack$9',
+'Uexpressions$20',
+'PserBall',
+'NmegaMinionHeroAbility',
+'NnextChainReturns',
+'NpushBackNoCounter',
+'NrefuseUnread',
+'PsolverParts',
+'OollingProjectile',
+'NsetCharacterLevel',
+'QIndicatorOnTarget',
+'OhapeSelector',
+'Qred',
+'Opawn',
+'SAreaEffect',
+'SBuff',
+'SGuard',
+'SProjectile',
+'NtakenDamage',
+'PrgetIndicatorAttack',
+'Nuppercut',
+'G.build',
+'Hints',
+'Hlasting',
+'HobjectFilter',
+'HtagMask',
+'>reaEffectRecords.areaDamageType',
+'SEffect',
+'=BattleRecords.areaEffect',
+'Kbuff',
+'Kcard',
+'OChampion',
+'OGroup',
+'KdamageType',
+'KfamilyChampions',
+'Lilter',
+'Kprojectile',
+'Kunit',
+'OGlobalId',
+'>uffRecords.buff',
+'MDamage',
+'KildBuff',
+'=CardRecords.addChampion',
+'IbaseCard',
+'JuildCard',
+'NFamilyChampions',
+'Icard',
+'MChampion',
+'MGroup',
+'IfamilyChampions',
+'Ilisted',
+'ImatchCard',
+'Ispell',
+'ItunnelMorph',
+'>ycleReference.scheduled',
+'=DamageTypeRecords$$Lambda.accept',
+'N.damageType',
+'Olambda$damageType$0',
+'How.flags',
+'=FilterRecords.buffsFromAsker',
+'MildFilter',
+'Kfilter',
+'QOf',
+'QSwitch',
+'KlistedKinds',
+'=GameRow.bool',
+'Ehas',
+'EintValue',
+'Hs',
+'Eset',
+'HColumns',
+'Ftring',
+'Ks',
+'Etracking',
+'Evalue',
+'ATables.table',
+'=ProjectileRecords$$Lambda.test',
+'N.deflectBehaviour',
+'Olambda$projectile$1',
+'Oprojectile',
+'=RowReader.actionName',
+'GinlineActionName',
+'ItsOf',
+'GnamesOf',
+'Gset',
+'Js',
+'GtagBits',
+'GwithUnread',
+'=UnitRecords.ability',
+'JttackSequence',
+'IbuildUnit',
+'Ichampion',
+'Ientry',
+'IlistEntry',
+'InotLoaded',
+'Jumbered',
+'IstartingActionName',
+'Iunit',
+'MGlobalId',
+'MRow',
+'KmodelledAbilityColumns',
+'SColumns',
+'SDeathColumns',
+'IwithAttackAction',
+'9eploy/CardPlacement.columnInterval',
+'Mplace',
+'Msearch',
+'?DeployCard.<init>',
+'Jchampion',
+'JwithStaggerOf',
+'Us',
+'EMask.box',
+'Kuild',
+'JnoDeployBox',
+'?Formation.offset',
+'?InitialDelay.select',
+'?PlacementSearch.find',
+'Olegal',
+'Omask',
+'SEntity',
+'8expression/BattleFunctions.byName',
+'CExpression.<init>',
+'Ncode',
+'MCompiler$Node.of',
+'U.additive',
+'Xvance',
+'Wnd',
+'Wppend',
+'Wrguments',
+'Wtoi',
+'Vbinary',
+'Wuild',
+'Vcall',
+'Wompile',
+'Vequality',
+'Wxpect',
+'Vmultiply',
+'Vor',
+'Vprimary',
+'Vrelational',
+'Vsymbol',
+'Vunary',
+'MEvaluator.evaluate',
+'8filter/GameObjectFilter$GameObjectFilterBuilder.build',
+'O.matches',
+'8match/Hand.slots',
+'>LadderMatch.circle',
+'KlearField',
+'Krowns',
+'JdeckIndex',
+'Krain',
+'OSides',
+'Jitem',
+'JlistedPrincessTowers',
+'KowestTied',
+'Qower',
+'Jplay',
+'KrincessTowers',
+'JreplacesStep',
+'JtiebreakStep',
+'Jupdate',
+'>MatchCard.<init>',
+'HformRow',
+'CSide.count',
+'Hevolved',
+'Hitem',
+'Hplay',
+'8projectile/CaptureRun.capture',
+'Olaims',
+'NscheduleOnOwner',
+'XUnit',
+'Nupdate',
+'CProjectileAmounts.damage',
+'UtowerDamage',
+'MBinding$$Lambda.getAsInt',
+'T.expression',
+'Ulambda$expression$0',
+'MData$ProjectileDataBuilder.build',
+'Q.builder',
+'RtoBuilder',
+'MEntity$1.query',
+'VscheduleOnOwner',
+'S.<init>',
+'TactionHolder',
+'Uim',
+'UreaOwner',
+'UskerView',
+'TbattleColumns',
+'TcaptureCharacter',
+'Vst',
+'UhangeProjectileData',
+'Tdamage',
+'Ueflect',
+'ThandBackPending',
+'Tlaunch',
+'ZSpawned',
+'TmirroredExtraSpell',
+'Tname',
+'TonRegistered',
+'TpendingAmount',
+'Ulace',
+'UostHook',
+'TregisterPending',
+'Vlease',
+'UunOnShooter',
+'TshootProjectilesAcross',
+'UpawnAreaEffect',
+'TtargetReached',
+'UowerDamage',
+'UurnAround',
+'MFlight$1.damage',
+'Vpush',
+'S.areaImpact',
+'Vrive',
+'TdragOwner',
+'Tfly',
+'Timpact',
+'TsingleImpact',
+'Uweep',
+'MLauncher.launch',
+'\\One',
+'VoverrideProjectile',
+'CRollingRun.hitPass',
+'Nupdate',
+'8spawn/PlayIdentity.castBuffsUnheld',
+'KwithCardId',
+'>SpawnAreaEffect.start',
+'CCharacters.start',
+'CPerform.addEach',
+'LfterSpawn',
+'Lrguments',
+'KlocationX',
+'SY',
+'Dlacement.position',
+'Mring',
+'Drojectile.start',
+'CRow.builder',
+'8unit/AbilityCommand.run',
+'>irToGroundRun.descend',
+'Lhold',
+'Lpush',
+'Lupdate',
+'>rcPullRun.causePresent',
+'Hland',
+'Hread',
+'Hschedule',
+'ItartListed',
+'Hupdate',
+'?eaEffectBinding$$Lambda.getAsInt',
+'O1.call',
+'N.<init>',
+'Oanswer',
+'PsInt',
+'Oexpression',
+'Olambda$expression$0',
+'GData$AreaEffectDataBuilder.build',
+'K.builder',
+'LtoBuilder',
+'GEntity$$Lambda.scheduleOn',
+'WpawnSummon',
+'N1.ownerBinding',
+'N2.requestLock',
+'N4.detect',
+'PlaserFired',
+'Pschedule',
+'N5.makeGuard',
+'M.<init>',
+'Naccumulators',
+'Nbinding',
+'NcannonBomb',
+'NfilterHits',
+'TListed',
+'Nlambda$ghostSummonHost$3',
+'UobjectsInContextHost$4',
+'PunchFilterProjectile',
+'NonRegistered',
+'NpostHook',
+'Oull',
+'NrunOnSpawned',
+'Nspawn',
+'SAreaEffect',
+'SCharacters',
+'>ttackChainRun.begin',
+'LnextLink',
+'Lpick',
+'Lreach',
+'Lschedule',
+'MetReference',
+'MtartListed',
+'Lupdate',
+'CSequence$$Lambda.apply',
+'LEntry.targetingEntry',
+'K.<init>',
+'LtargetingEntries',
+'=BarbReRollRun.objectLeft',
+'?ttleExpressionEnvironment.asInt',
+'Ycall',
+'Zonstant',
+'YhasCrownTowerInRange',
+'Yresolve',
+'CValidatorQueries.committedDamage',
+'Tlethal',
+'TpendingDamageAccepted',
+'aBuffHolds',
+'CWorld$$Lambda.test',
+'I1$$Lambda.getAsInt',
+'J.expression',
+'Klambda$expression$0',
+'Ktags',
+'H.abilityAreaEffect',
+'JctionProjectile',
+'JfterPostHooks',
+'IbarrageAreaEffect',
+'Jinding',
+'JuffData',
+'MTargets',
+'IcannonBomb',
+'KptureQuery',
+'KrdPlayed',
+'KstMirroredExtraSpell',
+'MProjectiles',
+'MSpell',
+'JellPass',
+'KntreQuery',
+'JhainTarget',
+'JontainerAreaEffect',
+'JreateAreaEffect',
+'IdataRow',
+'IentityRemoved',
+'IfilterBuff',
+'OSubjects',
+'OedEntities',
+'IghostArea',
+'JlobalNumber',
+'IhookRequest',
+'IimpactAreaEffect',
+'OProjectile',
+'Jndicate',
+'KitialCollisionCheck',
+'Ilambda$centreQuery$0',
+'PrectangleQuery$7',
+'Kunch',
+'OAtSignal',
+'JistedAlive',
+'KveObject',
+'InextBuffKey',
+'JotAttackingBuff',
+'IobjectQuery',
+'JnHitTarget',
+'IpassedOverBySomeone',
+'JostPass',
+'JrePass',
+'Lsent',
+'PListed',
+'KincessTowers',
+'KojectileAreaBuff',
+'STargetBuff',
+'LtectionCapPercent',
+'JushByArea',
+'IrectangleQuery',
+'KgistrationPass',
+'KsetableAreaEffect',
+'LolverCandidates',
+'RoneCandidates',
+'JollBuff',
+'MDeflectionPass',
+'MQuery',
+'IsegmentQuery',
+'JhapeQuery',
+'KieldBroken',
+'KootProjectilesAcross',
+'JpawnAreaEffect',
+'NBuff',
+'JtartingBuff',
+'ItetherActivation',
+'OHitAction',
+'JiebreakStepEnd',
+'>lowdartControllerRun.drop',
+'Sretrigger',
+'Supdate',
+'EDartSelectRun.select',
+'>uffComponent$$Lambda.apply',
+'J.<init>',
+'Kapply',
+'PByOwnAction',
+'LskLifeCondition',
+'KcrownTowerDamagePercent',
+'KdamagePercent',
+'QReduction',
+'KfoldPercents',
+'KhandOver',
+'Look',
+'KignoresPushBack',
+'Klambda$askLifeCondition$1',
+'Rhook$0',
+'KonRemoved',
+'LverTime',
+'OrideProjectile',
+'Kpulls',
+'KremovesOnAttack',
+'KspeedPercents',
+'Lwitched',
+'KtypedOverTime',
+'Kvisit',
+'AData$BuffDataBuilder.build',
+'E.builder',
+'AInstance.applyFromSource',
+'=CannonBarrageRun.update',
+'>hampionController.abilityPaid',
+'Pupdate',
+'@racterEntity$$Lambda.apply',
+'Uget',
+'Urun',
+'M1.buffRefusesPushback',
+'N0.makeArea',
+'N1.builtForSource',
+'PcounterTarget',
+'N3.started',
+'N4.candidates',
+'N7.around',
+'PscheduleOnOwner',
+'N8.launch',
+'Pobject',
+'Pquery',
+'Pradius',
+'Psignal',
+'N9.centreQuery',
+'PlaunchFrom',
+'ZOwner',
+'Qive',
+'Pobject',
+'Px',
+'Py',
+'M2.chargeCompleted',
+'OdashLanded',
+'OrequestState',
+'N0.launch',
+'Pquery',
+'M3.inDashRange',
+'OstartDash',
+'M4.chain',
+'M5.spawnArea',
+'M6.found',
+'Oquery',
+'Oschedule',
+'M7.candidates',
+'Oobject',
+'Oradius',
+'Otake',
+'Ox',
+'M8.live',
+'Oobject',
+'Oquery',
+'Oradius',
+'Ospawn',
+'Ovalid',
+'Ox',
+'Oy',
+'M9.firstRemainingMs',
+'MHitPointsComponent.visit',
+'MMovementComponent.visit',
+'MTargetingComponent.visit',
+'L.<init>',
+'MabilityFired',
+'NrcPull',
+'NttachTo',
+'MbuildStateQueries',
+'McastOrient',
+'NhainDash',
+'RedDashStart',
+'PngeData',
+'NounterTargetOf',
+'NreateView',
+'MdashingAttackChain',
+'NeployFor',
+'SGate',
+'NropContainer',
+'QReferenceOnHit',
+'MenteredDeploying',
+'PityRemoved',
+'MgoblinDrillRelocate',
+'NroupChain',
+'MhideVisit',
+'Mlambda$groupChain$9',
+'Tnew$4',
+'OndDash',
+'OunchWarp',
+'Neaving',
+'Mmade',
+'OkeClone',
+'OrkTarget',
+'NorphedFrom',
+'OvementChain',
+'UQueries',
+'PingAnswer',
+'MonRegistered',
+'MparentRemoved',
+'NostHook',
+'NushedByArea',
+'YDamage',
+'UStep',
+'MrefuseHit',
+'OquestAbility',
+'OsetableAreaEffect',
+'PolvedObjectsHost',
+'Pume',
+'Niders',
+'NunChargeAction',
+'POnAttached',
+'Mspawned',
+'Sr',
+'OeedConfig',
+'Ntart',
+'RDeploying',
+'[AfterMorph',
+'RNotAttacking',
+'RingAction',
+'Vttack',
+'PteQueries',
+'RTailGate',
+'MtargetingConfig',
+'Ount',
+'NunnelFrom',
+'MuseAbility',
+'FSpawns.activationSpawn',
+'NreaSpawn',
+'NttachRiders',
+'MbuffDeathSpawns',
+'QSpawn',
+'MdeathSpawn',
+'WRow',
+'MghostSummon',
+'MimpactSpawn',
+'MliveSpawn',
+'MmakeClone',
+'Norph',
+'MspawnCharacters',
+'RGuard',
+'ROne',
+'RPoint',
+'RedRow',
+'>ombatGate.targetingOn',
+'=DamagingPushBackRun.update',
+'?shingAttackChainRun.pick',
+'Sstart',
+'=EntityDeaths$1.damage',
+'I.dashLandingArea',
+'KeathAtRemoval',
+'ONotice',
+'OProjectiles',
+'OReward',
+'OSlot',
+'LcayDeath',
+'LstroyedNotice',
+'JentityDied',
+'JkilledDone',
+'PHook',
+'JparentLeft',
+'KushingArea',
+'JslotDeathAction',
+'CFilterSubject.buffedBy',
+'=GoblinDrillRelocateRun.<init>',
+'CsteinRun.damagePass',
+'LtetherUpdate',
+'Lupdate',
+'>roundToAirRun.hold',
+'Lupdate',
+'=HitQueue.actionDamageAmount',
+'FbuffOnDamage',
+'FcircleKillNow',
+'GlearingKill',
+'RNow',
+'FdealAreaDamage',
+'TNow',
+'JBuffDamage',
+'TNow',
+'JDamage',
+'KirectHit',
+'JProjectileAreaDamage',
+'TDamage',
+'THit',
+'Grain',
+'KActionDamage',
+'KBuffOnDamage',
+'KProjectileBuff',
+'KTypedHits',
+'FemptyQueuedTotal',
+'FkamikazeDrainNow',
+'NKillNow',
+'GillNow',
+'FqueueActionDamage',
+'LreaDamage',
+'KBuffHeal',
+'FreferenceDrop',
+'Ilect',
+'MHit',
+'MedHitNow',
+'FtravellingHit',
+'=KnockbackRun.update',
+'=ProjectileDeflection$$Lambda.accept',
+'Q.arrivalPass',
+'Rdeflect',
+'YPass',
+'Yors',
+'RindexDeflectors',
+'Rlambda$deflect$4',
+'SistedDeflectors',
+'RturnOnce',
+'>ushbackFromInstigatorRun.push',
+'Wschedule',
+'Wupdate',
+'=ResetableAreaEffectRun.<init>',
+'=Standard1v1Battle$$Lambda.run',
+'O3.execute',
+'O4.execute',
+'O5.execute',
+'O8.execute',
+'N.lambda$runPlay$24',
+'OmaskEntities',
+'Oplace',
+'RyIdentity',
+'OrunMirror',
+'RPlay',
+'RVariant',
+'Otunnel',
+'=TauntRun.arm',
+'Fbuff',
+'FcloseStep',
+'Fremaining',
+'Fstart',
+'Fupdate',
+'>owerEntity$1.attacking',
+'Kcandidates',
+'Kentity',
+'Kscaled',
+'Ktowers',
+'IActivationListener.finished',
+'ITargetingComponent.visit',
+'H.conditionHeld',
+'IpostHook',
+'IstateQueries',
+'=UnitData$UnitDataBuilder.build',
+'E.builder',
+'FmayBuffOnDamage',
+'FtoBuilder',
+'>ppercutRun.hold',
+'Ipush',
+'MTarget',
+'Iupdate',
+'=WorldEntity$$Lambda.accept',
+'Rpply',
+'Qhit',
+'I1.hitCounted',
+'NPointsTaken',
+'I2.areaDamage',
+'LttackEnded',
+'KbuffOnDamage',
+'KdealDamage',
+'KhitListeners',
+'KlaunchProjectiles',
+'ListenedDamage',
+'KprojectileOverridden',
+'KrunAttackAction',
+'NEntryAction',
+'KstepPushback',
+'I4.damage',
+'I5.attackerCrownTowerPercent',
+'SDamagePercent',
+'Kheard',
+'LitCounted',
+'NPointsTaken',
+'KmodifyDamage',
+'H.<init>',
+'IactionHolder',
+'JirToGround',
+'IbeforeRegistrationVisit',
+'Krserking',
+'JuffOnDamage',
+'KrstAttackRunning',
+'IcombatGate',
+'KuntHit',
+'IdamageArea',
+'Pt',
+'OQueries',
+'Jie',
+'IentityRemoved',
+'IfilterSubject',
+'IghostEvoRunning',
+'IhandProjectile',
+'JitListenerRuns',
+'LQueries',
+'Ilambda$new$2',
+'PrunAttackAction$7',
+'SEntryAction$6',
+'JiveObject',
+'IprojectileRegistered',
+'JushHeight',
+'IreferenceStored',
+'KgisterCandidates',
+'JunAttackAction',
+'LEntryAction',
+'LFromInstigated',
+'LHitTargetAction',
+'IscheduleDamageTaken',
+'QShieldLost',
+'JetVariable',
+'JhieldHit',
+'JnipeRunning',
+'JpawnAreaEffect',
+'NBuff',
+'NCharacters',
+'NProjectile',
+'ItakeActionDamage',
+'MDamage',
+'SOverTime',
+'Nrain',
+'MKill',
+'MReflectedDamage',
+'KuntBuff',
+'Ivariable',
+'Cvents.abilityBuffed',
+'PRequested',
+'JirToGroundStepped',
+'IbossBanditAbilityStarted',
+'IcaptureStarted',
+'JhargeLost',
+'IdashStarted',
+'JeathElixirPaid',
+'JragStateSet',
+'IgroupUnlinked',
+'BResolvedObjectsHost.candidates',
+'Vschedule',
+'^OnOwner',
+'BShapeSelectorHost.collect',
+'Tschedule',
+'1pathfinding/GridMovementQueries.<init>',
+'Qendpoint',
+'StityView',
+'Qrelocate',
+'Qsearch',
+'RpecialWaypoint',
+'QwithBuffs',
+'AStateSetter.castAtOnce',
+'Menter',
+'MprepareRoute',
+'MsetState',
+'=IndexNeighbourQuery.near',
+'=combat/AreaDamage.damage',
+'DDamageApplication.bookkeeping',
+'Vdamage',
+'Wrain',
+'VentryReduction',
+'Vkill',
+'VsettledTypedHit',
+'Wubtract',
+'DHitPoints.<init>',
+'DLevelScaling.hitpoints',
+'Qscale',
+'DScalingGlobals.percentages',
+'=grid/CellCostField.costLookup',
+'BFootprintOverlay.buildOverlay',
+'Srasterize',
+'SupdateFlags',
+'BGridSearchService.route',
+'Tsearch',
+'BReferenceEndpoint.everyCellInBounds',
+'Coute.<init>',
+'Hadd',
+'Hcopy',
+'Hof',
+'GSearch$Buffers.costField',
+'Vprepare',
+'VunpricedCostField',
+'NRun.<init>',
+'RbuildRoute',
+'Rexpand',
+'Rrun',
+'M.search',
+'MHeap.add',
+'Sppend',
+'=index/SpatialIndex.addToBucket',
+'PboxQuery',
+'PcentreQuery',
+'PfillBuckets',
+'Pinsert',
+'Pquery',
+'Prebuild',
+'Pscan',
+'QegmentQuery',
+'QlotOf',
+'JQuery.targetCandidates',
+'=move/AlignedStaticCheck.answer',
+'BChargeBookkeeping.postMove',
+'BDashStart.start',
+'Cisplacement.displace',
+'BGridMoveEntity.of',
+'BMovementChain.<init>',
+'PalignedStaticNeighbours',
+'Qvoidance',
+'PdashLanded',
+'Qisplace',
+'Pfollow',
+'PprepareRoute',
+'QushPass',
+'PrequestState',
+'PstartCharging',
+'Konfig.forParent',
+'TRider',
+'QwithHovering',
+'JState.<init>',
+'PforSide',
+'JVisit.movementVisit',
+'PpushbackVisit',
+'BPushPass.pushPass',
+'FbackRequest.request',
+'BRouteFollower.dashVisit',
+'Pfollow',
+'PjumpVisit',
+'Pstep',
+'QubstepLoop',
+'PtailDisplace',
+'GPreparation.prepareRoute',
+'BSpeedConfig.withIngamePathfind',
+'BWaypointSelector.selectWaypoint',
+'=state/EntityStateVisit.stateVisit',
+'CResumeHelper.resume',
+'CStateQueries.forUnitWithRoute',
+'PwithMayHoldRoute',
+'HVisitConfig.withAbility',
+'=target/CandidateSelector.select',
+'DDefaultTargetSelection.selectDefaultTarget',
+'EirectHit.resolve',
+'DHitApplication.apply',
+'DMultiTargetLookup.lookup',
+'DReferenceSetter.setReference',
+'MValidator.pendingDamageRule',
+'WsharedValidate',
+'Wvalidate',
+'FmovalNotice.entityRemoved',
+'DSelectionChain$$Lambda.test',
+'R.<init>',
+'Scandidates',
+'SdashRangeReached',
+'TefaultTarget',
+'Slambda$defaultTarget$5',
+'TookupCandidates',
+'SmultiTarget',
+'SonStartingAttack',
+'Sregister',
+'[Tower',
+'TunSelection',
+'SstartDash',
+'Svalidate',
+'[Reference',
+'Tiews',
+'DTargetingConfig$TargetingConfigBuilder.build',
+'S.builder',
+'TforUnit',
+'TremembersAnyTargets',
+'TtoBuilder',
+'MOutcome.requestRoutePreparation',
+'MState.<init>',
+'MVisit.applyHits',
+'Tttack',
+'SclearReference',
+'SdecideWhetherToKeepTheReference',
+'SkeepDashWindupConsistent',
+'Sreselect',
+'TunAttackLogic',
+'StargetingVisit',
+'DValidatorQueries.standard1v1'
+];
+unpack(cpool);
+
+n(3,62875642762)
+u(2753)
+u(2737,1844965953)
+f(9105,3,25165776,1811935872)
+u(9169)
+f(4433,5,4718583,72351606)
+u(4561)
+f(4545,7,524287,71827319)
+u(4489,63438727)
+u(4969)
+f(4913,10,524287,62914440)
+f(9145,5,82837346,1723331369)
+f(2162,6,27787211,59244431)
+f(4465,6,67633023,73400180)
+u(4585)
+u(4553)
+f(4529,9,2097148,43515821)
+u(4569)
+u(4561)
+u(4545)
+f(4593,13,6815731,36175803)
+u(4489,35651516)
+u(4969)
+u(4913)
+f(5033,6,64487301,235404863)
+f(5041,7,36700090,120586010)
+f(5137,8,25165776,95420234)
+u(5089)
+u(10,76021615)
+f(5137,7,99614530,73924467)
+u(5089)
+u(10,59244431)
+f(6737,6,73924467,94895947)
+n(6761,208666226)
+f(4481,7,1048574,81788772)
+u(4825)
+f(6753,7,82313059,65011588)
+f(5705,8,24117202,40894386)
+u(5793)
+f(4481,10,524287,40370099)
+u(4825)
+f(6801,7,40370099,60293005)
+u(6801)
+f(4417,9,2097148,46137256)
+u(4409)
+f(7889,6,58195857,742914679)
+f(7969,7,109051696,32505794)
+u(2434)
+f(8353,7,44040108,257949204)
+u(6537,63963014)
+n(11033,47185830)
+u(2698)
+f(11049,8,47185830,92274512)
+f(11033,9,12058601,36700090)
+u(2698)
+f(11041,9,36700090,43515821)
+u(2706)
+f(11065,8,43515821,54525848)
+u(2706)
+f(9569,7,54525848,238550585)
+f(10913,8,155713239,72351606)
+f(937,9,11534314,54525848)
+u(945)
+u(90)
+f(10673,7,89128790,62390153)
+f(10665,8,24641489,37748664)
+f(8289,6,69205884,141557490)
+u(8321)
+f(4361,8,4718583,134217472)
+f(4009,9,5767157,128450315)
+u(4049)
+f(4017,11,35651516,78118763)
+u(481,76545902)
+u(3993)
+u(4185)
+f(4009,15,524287,76021615)
+u(4009)
+u(4049)
+f(9137,6,95420234,92798799)
+u(9137)
+f(5145,8,35127229,57671570)
+u(1858)
+f(2745,2,84934494,60999219589)
+u(2849,60995549580)
+u(130,225443410)
+n(673,580909996)
+u(745)
+u(753)
+u(90)
+f(705,4,580909996,824179164)
+u(146)
+f(2801,4,824179164,1489499367)
+f(705,5,61341579,58195857)
+u(146)
+f(2841,5,89128790,1201665804)
+u(130,500169798)
+f(689,6,520092704,178257580)
+u(697,95420234)
+u(753)
+u(90)
+f(745,7,95420234,82837346)
+u(753)
+u(90)
+f(2809,6,82837346,44564395)
+u(681)
+u(681)
+u(697)
+u(697)
+u(90)
+f(3009,6,47710117,305135034)
+u(673,121634584)
+u(745)
+u(753)
+u(90)
+f(705,7,121634584,175636145)
+u(146)
+f(8025,6,198704773,83885920)
+u(9673)
+u(10897)
+u(11057)
+u(977)
+u(274)
+f(9673,6,93847373,41418673)
+u(10897)
+u(11057)
+u(705)
+u(146)
+f(6393,5,64487301,94371660)
+f(4361,6,2097148,92274512)
+f(4009,7,1048574,91225938)
+u(4049)
+f(4017,9,2097148,58195857)
+f(481,10,524287,57671570)
+u(3993)
+u(4185)
+f(4009,13,524287,57147283)
+u(4009)
+u(4049)
+f(2833,4,108003122,1016068206)
+u(3017)
+u(3065)
+f(2993,7,11010027,45612969)
+u(6633)
+u(6649)
+f(5329,10,6291444,39321525)
+f(3057,7,39321525,112721705)
+u(3065,105381687)
+f(3057,9,3670009,96468808)
+u(3065)
+u(3697)
+f(7473,12,11534314,75497328)
+u(8057)
+u(4361,74973041)
+f(4009,15,2097148,72875893)
+u(4049)
+f(4289,17,5767157,67108736)
+f(4009,18,3145722,63963014)
+u(4009)
+u(4049)
+f(4289,21,1048574,62914440)
+f(4009,22,2621435,60293005)
+u(4009)
+u(4049)
+f(3121,7,85983068,481295466)
+f(3121,8,524287,57147283)
+f(3793,9,18350045,38272951)
+u(6633,34602942)
+u(6649)
+f(5329,12,2621435,31981507)
+f(3337,8,49807265,59768718)
+u(3057)
+u(3057)
+u(3065)
+u(3121)
+u(3865)
+u(9865)
+u(7169)
+u(7265)
+u(7257)
+u(6985,58195857)
+f(7009,19,9961453,48234404)
+u(1089)
+u(1017)
+f(3673,8,60817292,89653077)
+f(8041,9,31457220,58195857)
+f(3865,8,65011588,108003122)
+u(9865)
+u(7169)
+u(7265)
+u(7257)
+f(6985,13,3145722,96468808)
+f(7009,14,14680036,81788772)
+u(1089)
+u(1017)
+u(745,42991534)
+u(753)
+u(90)
+f(1097,17,42991534,38797238)
+u(1025)
+u(90,33030081)
+f(6009,8,52952987,128974602)
+f(6441,9,6815731,49807265)
+u(8481)
+f(8265,11,9437166,40370099)
+u(8265)
+u(8097)
+f(7889,14,3670009,36700090)
+f(9873,9,36700090,72351606)
+u(8481)
+f(8265,11,20447193,51904413)
+u(8265)
+u(8097)
+f(7889,14,3670009,48234404)
+f(3329,7,56622996,175111858)
+u(3057,80740198)
+u(3065,72875893)
+f(3329,10,39845812,33030081)
+f(6633,8,40894386,94371660)
+u(6649)
+f(5329,10,17301471,77070189)
+f(6561,11,42467247,34602942)
+u(6577,33554368)
+u(7025)
+f(6001,7,77070189,130547463)
+f(6433,8,9961453,39845812)
+u(7161)
+u(7161)
+f(9857,8,39845812,80740198)
+f(7161,9,524287,80215911)
+f(7161,10,10485740,69730171)
+u(4417,34078655)
+u(4409)
+f(6801,11,34078655,35651516)
+f(3041,4,41418673,3692029054)
+u(2993,338689402)
+f(6633,6,1572861,337116541)
+u(6649)
+u(2074,64487301)
+n(5329,272629240)
+u(58,129498889)
+n(5169,128450315)
+u(58)
+f(3225,5,157810387,53477274)
+f(9273,6,19922906,33554368)
+f(3433,5,59768718,59244431)
+f(3425,6,3145722,56098709)
+f(3505,5,61341579,289406424)
+u(3057)
+u(1514,71303032)
+n(3113,192413329)
+u(3745)
+u(3057,40370099)
+u(3057)
+u(1514,39321525)
+f(3737,9,40370099,152043230)
+u(6633)
+u(6649)
+u(2074,44564395)
+n(5329,107478835)
+u(58,60817292)
+n(5169,46661543)
+u(58)
+f(3513,5,72351606,48758691)
+f(6289,6,1572861,35651516)
+f(3985,5,132644611,2691165171)
+f(6633,6,2621435,2688543736)
+u(6649)
+u(2074,328727949)
+n(5329,2359815787)
+u(58,1264055957)
+n(5169,1094186969)
+u(58)
+f(5801,4,1175451454,942668026)
+u(5913)
+u(5897,531102731)
+f(5921,7,14155749,473431161)
+f(5889,8,17301471,197131912)
+f(5673,9,43515821,65011588)
+f(10169,9,99614530,52952987)
+f(6873,8,99090243,38797238)
+n(6881,78118763)
+f(4481,9,5242870,61865866)
+u(4825)
+f(8449,8,94895947,74973041)
+f(8265,9,15204323,47185830)
+u(8097)
+f(7889,11,2097148,45088682)
+f(8993,7,57671570,43515821)
+u(9009)
+f(9017,9,524287,42991534)
+f(6769,6,51904413,117964575)
+f(9041,7,49282978,44564395)
+f(9009,6,69205884,284163554)
+f(9017,7,1572861,282590693)
+u(130,127926028)
+f(801,8,129498889,153091804)
+u(793)
+u(705)
+u(146)
+f(6401,4,153091804,1020786789)
+f(6353,5,9961453,974649533)
+f(3057,6,34078655,36175803)
+u(3057)
+f(4361,6,36175803,692583127)
+f(4001,7,20447193,57671570)
+n(4009,614464364)
+u(4049)
+f(921,9,13107175,55574422)
+u(889)
+u(897)
+f(905,12,14680036,40894386)
+u(226)
+f(4009,9,82313059,164626118)
+u(4009)
+u(4049)
+u(889,47710117)
+u(897)
+f(4289,12,64487301,66584449)
+u(3081,36700090)
+u(1522)
+f(4313,12,66584449,33554368)
+f(4017,9,33554368,184549024)
+f(481,10,4718583,175111858)
+f(3993,11,9961453,165150405)
+u(4185)
+f(4009,13,13631462,151518943)
+u(4009)
+u(4049)
+f(4289,16,64487301,50855839)
+n(4313,35651516)
+f(4241,9,52428700,58720144)
+u(4241)
+u(4241)
+f(4289,9,58720144,60817292)
+f(3089,10,25165776,35651516)
+u(1530)
+f(6361,6,76021615,111148844)
+f(7137,7,40370099,70778745)
+u(6969)
+f(6825,6,90701651,59768718)
+u(7257)
+u(7257)
+f(6985,9,8912879,46661543)
+f(7009,10,6815731,39845812)
+u(1089)
+u(1017)
+f(6681,4,84934494,518519843)
+u(8873)
+f(8801,6,56098709,139460342)
+u(8801)
+f(9665,8,1048574,71827319)
+u(8625)
+u(8601,64487301)
+f(8425,11,12582888,33030081)
+u(8433)
+f(9897,8,59244431,66584449)
+f(10185,9,12582888,54001561)
+u(10185)
+f(8825,6,54001561,270007805)
+f(9665,7,6291444,168296127)
+u(9665)
+u(8625)
+f(8601,10,524287,158334674)
+f(8425,11,42991534,67108736)
+u(8433)
+f(8265,13,15204323,37224377)
+u(8265)
+u(8097)
+f(7889,16,3145722,34078655)
+f(8577,11,48758691)
+u(673)
+f(9897,7,57671570,95420234)
+u(9897)
+f(10185,9,24641489,70778745)
+u(10185)
+f(10177,11,29884359,40894386)
+f(6993,4,93847373,356515160)
+u(2857)
+u(354,136838907)
+n(705,94895947)
+u(146)
+f(1145,6,94895947,81788772)
+u(370)
+f(1169,6,82313059,42467247)
+u(378)
+f(7001,4,42467247,4145537309)
+u(58,206569078)
+f(2865,5,231210567,94371660)
+u(705,49282978)
+u(146)
+f(977,6,49282978,40370099)
+u(274)
+f(9777,5,45612969,100138817)
+u(9777)
+f(10977,7,38797238,51380126)
+u(953)
+u(961)
+u(90)
+f(10273,5,61341579,3718767691)
+u(58,213384809)
+n(130,439876793)
+n(681,487062623)
+u(681)
+u(697)
+u(697)
+u(90,486538336)
+f(10281,6,487062623,2129653794)
+u(473,1638396875)
+u(74)
+f(681,7,1638396875,491256919)
+u(681)
+u(697)
+u(697)
+u(90)
+f(10289,6,491256919,448789672)
+u(58)
+f(7417,4,449313959,144178925)
+f(673,5,2097148,98041669)
+u(745)
+u(753)
+u(90)
+f(7873,4,157810387,24841242347)
+f(8129,5,10485740,3442468442)
+u(2594,2412244487)
+n(10561,1030223955)
+u(130)
+f(8137,5,1030223955,6609686209)
+u(609,754448993)
+u(593)
+u(601)
+u(2170)
+f(2442,6,754448993,2425351662)
+n(7393,86507355)
+u(58)
+f(10073,6,86507355,2609900686)
+u(58,687864544)
+n(130,1038612547)
+n(2626,883423595)
+f(10121,6,883423595,733477513)
+u(58)
+f(10641,5,734526087,42991534)
+u(2602)
+f(10649,5,42991534,45612969)
+u(2602)
+f(10681,5,45612969,14688948879)
+f(10601,6,4194296,12483273470)
+u(10721)
+f(10577,8,8912879,3342853912)
+u(10161)
+u(2570,1085274090)
+n(10473,2257579822)
+u(130,677378804)
+n(10489,1580201018)
+u(681)
+u(681)
+u(697)
+u(697)
+u(90)
+f(10617,8,1580201018,5121759703)
+u(10161,5043640940)
+u(2570,1645736893)
+n(10473,3397904047)
+u(130,1036515399)
+n(10489,2361388648)
+u(681)
+u(681)
+u(697)
+u(697)
+u(90)
+f(10697,9,2361388648,78118763)
+u(10569)
+u(10161,55574422)
+f(10473,12,19398619,36175803)
+f(10745,8,84934494,2261774118)
+u(10737,1696068445)
+u(10593)
+u(10545)
+u(58,1131935633)
+n(10089,562035664)
+u(10553)
+u(2586)
+f(10777,9,564132812,565705673)
+u(58,563608525)
+f(10753,8,565705673,1721758508)
+u(10737,1286600298)
+u(10593)
+u(10545)
+u(58,859830680)
+n(10089,426769618)
+u(10553)
+u(2586)
+f(10777,9,426769618,435158210)
+u(58,427293905)
+f(10609,6,435158210,2160062440)
+u(10761)
+f(2546,8,3145722,42991534)
+n(10081,1717564212)
+u(609,1148712817)
+u(593)
+u(601)
+u(2450)
+f(10313,9,1148712817,568851395)
+u(609)
+u(593)
+u(601)
+u(2538)
+f(10105,8,568851395,280493545)
+u(10297)
+u(10305)
+u(10265,44564395)
+u(633)
+u(617)
+u(601)
+u(2530)
+f(10409,11,44564395,235929150)
+u(2554,79167337)
+f(10401,12,104333113,131596037)
+f(10385,13,19922906,111673131)
+f(10321,14,26214350,78118763)
+u(10321)
+u(58)
+f(10321,8,85458781,101711678)
+f(10321,9,28311498,73400180)
+u(58)
+f(10689,6,90701651,38272951)
+f(7881,4,38272951,9354852941)
+u(130,583531431)
+f(10793,5,587201440,1512567995)
+u(681,1402467725)
+u(681)
+u(697)
+u(697)
+u(90)
+f(10153,6,1402467725,110100270)
+f(10137,7,7340018,102760252)
+u(10145)
+u(7481,59244431)
+u(8129)
+f(8137,11,23592915,35651516)
+f(10609,9,35651516,43515821)
+u(10761)
+f(11145,5,43515821,7255083506)
+u(11113,168296127)
+u(11017)
+u(11009)
+u(10889)
+u(10881)
+u(10873)
+f(6609,12,8388592,74448754)
+u(6601)
+u(7297)
+u(705,73924467)
+u(146)
+f(6617,12,74448754,85458781)
+u(801)
+u(793)
+u(705)
+u(146)
+f(11129,6,110624557,6682037815)
+u(10993)
+u(10825)
+u(10865,673184508)
+f(11073,10,2621435,670563073)
+u(7489)
+u(10145)
+u(7481,192937616)
+u(8129)
+u(8129,64487301)
+u(2594,44564395)
+f(8137,15,64487301,128450315)
+f(2442,16,12582888,41942960)
+f(10073,16,43515821,58195857)
+f(10609,13,72351606,477625457)
+u(10761)
+f(2546,15,2621435,32505794)
+n(10081,58195857)
+u(609,37224377)
+u(593)
+u(601)
+u(2450)
+f(10105,15,58195857,284163554)
+u(10297)
+u(10305)
+f(10409,18,20447193,263716361)
+u(2554,57147283)
+f(10377,19,74973041,81264485)
+f(10361,20,20447193,60817292)
+u(58)
+f(10401,19,60817292,107478835)
+f(10385,20,12582888,91750225)
+f(10321,21,11534314,47710117)
+u(10321)
+u(58)
+f(10329,21,47710117,32505794)
+u(753)
+u(58)
+f(10321,15,35651516,95944521)
+u(58,45088682)
+n(10321,50855839)
+u(58)
+f(10921,9,55050135,5766632713)
+u(10473,2848451271)
+u(130,622328669)
+n(10489,2226122602)
+u(681)
+u(681)
+u(697)
+u(697)
+u(90,1437070667)
+n(753,789051935)
+u(90)
+f(10513,10,789051935,1041758269)
+u(2570)
+f(11025,10,1041758269,1876423173)
+u(130,595065745)
+n(673,1281357428)
+u(90)
+f(10937,9,1281357428,209714800)
+u(609,209190513)
+u(593)
+u(601)
+u(2682)
+f(11009,9,209714800,32505794)
+u(10889)
+u(10881)
+u(10873)
+f(11137,6,32505794,379583788)
+u(11097)
+f(11089,8,45612969,333970819)
+u(9401,333446532)
+u(9721)
+f(10849,11,28835785,304610747)
+f(9457,12,3145722,46137256)
+n(9465,146800360)
+u(5945)
+f(1938,14,5767157,67633023)
+n(5649,31981507)
+f(10841,12,114818853,67108736)
+f(8169,4,67633023,1818751603)
+u(8273,236453437)
+u(8457)
+f(2793,7,1048574,66060162)
+u(2777)
+f(7881,9,14680036,41942960)
+f(11145,10,8388592,33554368)
+u(11129)
+u(10993)
+u(10825)
+f(8265,7,43515821,154140378)
+u(8265)
+u(8097)
+f(7889,10,10485740,143654638)
+f(8353,11,29884359,52428700)
+n(9569,49282978)
+f(8337,5,76021615,69730171)
+u(7921)
+u(609,45088682)
+u(593)
+u(601)
+u(2170)
+f(8345,5,69730171,1328018971)
+u(609,650115880)
+u(593)
+u(601)
+u(2170)
+f(9625,6,650115880,677903091)
+u(609,671611647)
+u(593)
+u(601)
+u(2402)
+f(10785,5,698874571,163577544)
+f(7489,6,22020054,84410207)
+u(7897,36175803)
+n(7929,36700090)
+f(6641,8,3145722,33554368)
+f(5257,9,1572861,31981507)
+u(5257)
+f(10793,6,55050135,45612969)
+u(10153)
+f(10137,8,3670009,41942960)
+u(10145)
+u(7481)
+u(8129)
+f(9289,4,41942960,8411660628)
+u(130,697825997)
+f(10793,5,699923145,1564996695)
+u(681)
+u(681)
+u(697)
+u(697)
+u(90)
+f(11145,5,1564996695,6146740788)
+u(11113,228589132)
+u(11017)
+u(11009)
+u(10889)
+u(10881)
+u(10873)
+u(6609,126353167)
+u(6601)
+u(7297)
+u(705)
+u(146)
+f(6617,12,126353167,102235965)
+u(801)
+u(793)
+u(705)
+u(146)
+f(11129,6,102235965,5743564085)
+u(10993)
+u(10825)
+f(10921,9,1572861,5188344152)
+u(10473,2340417168)
+u(130,710408885)
+n(10489,1630008283)
+u(681,1628959709)
+u(681)
+u(697)
+u(697)
+u(90,1587541036)
+n(753,41418673)
+u(90)
+f(10513,10,42467247,1162344279)
+u(2570)
+f(11025,10,1162344279,1685582705)
+u(130,684194535)
+n(673,1001388170)
+u(90)
+f(10937,9,1001388170,495975502)
+u(609,481819753)
+u(593)
+u(601)
+u(2682)
+f(11009,9,495975502,57671570)
+u(10889)
+u(10881)
+u(10873)
+f(11137,6,57671570,174587571)
+u(11097)
+u(11089)
+u(9401)
+u(9721)
+f(10849,11,8388592,166198979)
+f(9465,12,9437166,147324647)
+u(5945)
+f(1938,14,9961453,74973041)
+n(5649,41942960)
+f(9305,4,71827319,1596978202)
+u(609,776993334)
+u(593)
+u(601)
+u(2378)
+f(9625,5,776993334,819460581)
+u(609,818936294)
+u(593)
+u(601)
+u(2402)
+f(5457,2,823654877,31457220)
+u(5465)
+u(5465)
+
+search();
+</script></body></html>
