@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import org.crforge.core.pathfinding.GridEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -485,6 +486,77 @@ class SpatialIndexTest {
     assertThat(found).containsExactly(corner);
     // The accepted entity once; the rejected one in each of its four buckets.
     assertThat(tested).containsExactly("corner_1", "corner_2", "corner_2", "corner_2", "corner_2");
+  }
+
+  /**
+   * A query answers from the entities by slot while each was put in once, and from the walk over
+   * the buckets once one was put in twice. Putting an entity in again where it stands adds nothing
+   * to an answer, so the two indexes below must answer every query alike: the same entities in the
+   * same order.
+   */
+  @Test
+  @DisplayName("a query answers the same list in the same order with and without the bucket walk")
+  void aQueryAnswersAlikeBySlotAndByBucket() {
+    Random random = new Random(20261231);
+    // The standard arena, and one of 64 bucket columns and rows, the most a query's order keeps.
+    for (int cells : new int[] {0, 130}) {
+      int cellsWide = cells == 0 ? ARENA_CELLS_WIDE : cells;
+      int cellsHigh = cells == 0 ? ARENA_CELLS_HIGH : cells;
+      int unitsWide = cellsWide * 500;
+      int unitsHigh = cellsHigh * 500;
+      for (int round = 0; round < 300; round++) {
+        List<GridEntity> entities = new ArrayList<>();
+        int count = 1 + random.nextInt(round % 10 == 0 ? 90 : 24);
+        for (int i = 0; i < count; i++) {
+          GridEntity e = new GridEntity();
+          e.setId(i + 1);
+          e.setSide(random.nextInt(8) == 0 ? SpatialIndex.NEUTRAL_SIDE : random.nextInt(2));
+          e.setType(random.nextInt(4) == 0 ? 3 : 5);
+          // Some stand past the arena's edges, wholly or in part.
+          e.setX(random.nextInt(unitsWide + 6000) - 3000);
+          e.setY(random.nextInt(unitsHigh + 6000) - 3000);
+          e.setCollisionRadius(
+              switch (random.nextInt(6)) {
+                case 0 -> 0;
+                case 1 -> 1000 + random.nextInt(1500);
+                default -> 1 + random.nextInt(900);
+              });
+          e.setMovementActive(random.nextBoolean());
+          e.setCrownTower(random.nextInt(5) == 0);
+          e.setBuilding(random.nextInt(3) == 0);
+          entities.add(e);
+        }
+        SpatialIndex bySlot = new SpatialIndex(cellsWide, cellsHigh);
+        bySlot.rebuild(entities);
+        SpatialIndex byBucket = new SpatialIndex(cellsWide, cellsHigh);
+        byBucket.rebuild(entities);
+        byBucket.insert(entities.get(random.nextInt(count)));
+        // The entities move after the index is built, as they do within a step.
+        for (GridEntity e : entities) {
+          e.setX(e.getX() + random.nextInt(401) - 200);
+          e.setY(e.getY() + random.nextInt(401) - 200);
+        }
+        for (int q = 0; q < 40; q++) {
+          SpatialQuery query =
+              new SpatialQuery(
+                  random.nextInt(unitsWide + 4000) - 2000,
+                  random.nextInt(unitsHigh + 4000) - 2000,
+                  random.nextInt(4) == 0 ? random.nextInt(900) : random.nextInt(12_000),
+                  random.nextInt(3) == 0 ? 1 + random.nextInt(6000) : 0,
+                  random.nextBoolean(),
+                  random.nextBoolean(),
+                  random.nextInt(3) == 0 ? 1 << 5 : 0,
+                  random.nextInt(3) - 1);
+          List<GridEntity> slots = bySlot.query(query);
+          List<GridEntity> buckets = byBucket.query(query);
+          assertThat(slots)
+              .as("%s over %d entities", query, count)
+              .containsExactlyElementsOf(buckets);
+          bySlot.release(slots);
+          byBucket.release(buckets);
+        }
+      }
+    }
   }
 
   @Test

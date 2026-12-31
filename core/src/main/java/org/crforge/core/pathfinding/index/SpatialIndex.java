@@ -34,6 +34,11 @@ import org.crforge.core.pathfinding.math.FixedMath;
  * and the buckets hold slots. A query marks the slots it has seen in a word array, one bit a slot,
  * so it tells an entity it has already met in an earlier bucket from a bit test.
  *
+ * <p>The circle and box query ({@link #query(SpatialQuery)}) does not walk the buckets while every
+ * entity was put in once, as a rebuild does: it tests each entity once, by slot, and sorts the
+ * accepted ones into the order the walk would have met them in (see {@link #scan}). The answer is
+ * the same list; the other queries walk the buckets.
+ *
  * <p>Results come from a pool of ten lists. A query takes one and answers null when the pool is
  * empty; the caller returns the list with {@link #release(List)} when it is done with it.
  *
@@ -91,6 +96,29 @@ public final class SpatialIndex {
   private GridEntity[] entities = new GridEntity[16];
 
   private int entityCount;
+
+  /**
+   * Per slot, the bucket columns its entity was put in, bit {@code cx} for column {@code cx}, and
+   * the bucket rows, bit {@code cy} for row {@code cy}: the entity is in every bucket of those
+   * columns and rows, and in no other. Both are zero for an entity that lies off the arena.
+   */
+  private long[] slotColumns = new long[16];
+
+  private long[] slotRows = new long[16];
+
+  /**
+   * True while every entity in the index was put in once since the last clear. Each bucket then
+   * holds its slots in ascending order, which is what lets a query go through the slots instead of
+   * the buckets (see {@link #scan}).
+   */
+  private boolean insertedOnce = true;
+
+  /**
+   * The accepted slots of a query that goes through the slots, each under the bucket the walk would
+   * first meet it in: that bucket's column, then its row, then the slot, from the highest bits
+   * down.
+   */
+  private long[] scanKeys = new long[16];
 
   /**
    * The words a query marks the slots it has seen in, one bit a slot, kept between queries; {@code
@@ -183,12 +211,23 @@ public final class SpatialIndex {
     if (radius < 1) {
       return;
     }
+    int known = entityCount;
     int slot = slotOf(entity);
+    if (slot < known) {
+      insertedOnce = false;
+    }
     int margin = entity.isMovementActive() ? radius + MOVING_ENTITY_MARGIN : radius;
     int xLow = (entity.getX() - margin) >> BUCKET_SHIFT;
     int xHigh = (entity.getX() + margin) >> BUCKET_SHIFT;
     int yLow = (entity.getY() - margin) >> BUCKET_SHIFT;
     int yHigh = (entity.getY() + margin) >> BUCKET_SHIFT;
+    if (slot == known) {
+      // The columns and rows the loop below fills, as bits; none when the square is off the arena.
+      long columns = xLow <= xHigh && yLow <= yHigh ? span(xLow, xHigh, width) : 0;
+      long rows = columns != 0 ? span(yLow, yHigh, high) : 0;
+      slotColumns[slot] = rows != 0 ? columns : 0;
+      slotRows[slot] = rows;
+    }
     if (xLow <= xHigh && yLow <= yHigh) {
       for (int cx = xLow; cx <= xHigh; cx++) {
         if (cx < 0 || cx >= width) {
@@ -227,6 +266,8 @@ public final class SpatialIndex {
     }
     if (entityCount == entities.length) {
       entities = Arrays.copyOf(entities, 2 * entityCount);
+      slotColumns = Arrays.copyOf(slotColumns, 2 * entityCount);
+      slotRows = Arrays.copyOf(slotRows, 2 * entityCount);
     }
     entities[entityCount] = entity;
     return entityCount++;
@@ -241,6 +282,7 @@ public final class SpatialIndex {
     filledCount = 0;
     Arrays.fill(entities, 0, entityCount, null);
     entityCount = 0;
+    insertedOnce = true;
     populated = false;
   }
 
@@ -277,7 +319,15 @@ public final class SpatialIndex {
     if (xLow > xHigh || yLow > yHigh) {
       return result;
     }
-    long rowRange = rowRange(yLow, yHigh);
+    long rowRange = span(yLow, yHigh, high);
+    if (insertedOnce && width <= Long.SIZE) {
+      // Every entity once, by slot: the same answer in the same order as the walk below.
+      scan(query, span(xLow, xHigh, width), rowRange, result);
+      if (!result.isEmpty() && query.kingsLast()) {
+        moveKingsLast(result);
+      }
+      return result;
+    }
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -319,6 +369,79 @@ public final class SpatialIndex {
   }
 
   /**
+   * Answers a query by going through the slots instead of the buckets, with the same entities in
+   * the same order as the walk over the buckets gives.
+   *
+   * <p>An entity is in every bucket of its columns and rows, and the query covers every bucket of
+   * its own, so the buckets they share are a rectangle too. The walk goes by ascending column, then
+   * ascending row, so it first meets the entity in the rectangle's lowest column and, there, its
+   * lowest row. Within one bucket it meets the slots in ascending order, since every entity was put
+   * in once. The accepted entities sorted by that first column, then that first row, then the slot
+   * are therefore in the walk's order.
+   *
+   * <p>The index holds a few entities, each in several buckets, so this tests each entity once
+   * where the walk meets most of them several times.
+   *
+   * @param query the query
+   * @param columns the bucket columns the query covers, as bits, cut to the arena
+   * @param rows the bucket rows the query covers, as bits, cut to the arena
+   * @param result the list the accepted entities are added to
+   */
+  private void scan(SpatialQuery query, long columns, long rows, List<GridEntity> result) {
+    if (scanKeys.length < entityCount) {
+      scanKeys = new long[entities.length];
+    }
+    long[] keys = scanKeys;
+    int accepted = 0;
+    for (int slot = 0; slot < entityCount; slot++) {
+      long sharedColumns = slotColumns[slot] & columns;
+      long sharedRows = slotRows[slot] & rows;
+      if (sharedColumns == 0 || sharedRows == 0) {
+        continue;
+      }
+      GridEntity entity = entities[slot];
+      if (query.typeMask() >= 1 && ((query.typeMask() >>> entity.getType()) & 1) == 0) {
+        continue;
+      }
+      if (query.excludeTeam() != -1 && team(entity) == query.excludeTeam()) {
+        continue;
+      }
+      if (!accepts(entity, query)) {
+        continue;
+      }
+      // The bucket the walk first meets the entity in: at most 64 columns and 64 rows, so six
+      // bits each.
+      long first =
+          (Long.numberOfTrailingZeros(sharedColumns) << 6) | Long.numberOfTrailingZeros(sharedRows);
+      long key = (first << Integer.SIZE) | slot;
+      // Sorted as they come: the keys before this one are in order, and it goes after the last
+      // that is lower.
+      int at = accepted++;
+      while (at > 0 && keys[at - 1] > key) {
+        keys[at] = keys[at - 1];
+        at--;
+      }
+      keys[at] = key;
+    }
+    for (int i = 0; i < accepted; i++) {
+      result.add(entities[(int) keys[i]]);
+    }
+  }
+
+  /**
+   * The bits of the buckets from {@code low} to {@code high}, both included, cut to the {@code
+   * count} buckets the arena has that way; none when nothing of the range is on the arena.
+   */
+  private static long span(int low, int high, int count) {
+    int first = Math.max(low, 0);
+    int last = Math.min(high, count - 1);
+    if (first > last) {
+      return 0;
+    }
+    return (-1L >>> (Long.SIZE - 1 - (last - first))) << first;
+  }
+
+  /**
    * Answers the entities a segment query accepts: the buckets over the segment's box widened by the
    * width each way, x outer and y inner, each bucket in insertion order. Every entity is visited
    * once, whether accepted or not, and accepted by the test, which the caller gives: the filter and
@@ -345,7 +468,7 @@ public final class SpatialIndex {
     if (xLow > xHigh || yLow > yHigh) {
       return result;
     }
-    long rowRange = rowRange(yLow, yHigh);
+    long rowRange = span(yLow, yHigh, high);
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, this.width - 1);
@@ -405,7 +528,7 @@ public final class SpatialIndex {
       return result;
     }
     int reach = radius * radius;
-    long rowRange = rowRange(yLow, yHigh);
+    long rowRange = span(yLow, yHigh, high);
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -463,7 +586,7 @@ public final class SpatialIndex {
     if (yLow > yHigh) {
       return result;
     }
-    long rowRange = rowRange(yLow, yHigh);
+    long rowRange = span(yLow, yHigh, high);
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -543,19 +666,6 @@ public final class SpatialIndex {
       return partitioned;
     }
     return result;
-  }
-
-  /**
-   * The bits of the bucket rows from {@code yLow} to {@code yHigh}, both included, cut to the
-   * arena's rows; none when nothing of the range is on the arena.
-   */
-  private long rowRange(int yLow, int yHigh) {
-    int low = Math.max(yLow, 0);
-    int highRow = Math.min(yHigh, high - 1);
-    if (low > highRow) {
-      return 0;
-    }
-    return (-1L >>> (Long.SIZE - 1 - (highRow - low))) << low;
   }
 
   /**
