@@ -6,7 +6,99 @@ description: 'The earlier benchmark baselines of crforge''s Clash Royale battle 
 
 The battle core's earlier baselines and each round of optimisations, newest first, kept with their numbers and profiles. The benchmark, its workloads and the profiler commands are described in [Performance](performance.md), which also holds the current baseline.
 
-The benchmark's figures on this page were all taken before 2026-12-28, when one operation was one battle and a fork timed only some hundred battles of a long list, the same ones in every fork. They are not comparable with figures taken since, which time whole passes over the list ([why](#the-gap-to-the-baseline-of-2026-10-28)).
+Since [the baseline of 2026-12-28](#baseline-with-whole-passes-2026-12-28) the benchmark times whole passes over the list. The benchmark's figures in the sections below that one were taken before, when one operation was one battle and a fork timed only some hundred battles of a long list, the same ones in every fork. They are not comparable with the figures taken since ([why](#the-gap-to-the-baseline-of-2026-10-28)).
+
+## The eighth optimisations (2026-12-31)
+
+One change, to the largest single cost in the profile: `SpatialIndex.query`, 23% of the step time at `main` 133d13b0, 17% of it the walk over the buckets itself (#1044).
+
+The index covers the arena with 576 buckets (18 by 32) and lists an entity in every bucket its square touches: a princess tower in about 9, a walking troop in about 4. A targeting query's circle is 8 to 11 tiles wide, which is most of the arena. Counted on every seventh battle of the 674 (97 battles, 453,776 steps):
+
+| A query, on average | |
+|---------------------|---|
+| Queries a step | 14.1 |
+| Entities in the index | 13.3 |
+| Filled buckets walked | 19.3 |
+| Entries met | 25.4 |
+| Entries that were an entity already seen | 20.8 |
+| Entities accepted | 3.3 |
+
+- 41% of the queries have a radius of 8,000 units or more (choosing targets), and 53% one of 500 to 999 (the neighbours of a moving unit).
+- So a query looked at 25 entries to test fewer than 5 entities, since it met most entities in several buckets.
+
+The query now goes through the entities once, by slot, and not through the buckets:
+
+- When an entity is put in the index it notes the bucket columns and the bucket rows it went into, as bits: what the buckets already say, per entity instead of per bucket. The same `insert` writes both, and both last one step, until the next rebuild.
+- A query tests each entity once: whether it shares a bucket with the query's circle, then the same type, team and distance tests as before, on the entity's live position.
+- The order of the answer decides ties in target choice, so it stays the walk's order. The buckets an entity shares with a query form a rectangle, and the walk goes by ascending column, then ascending row, so it first meets the entity in that rectangle's lowest column and row. The accepted entities sorted by that bucket, then by slot, are in the walk's order.
+- The walk stays for the centre, box, segment and list queries, and for an index with an entity put in twice, where a bucket's entries are no longer in slot order. A rebuild puts each entity in once, so a battle never takes that way.
+- Scanning only for a query over at least 9 or at least 20 buckets, and walking for a smaller one, was no faster than scanning for every query (two rounds each), so every query scans.
+
+It was held to the observations of all 674 battles hashing byte-identical to main's, to every reference battle of 17.456.261212, 17.456.261213 and 17.456.270104, and to the unit tests. A new test asks an index that scans and one that walks the same 24,000 random queries.
+
+Against main 133d13b0: both builds played all 674 battles in a fresh JVM, one warm-up pass and two measured passes, in six rounds with the order of the two builds swapped every round. The gain is the mean of the six rounds' gains, with its standard error:
+
+| Round | main 133d13b0 (ticks/s) | The change | Gain |
+|-------|-------------------------|------------|------|
+| 1 | 114,745 | 129,665 | +13.0% |
+| 2 | 111,687 | 132,227 | +18.4% |
+| 3 | 113,593 | 134,800 | +18.7% |
+| 4 | 112,614 | 134,275 | +19.2% |
+| 5 | 113,254 | 131,140 | +15.8% |
+| 6 | 117,203 | 135,518 | +15.6% |
+| Mean | 113,850 | 132,937 | +16.8% (1.0) |
+
+The bytes allocated a step did not change (about 7.1 KB): the answer is the same list, made the same way.
+
+The full benchmark next to main 133d13b0 (main, the change, the change, main): `replays` 118,610 and 112,530 to 132,897 and 133,358 steps a second (+15.2% between the means), `allCases` 116,836 and 113,033 to 133,250 and 137,927 (+18.0%), `allCasesFourThreads` 451,412 and 447,057 to 507,296 and 530,345 (+15.5%). It gave [the current baseline](performance.md#baseline-2026-12-31), which also holds the profile before and after with its flame graphs.
+
+## Baseline with whole passes (2026-12-28)
+
+The first baseline with whole passes over the list, and the baseline until [the eighth optimisations](#the-eighth-optimisations-2026-12-31):
+
+- Source `main` 4a85f5b2 (#1031), with the benchmark changed to time whole passes. The battle core is that of [the baseline of 2026-12-27](#baseline-after-the-seventh-optimisations-2026-12-27) (#1034).
+- Data version 17.456.261213. The workload is the one of 2026-12-27: 674 real Ladder battles of 17.456.261213, played from anonymized copies kept outside the repositories and laid out as a references folder (see [A data version without references](performance.md#a-data-version-without-references)). They are a random sample with the same count and the same share of each game mode as [the workload of 2026-10-28](#baseline-after-the-sixth-optimisations-2026-10-28). The battle core refuses none of them. All are replays, so `allCases` runs the same battles as `replays`, in the same order.
+- Java 21.0.9 (Temurin), Apple M4 Pro (10 performance and 4 efficiency cores), 48 GB.
+- JMH defaults, run twice, about 20 minutes a run. Score and error as JMH prints them.
+- The machine was in use. The load average over one minute was 3.2 to 22.6 in the first run (6.2 on average) and 2.0 to 11.0 in the second (5.0 on average), the benchmark's own threads included.
+
+A pass is 2,967,413 steps, and every measured iteration ran one pass on each thread. The bytes a step are the bytes of a pass divided by those steps:
+
+| Workload | Threads | Run | ticks/s | passes/s | Allocated per pass | Allocated per tick |
+|----------|---------|-----|---------|----------|--------------------|--------------------|
+| `replays` | 1 | first | 113,946 +- 4,760 | 0.0384 +- 0.0016 | 21.2 GB | about 7.2 KB |
+| `replays` | 1 | second | 115,990 +- 1,479 | 0.0391 +- 0.0005 | 21.0 GB | about 7.1 KB |
+| `allCases` | 1 | first | 112,310 +- 4,742 | 0.0378 +- 0.0016 | 21.4 GB | about 7.2 KB |
+| `allCases` | 1 | second | 118,094 +- 5,145 | 0.0398 +- 0.0017 | 21.2 GB | about 7.2 KB |
+| `allCasesFourThreads` | 4 | first | 441,708 +- 6,139 | 0.1489 +- 0.0021 | 21.0 GB | about 7.1 KB |
+| `allCasesFourThreads` | 4 | second | 447,757 +- 9,660 | 0.1509 +- 0.0033 | 20.9 GB | about 7.0 KB |
+
+Read as:
+
+- A real battle runs at about 115,000 steps a second on one thread (the mean of the four runs on one thread), about 5,750 times the game's own 20 steps a second: a battle of about 4,400 steps (the workload's average) in about 38 ms.
+- Four threads give 3.9 times one thread.
+- `replays` and `allCases` do the same work here, so the difference between them is noise: 112,310 to 118,094 steps a second over the four runs. That is why a change is measured next to its base and not against a number on this page.
+- Figures before this baseline timed part of each list and are not comparable with these. For example d7aaec93, the commit of the baseline of 2026-10-28, gave 122,641 steps a second as `replays` and 117,040 as `allCases` on the same 674 battles, because the two timed different parts of the list ([the gap to the baseline of 2026-10-28](#the-gap-to-the-baseline-of-2026-10-28)).
+
+The profile below belongs to [the baseline of 2026-12-27](#baseline-after-the-seventh-optimisations-2026-12-27), and none was taken for this one: the battle core's code is the same. It was taken with the benchmark as it was then, so it covers part of the list. What it shows of the replays (async-profiler, 9,948 CPU samples inside the steps, load average 3.8 to 4.9 during the run), beside [the profile at 42266ec7](#baseline-at-42266ec7-2026-12-27):
+
+| Share of step time | At 42266ec7 | Where |
+|--------------------|-------------|-------|
+| 39% | 35% | choosing targets (`TargetingVisit.reselect` 34%); the six towers alone 13% |
+| 23% | 20% | `SpatialIndex.query` (most of it inside the above, the rest in the push and avoidance passes): its own walk over the buckets 17%, before 15% |
+| 21% | 20% | preparing routes (`RoutePreparation`): the route search 14%, the scan for the cell to walk to (`ReferenceEndpoint`) 6% |
+| 10% | 9% | following routes |
+| 11% | 10% | the world's pre-pass (`BattleWorld.prePass`): the spatial index rebuilt 6%; the building footprints drawn 2% |
+| 4% | 5% | the holder's cleanup |
+| 2% | 5% | the commands, most of it card plays |
+| 1.5% | 4% | action rows built per target of an area hit (`ActionRows.build`); the buff's record is now read from its row once a battle (`BuffRecords.buff` 0.1%, before 2%) |
+| 2% | 2% | the `WaitToActivate` action's expression, evaluated every step |
+
+The large parts were not changed: their shares grew because the step as a whole takes less time. Of the bytes allocated, `SpatialIndex.query`'s result lists are 18%, and `ActionRows.build` went from 7% to 2%.
+
+![CPU flame graph of Battle.step after the seventh optimisations](assets/performance-2026-12-27-cpu.png)
+
+![Allocation flame graph of Battle.step after the seventh optimisations](assets/performance-2026-12-27-alloc.png)
 
 ## The gap to the baseline of 2026-10-28
 
@@ -83,7 +175,7 @@ Read as:
 - Against `main` 42266ec7 in the runs next to these: `replays` 108,832 to 116,644 steps a second (+7.2%, the means of two runs each), `allCases` 104,953 to 114,088 (+8.7%), `allCasesFourThreads` 429,518 to 444,873 (+3.6%, six runs each), and about 7.6 KB to about 7.0 KB allocated a step.
 - The same `main` 42266ec7 ran `replays` at 114,331 steps a second that morning, with the machine quieter ([the baseline at 42266ec7](#baseline-at-42266ec7-2026-12-27)). A run moves by a few percent with what else the machine does, which is why a change is measured next to its base and not against a number on this page.
 
-The profile taken at this baseline is still the current one, with its flame graphs, in [Performance](performance.md#baseline-2026-12-28).
+The profile taken at this baseline, with its flame graphs, is in [the baseline of 2026-12-28](#baseline-with-whole-passes-2026-12-28).
 
 ## The seventh optimisations (2026-12-27)
 
