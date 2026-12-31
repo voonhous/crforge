@@ -39,6 +39,12 @@ import org.crforge.core.pathfinding.math.FixedMath;
  * accepted ones into the order the walk would have met them in (see {@link #scan}). The answer is
  * the same list; the other queries walk the buckets.
  *
+ * <p>The buckets themselves are filled late. Putting an entity in notes its slot and its bucket
+ * columns and rows; the buckets get their slots when a query first walks them, or when an entity is
+ * put in a second time. Most steps of a battle ask only queries that go by slot, and their buckets
+ * are never filled. What a bucket holds when it is walked is what it would hold had each entity
+ * gone into it as it was put in.
+ *
  * <p>Results come from a pool of ten lists. A query takes one and answers null when the pool is
  * empty; the caller returns the list with {@link #release(List)} when it is done with it.
  *
@@ -114,6 +120,19 @@ public final class SpatialIndex {
   private boolean insertedOnce = true;
 
   /**
+   * Whether an entity's slot goes into its buckets as the entity is put in. False on an arena whose
+   * bucket columns fit in a word: the entity's columns and rows are noted, and the buckets are
+   * filled from them when they are first needed (see {@link #fillBuckets()}).
+   */
+  private final boolean fillsAtOnce;
+
+  /**
+   * Whether the buckets hold the slot of every entity put in since the last clear. While false the
+   * entities' slots, columns and rows alone say what is in the index.
+   */
+  private boolean bucketsFilled;
+
+  /**
    * The accepted slots of a query that goes through the slots, each under the bucket the walk would
    * first meet it in: that bucket's column, then its row, then the slot, from the highest bits
    * down.
@@ -165,6 +184,8 @@ public final class SpatialIndex {
     this.bucketSizes = new int[width * high];
     this.filled = new int[width * high];
     this.occupied = new long[width];
+    this.fillsAtOnce = width > Long.SIZE;
+    this.bucketsFilled = fillsAtOnce;
   }
 
   /**
@@ -205,6 +226,11 @@ public final class SpatialIndex {
    * radius below one is skipped; a moving entity's square is widened by {@link
    * #MOVING_ENTITY_MARGIN}. An entity put in again before a clear keeps its slot, so a query still
    * answers it once.
+   *
+   * <p>The entity's slot goes into those buckets at once only when the buckets are already filled;
+   * otherwise its columns and rows are noted and {@link #fillBuckets()} puts it in later. An entity
+   * put in a second time fills the buckets first, so that they hold the entities put in before it,
+   * and then goes into the buckets of where it stands now, after them.
    */
   public void insert(GridEntity entity) {
     int radius = entity.getCollisionRadius();
@@ -215,6 +241,7 @@ public final class SpatialIndex {
     int slot = slotOf(entity);
     if (slot < known) {
       insertedOnce = false;
+      fillBuckets();
     }
     int margin = entity.isMovementActive() ? radius + MOVING_ENTITY_MARGIN : radius;
     int xLow = (entity.getX() - margin) >> BUCKET_SHIFT;
@@ -228,7 +255,7 @@ public final class SpatialIndex {
       slotColumns[slot] = rows != 0 ? columns : 0;
       slotRows[slot] = rows;
     }
-    if (xLow <= xHigh && yLow <= yHigh) {
+    if (bucketsFilled && xLow <= xHigh && yLow <= yHigh) {
       for (int cx = xLow; cx <= xHigh; cx++) {
         if (cx < 0 || cx >= width) {
           continue;
@@ -237,21 +264,48 @@ public final class SpatialIndex {
           if (cy < 0 || cy >= high) {
             continue;
           }
-          int entry = width * cy + cx;
-          int size = bucketSizes[entry];
-          if (size == 0) {
-            filled[filledCount++] = entry;
-            occupied[cx] |= 1L << cy;
-          }
-          if (size == buckets[entry].length) {
-            buckets[entry] = Arrays.copyOf(buckets[entry], Math.max(4, 2 * size));
-          }
-          buckets[entry][size] = slot;
-          bucketSizes[entry] = size + 1;
+          addToBucket(cx, cy, slot);
         }
       }
     }
     populated = true;
+  }
+
+  /** Adds a slot at the end of bucket {@code (cx, cy)}. */
+  private void addToBucket(int cx, int cy, int slot) {
+    int entry = width * cy + cx;
+    int size = bucketSizes[entry];
+    if (size == 0) {
+      filled[filledCount++] = entry;
+      occupied[cx] |= 1L << cy;
+    }
+    if (size == buckets[entry].length) {
+      buckets[entry] = Arrays.copyOf(buckets[entry], Math.max(4, 2 * size));
+    }
+    buckets[entry][size] = slot;
+    bucketSizes[entry] = size + 1;
+  }
+
+  /**
+   * Fills the buckets, if they are not filled yet, with the entities put in so far: each slot in
+   * turn into the buckets of its columns and rows, by ascending column and then row, which is the
+   * order in which the entities were put in and the buckets each went into. A query that walks the
+   * buckets asks for it first.
+   */
+  private void fillBuckets() {
+    if (bucketsFilled) {
+      return;
+    }
+    bucketsFilled = true;
+    for (int slot = 0; slot < entityCount; slot++) {
+      long slotsRows = slotRows[slot];
+      for (long columns = slotColumns[slot]; columns != 0; columns &= columns - 1) {
+        int cx = Long.numberOfTrailingZeros(columns);
+        for (long rows = slotsRows; rows != 0; rows &= rows - 1) {
+          addToBucket(cx, Long.numberOfTrailingZeros(rows), slot);
+        }
+      }
+    }
   }
 
   /**
@@ -283,6 +337,7 @@ public final class SpatialIndex {
     Arrays.fill(entities, 0, entityCount, null);
     entityCount = 0;
     insertedOnce = true;
+    bucketsFilled = fillsAtOnce;
     populated = false;
   }
 
@@ -328,6 +383,7 @@ public final class SpatialIndex {
       }
       return result;
     }
+    fillBuckets();
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -469,6 +525,7 @@ public final class SpatialIndex {
       return result;
     }
     long rowRange = span(yLow, yHigh, high);
+    fillBuckets();
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, this.width - 1);
@@ -529,6 +586,7 @@ public final class SpatialIndex {
     }
     int reach = radius * radius;
     long rowRange = span(yLow, yHigh, high);
+    fillBuckets();
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -587,6 +645,7 @@ public final class SpatialIndex {
       return result;
     }
     long rowRange = span(yLow, yHigh, high);
+    fillBuckets();
     long[] seen = takeMarks();
     try {
       for (int cx = Math.max(xLow, 0), lastCx = Math.min(xHigh, width - 1); cx <= lastCx; cx++) {
@@ -633,6 +692,7 @@ public final class SpatialIndex {
     }
     freeResultLists--;
     List<GridEntity> result = new ArrayList<>();
+    fillBuckets();
     long[] seen = takeMarks();
     try {
       for (int cx = 0; cx < width; cx++) {

@@ -131,6 +131,7 @@ Read as:
 - Against `main` before the change in the runs next to these (one before the two runs, one after): `replays` 115,570 to 133,127 steps a second (+15.2%, the means of two runs each), `allCases` 114,934 to 135,589 (+18.0%), `allCasesFourThreads` 449,234 to 518,821 (+15.5%). The bytes allocated a step did not change.
 - `replays` and `allCases` do the same work here, so the difference between them is noise: 132,897 to 137,927 steps a second over the four runs. That is why a change is measured next to its base and not against a number on this page.
 - Figures from before 2026-12-28 timed part of each list and are not comparable with these ([the gap to the baseline of 2026-10-28](performance-history.md#the-gap-to-the-baseline-of-2026-10-28)).
+- Since this baseline the spatial index fills its buckets only for a query that walks them ([the ninth optimisations](performance-history.md#the-ninth-optimisations-2026-12-31)): +3.5% (standard error 1.5) next to its base. The figures above were not taken again.
 
 What the profile of the replays shows at this baseline (async-profiler, as above, 67,137 CPU samples inside the steps, load average 2.7 to 7.3 during the run), beside a profile of `main` before the change taken the same day (133d13b0, 77,218 samples for the same passes, load average 4.6 to 8.1):
 
