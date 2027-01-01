@@ -410,6 +410,7 @@ public final class LadderMatch implements BattleMode {
       matchSide.getHand().deal(DeckShuffle.order(deck, draw + playerWords[side]));
       sides.add(matchSide);
     }
+    world.setTimelineClock(timeline::getTimeMs);
     // The kings' elixir, which a collector's payout and a unit's death pay into.
     world.setKingElixir(
         new KingElixir() {

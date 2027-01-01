@@ -26,6 +26,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  * last time ends on its next update, and MaxRepetitions 0 ends it on its first, before it ever
  * fires. A paused run is not ended while the pause holds.
  *
+ * <p>After the pause and repetition checks, a true ResetTimerCondition restores the counter to
+ * StartCounterAt. That step neither advances the counter nor spends a repetition.
+ *
  * <p>The rate is asked on every step, so a buff listed or taken off mid-interval changes only the
  * steps from then on. A rate below 1 - a stun's - moves nothing and fires nothing on that step.
  */
@@ -48,7 +51,9 @@ import org.crforge.core.fidelity.FidelityStatus;
             + " after the pause tag and before the counter moves, ending the run on the update after"
             + " its last firing) is held by BattleIntervalRepetitionsTest only: the one row of the"
             + " data that sets it restarts a presentation chain, so no recorded battle tells it"
-            + " from a run that never ends.")
+            + " from a run that never ends. ResetTimerCondition restoring StartCounterAt and"
+            + " holding the step is covered by BattleIntervalRepetitionsTest only. Its order with"
+            + " the pause, repetition and rate checks has no recorded battle.")
 public final class Interval extends RowAction {
 
   /** The rate of a row that follows no speed, and the hit speed a row that follows it scales. */
@@ -64,6 +69,7 @@ public final class Interval extends RowAction {
   private final LongSupplier ownerTags;
   private final IntSupplier ratePercent;
   private final int maxRepetitions;
+  private final IntSupplier resetTimerCondition;
 
   /**
    * An interval without MaxRepetitions, which never ends on its own.
@@ -106,6 +112,39 @@ public final class Interval extends RowAction {
       LongSupplier ownerTags,
       IntSupplier ratePercent,
       int maxRepetitions) {
+    this(
+        row,
+        intervalMs,
+        startCounterMs,
+        action,
+        pauseMask,
+        ownerTags,
+        ratePercent,
+        maxRepetitions,
+        null);
+  }
+
+  /**
+   * @param row the row's shared columns
+   * @param intervalMs the time between two firings
+   * @param startCounterMs the counter's start value
+   * @param action what it fires, or null
+   * @param pauseMask the tags that hold it still, 0 for none
+   * @param ownerTags the owner's tags as they stand
+   * @param ratePercent the rate its steps follow, 100 for the usual
+   * @param maxRepetitions the count of firings after which the run ends, {@link #NO_LIMIT} for none
+   * @param resetTimerCondition the expression that restarts the counter, or null
+   */
+  public Interval(
+      ActionRow row,
+      int intervalMs,
+      int startCounterMs,
+      BattleAction action,
+      long pauseMask,
+      LongSupplier ownerTags,
+      IntSupplier ratePercent,
+      int maxRepetitions,
+      IntSupplier resetTimerCondition) {
     super(row);
     this.intervalMs = intervalMs;
     this.startCounterMs = startCounterMs;
@@ -114,6 +153,7 @@ public final class Interval extends RowAction {
     this.ownerTags = ownerTags;
     this.ratePercent = ratePercent;
     this.maxRepetitions = maxRepetitions;
+    this.resetTimerCondition = resetTimerCondition;
   }
 
   @Override
@@ -144,6 +184,10 @@ public final class Interval extends RowAction {
       if (maxRepetitions != NO_LIMIT && repetitions >= maxRepetitions) {
         // The count has reached MaxRepetitions: the run ends before its counter moves.
         finish();
+        return;
+      }
+      if (resetTimerCondition != null && resetTimerCondition.getAsInt() != 0) {
+        counter = startCounterMs;
         return;
       }
       int rate = ratePercent.getAsInt();

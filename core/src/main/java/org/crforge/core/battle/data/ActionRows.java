@@ -542,6 +542,7 @@ public final class ActionRows {
                   "Interval",
                   "StartCounterAt",
                   "MaxRepetitions",
+                  "ResetTimerCondition",
                   "ActionToExecute",
                   "PauseTag",
                   "AffectedByHitSpeed",
@@ -1700,7 +1701,8 @@ public final class ActionRows {
                     f.has("PauseTag") ? tagMask(f.get("PauseTag").asText()) : 0,
                     binding.tags(),
                     intervalRate(f, binding),
-                    integer(f, "MaxRepetitions", Interval.NO_LIMIT));
+                    integer(f, "MaxRepetitions", Interval.NO_LIMIT),
+                    expression(f.get("ResetTimerCondition")));
             case "ActionFlipFlop" ->
                 new FlipFlop(
                     shared,
