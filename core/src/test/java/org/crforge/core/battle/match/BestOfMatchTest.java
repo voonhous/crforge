@@ -193,6 +193,9 @@ class BestOfMatchTest {
     Timeline round = duel.getMatch().getTimeline();
     Timeline first = ladder.getMatch().getTimeline();
     assertThat(round.getTimeMs()).isEqualTo(first.getTimeMs());
+    var world = duel.getWorld();
+    assertThat(world.binding(world.kingTower(0)).expression("timeline_total_ms").getAsInt())
+        .isEqualTo(first.getTimeMs());
     assertThat(round.getSection()).isEqualTo(first.getSection());
     assertThat(round.getRate()).isEqualTo(first.getRate());
     assertThat(duel.getMatch().side(0).getElixir())

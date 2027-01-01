@@ -106,7 +106,9 @@ import org.crforge.core.pathfinding.target.TargetView;
             + " evo_pekka_kills_giant_knight_musketeer; as_int as the"
             + " value under its key in the context of what the entity's holder is doing, else its"
             + " default, else -1, and a context key #name as the name's hash, held by"
-            + " pekka-resurrect-v2. Supplied, not"
+            + " pekka-resurrect-v2. The round's timeline time in milliseconds for timeline_total_ms"
+            + " is covered by BestOfMatchTest and the entity tick outside a match by"
+            + " BattleIntervalRepetitionsTest, without a recorded battle. Supplied, not"
             + " settled: the battle's seed, 1 unless one is given; max_hp's growth percentage, the"
             + " usual 100; the"
             + " two co-op functions answer 0 in a battle of two players; a name the table does"
@@ -116,7 +118,7 @@ import org.crforge.core.pathfinding.target.TargetView;
             + " tower or on a reference that has left the battle, refused;"
             + " has_crown_tower_in_range on an object that is not a"
             + " character or of the neutral side, refused; damage and direction_offset on another"
-            + " object, and damage while a special attack is loading, refused; the other 20"
+            + " object, and damage while a special attack is loading, refused; the other 19"
             + " functions, which fail when called, and a row whose negative id would fall among the"
             + " other calls' ids.")
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
@@ -131,6 +133,7 @@ final class BattleExpressionEnvironment implements ExpressionEnvironment {
   private static final int Y = BattleFunctions.id("y");
   private static final int TEAM_INDEX = BattleFunctions.id("team_index");
   private static final int TEAM_Y_DIRECTION = BattleFunctions.id("team_y_direction");
+  private static final int TIMELINE_TOTAL_MS = BattleFunctions.id("timeline_total_ms");
   private static final int MAP_WIDTH = BattleFunctions.id("map_width");
   private static final int MAP_HEIGHT = BattleFunctions.id("map_height");
   private static final int HAS_DATA = BattleFunctions.id("has_data");
@@ -294,6 +297,9 @@ final class BattleExpressionEnvironment implements ExpressionEnvironment {
       // True when the context entity carries every bit of the tag.
       long mask = world.gameTagMask(id - GAME_TAG_BASE);
       return (mask & ~context.getView().getFlags()) == 0 ? 1 : 0;
+    }
+    if (id == TIMELINE_TOTAL_MS) {
+      return world.timelineTotalMs();
     }
     if (id == X) {
       // The context entity's position as it stands, so a spawn row's position expression reads

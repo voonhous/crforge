@@ -22,6 +22,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import lombok.Getter;
 import lombok.Setter;
+import org.crforge.core.battle.Battle;
 import org.crforge.core.battle.BattleEntity;
 import org.crforge.core.battle.BattleRandom;
 import org.crforge.core.battle.EntityHolder;
@@ -266,6 +267,13 @@ public class BattleWorld implements HolderPasses {
 
   /** The tick the entity tick in progress belongs to, kept for the calls that are not handed it. */
   private int tick;
+
+  /** The current round's timeline, or the entity tick in a battle without a match. */
+  @Setter private IntSupplier timelineClock = () -> tick * Battle.STEP_MS;
+
+  int timelineTotalMs() {
+    return timelineClock.getAsInt();
+  }
 
   public BattleWorld(TileMap tileMap) {
     this.tileMap = tileMap;
