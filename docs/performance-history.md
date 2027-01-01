@@ -8,6 +8,69 @@ The battle core's earlier baselines and each round of optimisations, newest firs
 
 Since [the baseline of 2026-12-28](#baseline-with-whole-passes-2026-12-28) the benchmark times whole passes over the list. The benchmark's figures in the sections below that one were taken before, when one operation was one battle and a fork timed only some hundred battles of a long list, the same ones in every fork. They are not comparable with the figures taken since ([why](#the-gap-to-the-baseline-of-2026-10-28)).
 
+## The tenth optimisations (2027-01-01)
+
+Two parts of route preparation, a quarter of the step time at [the baseline of 2026-12-31](performance.md#baseline-2026-12-31) (the route search 17%, the scan for the cell to walk to 8%), redo work whose inputs seldom change from one question to the next. Each now has a second implementation that keeps what it worked out, beside the one written against the game ([Faithful and optimized implementations](pathfinding.md#faithful-and-optimized-implementations)). The approach is the one of [crcore](https://github.com/Saulildo/crcore), a C++ port of crforge, whose author measured what keeping routes and endpoint cells is worth.
+
+**The route finder** (`OptimizedRouteFinder`):
+
+- The search priced every cell it read from the unit's cost lookup, anew for every search. A cell's cost depends only on the unit's state, lane and two water permissions, on the arena and on the building overlay, so the costs priced for one such unit are kept and read again by the next search for a unit like it.
+- The search itself is the same loop written out for the settings the game runs: its working arrays are not cleared between searches, and the heap keeps each node's position, so a refreshed node is found without a scan. The neighbours' order, the step factors, the heuristic and the heap's moves are the faithful search's, so ties fall the same way.
+- The last 64 routes found are remembered and handed out again, as copies, to a unit asking the same.
+
+**The endpoint selector** (`OptimizedEndpointSelector`):
+
+- The scan visited every cell of a square around the target for every unit, every time. Which cells qualify and how they rank depends on the target, the range, whether the unit flies and the overlay, not on where the unit stands. For a target asked about twice, the cells that can win are kept as runs of neighbouring columns, and a unit only looks for the nearest cell of each run.
+
+Both key what they keep by `CellGrid.overlayVersion()`, a number that stays the same for as long as each step's build stamps the same boxes into the overlay.
+
+Counted on all 674 battles of 17.456.261213 (2,967,413 steps):
+
+| | |
+|---|---|
+| Route questions | 576,928 (0.19 a step) |
+| Answered from a remembered route | 18% |
+| Cells priced a search, with the costs kept | about 24 |
+| Endpoint questions | 8,162,379 (2.75 a step) |
+| Answered from a target's kept cells | 90% |
+| Runs kept for a target, on average | 10.5 |
+
+How it is held:
+
+- The observations of all 674 battles hash byte-identical to main's in each of the three modes (`FAITHFUL`, `OPTIMIZED`, `CHECKED`).
+- Every reference battle of 17.456.261212, 17.456.261213 and 17.456.270104 matches as before. They now run `CHECKED`: both implementations answer every question, and a difference ends the run.
+- The unit tests ask both implementations the same questions at random, on the arena and on small fields of every kind of cell. 33 deliberate mistakes, planted one at a time in the optimized classes (a tie rule dropped, a neighbour order changed, a key that leaves out one of its parts), each make them fail. One of them, a dropped tie rule of the endpoint selector, was also played on the 674 battles: it changes the trace of 4 of them, and `CHECKED` stops 5.
+
+Against main 1f5ddb17, played as in [the ninth optimisations](#the-ninth-optimisations-2026-12-31): all 674 battles in a fresh JVM per build, one warm-up pass and two measured passes, four rounds with the builds interleaved. `FAITHFUL` is the change with the faithful implementations running, which shows what the interfaces alone cost, and `CHECKED` runs both:
+
+| Round | main 1f5ddb17 (ticks/s) | `FAITHFUL` | `OPTIMIZED` | `CHECKED` | `OPTIMIZED` against main |
+|-------|-------------------------|------------|-------------|-----------|--------------------------|
+| 1 | 125,612 | 136,611 | 147,957 | 110,240 | +17.8% |
+| 2 | 133,827 | 130,586 | 139,084 | 103,544 | +3.9% |
+| 3 | 134,734 | 89,469 | 144,044 | 111,720 | +6.9% |
+| 4 | 129,294 | 133,978 | 149,662 | 118,996 | +15.8% |
+| Mean | 130,867 | 122,661 | 145,187 | 111,125 | +11.1% (3.4) |
+
+The machine was in heavy use through these rounds: other work took between one and nine of its cores during every run, which is the spread between the rounds, and `FAITHFUL`'s run of round 3 fell while the load average passed 200. Three rounds taken earlier the same day on a quieter machine, of the build before its last two changes (how the endpoint selector picks a slot, and narrower arrays for what is kept), agree:
+
+| Round | main 1f5ddb17 (ticks/s) | `FAITHFUL` | `OPTIMIZED` | `OPTIMIZED` against main |
+|-------|-------------------------|------------|-------------|--------------------------|
+| 1 | 136,530 | 136,518 | 152,402 | +11.6% |
+| 2 | 139,004 | 135,466 | 155,412 | +11.8% |
+| 3 | 132,805 | 136,746 | 146,605 | +10.4% |
+| Mean | 136,113 | 136,244 | 151,473 | +11.3% (0.4) |
+
+- `OPTIMIZED` is about 11% faster than main in both sets: +11.1% (standard error 3.4) on the final build, +11.3% (0.4) in the quieter rounds.
+- `FAITHFUL` runs at main's speed: +0.1% (standard error 1.6) in the quieter rounds. The interfaces cost nothing that shows. In the busy rounds its mean says nothing, because of round 3.
+- `CHECKED` answers every question twice and runs about 15% under main (standard error 3.2).
+- In a profile of one run of each build (async-profiler, 71,011 and 70,926 CPU samples inside the steps, taken beside other work, so the shares are what to read), preparing routes is 16.0% of the step time (before 24.6%): the route search 12.5% (before 16.6%) and the choice of the cell to walk to 2.7% (before 7.4%), 1.1% of it the faithful scan that a target's first question goes to. These are shares of a step that is itself about a tenth shorter.
+- What is left of the route search is the search itself, which still runs for four questions of five: its loop over a node's neighbours is 8.0% of the step time and taking the next node off the heap 3.8%.
+- The bytes allocated a step: about 7.06 KB at main, 6.95 KB in `OPTIMIZED`, 7.15 KB in `FAITHFUL` and 7.23 KB in `CHECKED`.
+- A fork carries what is kept: 25 to 45 KB more, about 7%, with its time unchanged within the runs' spread ([Fork performance](performance/fork.md)).
+- The full benchmark has not been run on this change, so [the baseline of 2026-12-31](performance.md#baseline-2026-12-31) stands until it is.
+
+Not taken from crcore: reusing the drawn building footprints from one step to the next (drawing them is about 2% of the step time here), and its shorter paths through the push and avoidance passes, which leave out the record of their markers. A battle here already runs the chain without that record (`MovementChain.withoutMarkers`): the two passes are about 7% of the step time together, and the calls left of the record (`record` and `mark`) about 0.5%.
+
 ## The ninth optimisations (2026-12-31)
 
 One change, to what [the eighth optimisations](#the-eighth-optimisations-2026-12-31) left behind: the spatial index's buckets were still filled at the start of every step and emptied at its end, 5% of the step time (`SpatialIndex.rebuild` 4.1%, `clear` 1.2%), though the circle and box query no longer reads them.

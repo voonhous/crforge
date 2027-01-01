@@ -83,6 +83,8 @@ Things worth knowing from it:
 - **A unit carries large records of table values.** Its unit data has 173 components and its targeting configuration 75. They are built when the unit is made and never change after.
 - **About 1,650 boxed `Integer`s** sit in the battle's collections. They are kept, but each still has to be looked at.
 
+Since 2027-01-01 a battle also carries what its optimized route finder and endpoint selector keep between questions (see [Faithful and optimized implementations](../pathfinding.md#faithful-and-optimized-implementations)): cell costs for each kind of unit, the last routes found and the cells of the last targets. On data version 17.456.270104 that is 25 KB more allocated a fork at tick 500 (397 KB to 422 KB), 35 KB at tick 1,500 (482 KB to 517 KB) and 45 KB at tick 3,000 (598 KB to 643 KB), about 7%. The time of a fork did not change by more than the runs differ from each other (137 to 139 us at tick 500, 194 to 198 us at tick 1,500, while other work was running). A battle built in `ImplementationMode.FAITHFUL` carries none of it.
+
 ## Baseline (2026-11-12)
 
 - Source `main` 43552311, data version 16.635.8.

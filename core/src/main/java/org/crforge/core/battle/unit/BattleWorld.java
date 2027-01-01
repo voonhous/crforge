@@ -61,14 +61,17 @@ import org.crforge.core.pathfinding.EntityFlags;
 import org.crforge.core.pathfinding.GridEntity;
 import org.crforge.core.pathfinding.GridEntityState;
 import org.crforge.core.pathfinding.GridUnitState;
+import org.crforge.core.pathfinding.ImplementationMode;
 import org.crforge.core.pathfinding.IndexNeighbourQuery;
 import org.crforge.core.pathfinding.combat.AreaDamage;
 import org.crforge.core.pathfinding.combat.HitPoints;
 import org.crforge.core.pathfinding.combat.PackedLevel;
 import org.crforge.core.pathfinding.grid.CellCosts;
 import org.crforge.core.pathfinding.grid.CellGrid;
+import org.crforge.core.pathfinding.grid.EndpointSelector;
 import org.crforge.core.pathfinding.grid.FootprintOverlay;
 import org.crforge.core.pathfinding.grid.PathfindingGlobals;
+import org.crforge.core.pathfinding.grid.RouteFinder;
 import org.crforge.core.pathfinding.grid.TileMap;
 import org.crforge.core.pathfinding.index.SegmentTests;
 import org.crforge.core.pathfinding.index.ShapeTests;
@@ -137,6 +140,12 @@ public class BattleWorld implements HolderPasses {
   @Getter private final ValidatorQueries validatorQueries = new BattleValidatorQueries(this);
 
   @Getter private final CellCosts costs = CellCosts.standard();
+
+  /** Finds the units' routes over the grid, as the battle's implementation mode has it. */
+  @Getter private final RouteFinder routeFinder;
+
+  /** Chooses the cell each unit walks to, as the battle's implementation mode has it. */
+  @Getter private final EndpointSelector endpointSelector;
 
   /**
    * The match-wide movement settings: the standard game's, with a pushback's end dropping the
@@ -267,8 +276,25 @@ public class BattleWorld implements HolderPasses {
   /** The tick the entity tick in progress belongs to, kept for the calls that are not handed it. */
   private int tick;
 
+  /**
+   * A world on an arena, running the optimized implementation of each part that has two.
+   *
+   * @param tileMap the arena's cell map
+   */
   public BattleWorld(TileMap tileMap) {
+    this(tileMap, ImplementationMode.OPTIMIZED);
+  }
+
+  /**
+   * A world on an arena.
+   *
+   * @param tileMap the arena's cell map
+   * @param mode which implementation runs for each part that has a faithful and an optimized one
+   */
+  public BattleWorld(TileMap tileMap, ImplementationMode mode) {
     this.tileMap = tileMap;
+    this.routeFinder = mode.routeFinder();
+    this.endpointSelector = mode.endpointSelector();
     this.grid =
         new CellGrid(
             tileMap,

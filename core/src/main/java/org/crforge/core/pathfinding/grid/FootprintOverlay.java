@@ -113,6 +113,7 @@ public final class FootprintOverlay {
     int lastRow = FixedMath.div(highY - 1, TileMap.CELL_UNITS);
     int packed = packFootprint(firstCol, lastCol, firstRow, lastRow);
     grid.getFootprints().add(packed);
+    grid.overlayStamped(packed, cost);
     if (firstRow > lastRow || firstCol > lastCol) {
       return packed;
     }
@@ -150,6 +151,7 @@ public final class FootprintOverlay {
     int[] hashes = new int[SIDES];
     if (grid.dynamicEnabled() == 0) {
       updateFlags(grid, hashes);
+      grid.overlayBuilt();
       return stamped;
     }
     grid.setFootprintCounter(0);
@@ -174,6 +176,7 @@ public final class FootprintOverlay {
       }
     }
     updateFlags(grid, hashes);
+    grid.overlayBuilt();
     return stamped;
   }
 

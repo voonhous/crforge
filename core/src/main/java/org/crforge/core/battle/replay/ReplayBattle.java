@@ -15,6 +15,7 @@ import org.crforge.core.battle.match.MatchSide;
 import org.crforge.core.battle.match.MirrorItem;
 import org.crforge.core.battle.match.VariantItem;
 import org.crforge.core.battle.unit.Standard1v1Battle;
+import org.crforge.core.pathfinding.ImplementationMode;
 
 /**
  * The battle a translated replay scenario gives ({@link ScenarioPlan}), built on the battle core,
@@ -40,11 +41,25 @@ public final class ReplayBattle {
    * @return the battle, not yet stepped
    */
   public static Standard1v1Battle build(GameTables tables, ScenarioPlan plan) {
+    return build(tables, plan, ImplementationMode.OPTIMIZED);
+  }
+
+  /**
+   * Builds the battle a translated scenario gives, as {@link #build(GameTables, ScenarioPlan)}
+   * does, in the implementation mode given. The modes give the same battle, step for step.
+   *
+   * @param tables the game tables
+   * @param plan the translated scenario
+   * @param mode which implementation runs for each part that has a faithful and an optimized one
+   * @return the battle, not yet stepped
+   */
+  public static Standard1v1Battle build(
+      GameTables tables, ScenarioPlan plan, ImplementationMode mode) {
     // The towers stand at their levels raised by the card level minimum, the king at its own. A
     // best-of Duel's battle is built with its kings only: its princess towers come at the deck
     // pick's end.
     Standard1v1Battle battle =
-        new Standard1v1Battle(tables, plan.raisedTowers(), true, plan.bestOf());
+        new Standard1v1Battle(tables, plan.raisedTowers(), true, plan.bestOf(), mode);
     battle.getWorld().seed(plan.seed());
     // Each player's data is handed over before the decks are dealt, in the scenario's order.
     for (int choices : plan.playerDataChoices()) {

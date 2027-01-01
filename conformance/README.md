@@ -38,6 +38,8 @@ tick  path                 reference  battle core
  767  $.entities[12].x       3713       3715       first divergence: mismatch at 767, $.entities[12].x
 ```
 
+The battle core plays a reference case in `ImplementationMode.CHECKED`. Two parts of route preparation have a faithful implementation, written against the game, and an optimized one, written for speed (see [Faithful and optimized implementations](../docs/pathfinding.md#faithful-and-optimized-implementations)). In this mode the faithful ones play the battle the trace is made from, and each optimized one is asked every question beside its faithful one. A difference between the two ends the run as `invalid`, with the question and both answers as its error, so it fails the expectations like any other change of outcome. The coverage score below plays its battles in `ImplementationMode.OPTIMIZED`, the mode a battle runs unless told otherwise.
+
 A trace belongs to the tables it was made with. When a new data version changes a column, a unit's damage for example, the game's trace of the same scenario changes too, so each data version has its own references and its own expectations file. The scenarios are reused, and the references are recorded again for the new version.
 
 ## What belongs here

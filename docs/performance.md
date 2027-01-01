@@ -113,6 +113,8 @@ The baseline to measure the next change against:
 - JMH defaults as above, run twice, about 17 minutes a run, with a run of the commit before #1046 (ed6ed9a1) between the two. Score and error as JMH prints them.
 - The machine was in use. The load average over one minute was 2.6 to 7.6 in the first run (4.5 on average) and 2.7 to 8.7 in the second (4.8 on average), the benchmark's own threads included.
 
+[The tenth optimisations](performance-history.md#the-tenth-optimisations-2027-01-01) came after this baseline and measured about 11% over it in interleaved rounds. The full benchmark and the profile have not been run on them yet, so the figures and the profile in this section are from before.
+
 A pass is 2,967,413 steps, and every measured iteration ran one pass on each thread. The bytes a step are the bytes of a pass divided by those steps:
 
 | Workload | Threads | Run | ticks/s | passes/s | Allocated per pass | Allocated per tick |

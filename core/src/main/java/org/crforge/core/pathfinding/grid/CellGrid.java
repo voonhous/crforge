@@ -34,6 +34,10 @@ import org.crforge.core.fidelity.FidelityStatus;
  *
  * <p>Overlay arrays are row-major with one entry per cell, so a cell's slot is {@code row * width +
  * column}, the same id space routes use.
+ *
+ * <p>{@link #overlayVersion()} numbers the content of the current overlay, so that an answer worked
+ * out from the overlay can be kept for as long as the overlay stays the same. It is bookkeeping
+ * beside the overlay and changes nothing the overlay's readers see.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,
@@ -46,6 +50,11 @@ public final class CellGrid {
 
   /** One entry per side of the match. */
   private static final int SIDES = 2;
+
+  /**
+   * What {@link #overlayVersion()} answers while the content of the current overlay is not known.
+   */
+  public static final int OVERLAY_UNKNOWN = -1;
 
   /** The arena's static cell map. */
   @Getter private final TileMap tileMap;
@@ -95,6 +104,30 @@ public final class CellGrid {
    * at a time.
    */
   @Getter private final RouteSearch.Buffers searchBuffers = new RouteSearch.Buffers();
+
+  /**
+   * How many finished builds left the overlay different from the finished build before: the number
+   * {@link #overlayVersion()} answers while the overlay is known.
+   */
+  private int overlayVersion;
+
+  /** Whether the current overlay is still the one the last finished build left. */
+  private boolean overlayKnown;
+
+  /**
+   * Every box stamped since the current overlay was last all zero, two entries a box: its packed
+   * cell bounds and the cost stamped. Together they decide the overlay's whole content.
+   */
+  private int[] stamps = new int[16];
+
+  /** How many entries of {@link #stamps} are in use. */
+  private int stampCount;
+
+  /** The entries of {@link #stamps} as the last finished build left them. */
+  private int[] builtStamps = new int[0];
+
+  /** {@link #active} as the last finished build left it. */
+  private int builtActive;
 
   /**
    * Creates a grid over the given cell map with zeroed overlays, no footprints and an inactive
@@ -151,5 +184,60 @@ public final class CellGrid {
     previous = current;
     Arrays.fill(older, 0);
     current = older;
+    stampCount = 0;
+    overlayKnown = false;
+  }
+
+  /**
+   * A number for the content of the current overlay together with {@link #getActive()}, for a
+   * reader that keeps answers worked out from them: while two calls answer the same number, other
+   * than {@link #OVERLAY_UNKNOWN}, every cell of the overlay and the active flag are the same for
+   * both. A number is never given to two different contents.
+   *
+   * <p>The number is known from the end of a build until the overlay is next written: it is {@link
+   * #OVERLAY_UNKNOWN} after a rotation until the next build finishes, and after a box stamped
+   * outside a build. A build that stamps the boxes the build before it stamped, at the same costs
+   * and in the same order, keeps the number; any other build takes a new one.
+   *
+   * <p>It follows the writes made through {@link FootprintOverlay} and {@link #swap()}, which are
+   * the only ones a battle makes. A cell written straight into {@link #getCurrent()} is not seen.
+   */
+  public int overlayVersion() {
+    return overlayKnown ? overlayVersion : OVERLAY_UNKNOWN;
+  }
+
+  /**
+   * Notes one box stamped into the current overlay. The overlay builder calls it for every box it
+   * records, whether or not the box covers a cell.
+   *
+   * @param packed the box's packed cell bounds
+   * @param cost the cost stamped into its cells
+   */
+  public void overlayStamped(int packed, int cost) {
+    if (stampCount + 2 > stamps.length) {
+      stamps = Arrays.copyOf(stamps, stamps.length * 2);
+    }
+    stamps[stampCount++] = packed;
+    stamps[stampCount++] = cost;
+    overlayKnown = false;
+  }
+
+  /**
+   * Notes that a build of the overlay has finished, which makes {@link #overlayVersion()} known
+   * again: the same number as after the build before when the boxes stamped since the overlay was
+   * last all zero, their costs and the active flag are what that build left, a new number
+   * otherwise.
+   */
+  public void overlayBuilt() {
+    boolean same =
+        active == builtActive
+            && stampCount == builtStamps.length
+            && Arrays.equals(stamps, 0, stampCount, builtStamps, 0, stampCount);
+    if (!same) {
+      overlayVersion++;
+      builtStamps = Arrays.copyOf(stamps, stampCount);
+      builtActive = active;
+    }
+    overlayKnown = true;
   }
 }

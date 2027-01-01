@@ -3828,7 +3828,13 @@ public class CharacterEntity extends WorldEntity {
    */
   private GridMovementQueries movementQueries() {
     return new GridMovementQueries(
-            unit, world.getGrid(), world.getCosts(), world::unitStateOf, isActive(TARGETING_SLOT))
+            unit,
+            world.getGrid(),
+            world.getCosts(),
+            world.getRouteFinder(),
+            world.getEndpointSelector(),
+            world::unitStateOf,
+            isActive(TARGETING_SLOT))
         .withBuffs(
             getBuffs().speedPercents(),
             getBuffs().speed(FOLLOWER_STEP),

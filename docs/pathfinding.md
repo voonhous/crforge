@@ -132,6 +132,26 @@ Relocation moves a point off water when a unit is pushed or placed onto the rive
 
 A unit's lane is the road id of the road cell nearest to its own cell, in squared cell distance, with ties going to the first cell in column-major order. It is written once when the unit is created and never recomputed.
 
+## Faithful and optimized implementations
+
+Two parts of route preparation have two implementations behind one interface. The prefix of the name says which is which:
+
+| Part | Interface | Faithful | Optimized |
+|---|---|---|---|
+| The route from one cell to another | `RouteFinder` | `FaithfulRouteFinder`: the route query described above (`GridSearchService`), which prices every cell it reads again for every search | `OptimizedRouteFinder`: the same search, over cell costs it keeps for each kind of unit, with the last routes it found remembered |
+| The cell near a target to walk to | `EndpointSelector` | `FaithfulEndpointSelector`: the endpoint scan described above (`ReferenceEndpoint`), over every cell of the square for every unit | `OptimizedEndpointSelector`: the cells of a target that can win, kept as runs of columns, so that a unit only looks for the nearest of them |
+
+The rules they are kept by:
+
+- **The faithful implementation is the authority.** It is the code written against the game, and a change to a rule goes into it. The optimized implementation has no rule of its own: where the two differ, the optimized one is wrong. It is then made to follow, or removed.
+- **Both give the same battle.** Every answer is the same, ties included, so a battle is the same step for step whichever runs.
+- **A battle has one mode.** `ImplementationMode` is `FAITHFUL`, `OPTIMIZED` or `CHECKED`, given where the battle is built: `ReplayBattle.build(tables, plan, mode)` or the constructor of `Standard1v1Battle` that takes one. A battle built without a mode runs `OPTIMIZED`. `CHECKED` asks both implementations every question, uses the faithful answer, and stops the battle with the question and both answers when they differ.
+- **What an optimized implementation keeps belongs to its battle**, never to the process, so two battles share nothing and a copied battle carries its own copy. It is keyed by everything the answer depends on. For both parts that includes the building overlay: `CellGrid.overlayVersion()` is a number that stays the same for as long as each step's build stamps the same boxes, and changes when a box appears, leaves or moves. Between the end of a step and the next build the overlay's content is not known, and a question asked then goes to the faithful implementation.
+- **How the optimized ones are held.** The reference battles run `CHECKED` (see the conformance module's [README](https://github.com/voonhous/crforge/blob/main/conformance/README.md#how-a-case-is-checked)), so every question a recorded battle asks is answered by both. `OptimizedRouteFinderTest` and `OptimizedEndpointSelectorTest` ask both the same questions at random, on the arena and on small fields of every kind of cell. `ImplementationModeTest` holds the naming: every `OptimizedX` stands beside a `FaithfulX` and a `CheckedX` of the interface `X`.
+- **An optimized implementation has to earn its place.** It is there for a gain that was measured (see [Performance history](performance-history.md)), and only where something is kept from one question to the next. A faster way to do the same work within one call belongs in the traced class itself, with a test that holds it to the plain way.
+
+The optimized implementations follow [crcore](https://github.com/Saulildo/crcore), a C++ port of crforge, which first kept cell costs, routes and a target's cells this way.
+
 ## Speed convention
 
 The speed column of the unit data is game units per tick (`SpeedConfig`). A Knight's 60 is 60 units per tick, so 1200 units per second, so 1.2 tiles per second; the walks of the 16.402.x reference battles held it. The buffs' speed percents scale it (`SpeedBudget`).

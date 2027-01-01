@@ -15,11 +15,12 @@ import org.crforge.core.fidelity.FidelityStatus;
 import org.crforge.core.pathfinding.grid.CellCosts;
 import org.crforge.core.pathfinding.grid.CellGrid;
 import org.crforge.core.pathfinding.grid.CellTests;
-import org.crforge.core.pathfinding.grid.GridSearchService;
-import org.crforge.core.pathfinding.grid.PathfindingGlobals;
-import org.crforge.core.pathfinding.grid.ReferenceEndpoint;
+import org.crforge.core.pathfinding.grid.EndpointSelector;
+import org.crforge.core.pathfinding.grid.FaithfulEndpointSelector;
+import org.crforge.core.pathfinding.grid.FaithfulRouteFinder;
 import org.crforge.core.pathfinding.grid.Relocation;
 import org.crforge.core.pathfinding.grid.Route;
+import org.crforge.core.pathfinding.grid.RouteFinder;
 import org.crforge.core.pathfinding.math.FixedMath;
 import org.crforge.core.pathfinding.move.GridMoveEntity;
 import org.crforge.core.pathfinding.move.MovementGates;
@@ -50,10 +51,11 @@ import org.crforge.core.pathfinding.target.TargetingState;
     client = GameVersions.CLIENT_16_402_17,
     note =
         "Answers the movement pass from the live grid and the unit's own state; held by the walks"
-            + " of the reference battles. Supplied: every map cell an acceptable endpoint, no"
-            + " status effects in the speed inputs, and a unit that always carries both"
-            + " components. Given its buffs, as a battle's unit is, it carries the modifier"
-            + " component, and the follower's time step is scaled by them, held by the reference"
+            + " of the reference battles. Supplied: no status effects in the speed inputs, and a"
+            + " unit that always carries both components (every map cell an acceptable endpoint"
+            + " is supplied by FaithfulEndpointSelector). Given its buffs, as a battle's unit is,"
+            + " it carries the modifier component, and the follower's time step is scaled by"
+            + " them, held by the reference"
             + " battles card_Clone and spell_clone_into_push. The ground and hovering tests read"
             + " the unit's layer from its tag word and live height, never its row: a knocked unit"
             + " under FORCE_IS_AIR takes the single-node route an air unit takes, held by"
@@ -67,6 +69,8 @@ public final class GridMovementQueries implements MovementQueries {
   private final GridUnitState unit;
   private final CellGrid grid;
   private final CellCosts costs;
+  private final RouteFinder routes;
+  private final EndpointSelector endpoints;
   private final Function<GridEntity, GridUnitState> neighbourStates;
   private final ReferencePoint reference;
 
@@ -130,9 +134,42 @@ public final class GridMovementQueries implements MovementQueries {
       CellCosts costs,
       Function<GridEntity, GridUnitState> neighbourStates,
       boolean targetingOn) {
+    this(
+        unit,
+        grid,
+        costs,
+        new FaithfulRouteFinder(),
+        new FaithfulEndpointSelector(),
+        neighbourStates,
+        targetingOn);
+  }
+
+  /**
+   * Creates the answers for one visit of one unit of a battle, whose routes and endpoints the
+   * battle's route finder and endpoint selector give.
+   *
+   * @param unit the unit whose movement pass is about to run
+   * @param grid the routing grid with this tick's building overlay
+   * @param costs the cell costs the route search runs with
+   * @param routes the battle's route finder, which serves this grid
+   * @param endpoints the battle's endpoint selector, which serves this grid
+   * @param neighbourStates the grid state of another unit driven by the same rules, or null for an
+   *     entity that is not
+   * @param targetingOn whether the unit's targeting component is on
+   */
+  public GridMovementQueries(
+      GridUnitState unit,
+      CellGrid grid,
+      CellCosts costs,
+      RouteFinder routes,
+      EndpointSelector endpoints,
+      Function<GridEntity, GridUnitState> neighbourStates,
+      boolean targetingOn) {
     this.unit = unit;
     this.grid = grid;
     this.costs = costs;
+    this.routes = routes;
+    this.endpoints = endpoints;
     this.neighbourStates = neighbourStates;
     this.targetingOn = targetingOn;
     TargetView target = targetingOn ? unit.targeting().getReference() : null;
@@ -193,7 +230,7 @@ public final class GridMovementQueries implements MovementQueries {
   public Route search(int startCol, int startRow, int goalCol, int goalRow, int adjust) {
     GridEntity entity = unit.entity();
     // A hovering unit, and one that jumps the river, may route over water, at the water cost.
-    return GridSearchService.route(
+    return routes.route(
         grid,
         costs,
         entity.getState(),
@@ -214,22 +251,16 @@ public final class GridMovementQueries implements MovementQueries {
     if (point == null) {
       return -1;
     }
-    return ReferenceEndpoint.selectEndpoint(
-        grid.getWidth(),
-        grid.getHeight(),
+    return endpoints.select(
+        grid,
         entity.getX(),
         entity.getY(),
+        entity.isAir(),
         referenceCol,
         referenceRow,
-        radius,
-        entity.isAir(),
-        PathfindingGlobals.KS_POS_TO_TARGET_FLYING_NO_WATER,
-        PathfindingGlobals.KS_POS_TO_TARGET_GROUND_AVOID_BUILDINGS,
-        ReferenceEndpoint.everyCellInBounds(grid.getWidth(), grid.getHeight()),
-        (x, y) -> FixedMath.squaredDistance(point.x(), point.y(), x, y),
-        grid::water,
-        (col, row) -> CellTests.overlayBlocks(grid, col, row),
-        null);
+        point.x(),
+        point.y(),
+        radius);
   }
 
   /** 1 for a hovering unit, which a push does not move off water. */

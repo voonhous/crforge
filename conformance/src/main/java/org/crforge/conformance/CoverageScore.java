@@ -29,6 +29,7 @@ import org.crforge.conformance.ReferenceSuite.Case;
 import org.crforge.conformance.ReferenceSuite.CaseResult;
 import org.crforge.conformance.ReferenceSuite.References;
 import org.crforge.core.battle.data.GameTables;
+import org.crforge.core.pathfinding.ImplementationMode;
 
 /**
  * The coverage score of a data version: how much of a large set of the game's recorded battles the
@@ -357,7 +358,10 @@ public final class CoverageScore {
             : references.cases();
     GameTables tables = GameTables.loadConfigured();
     ReferenceSuite.checkContent(references, tables);
-    List<CaseResult> results = ReferenceSuite.runAll(cases, tables, threads);
+    // The score is of the battle a user runs: the optimized implementations, alone. The reference
+    // battles are the ones that run both implementations side by side.
+    List<CaseResult> results =
+        ReferenceSuite.runAll(cases, tables, threads, ImplementationMode.OPTIMIZED);
     List<Battle> battles = new ArrayList<>();
     for (int i = 0; i < results.size(); i++) {
       battles.add(new Battle(results.get(i), executedTicks(cases.get(i).reference())));

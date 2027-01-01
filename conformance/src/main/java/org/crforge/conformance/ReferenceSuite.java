@@ -36,6 +36,7 @@ import java.util.stream.Stream;
 import org.crforge.core.battle.data.GameTables;
 import org.crforge.core.battle.replay.ContentFields;
 import org.crforge.core.battle.replay.ScenarioShape;
+import org.crforge.core.pathfinding.ImplementationMode;
 
 /**
  * Runs the recorded reference battles of one content version and holds each case's outcome to the
@@ -230,16 +231,30 @@ public final class ReferenceSuite {
   }
 
   /**
-   * Runs cases in parallel and answers their results in the cases' order.
+   * Runs cases in parallel and answers their results in the cases' order, each battle in {@link
+   * ImplementationMode#CHECKED}: the faithful implementations play the battle the recording is
+   * compared with, and every optimized one is held to its faithful one on every question.
    *
    * @param threads how many cases run at once
    */
   public static List<CaseResult> runAll(List<Case> cases, GameTables tables, int threads) {
+    return runAll(cases, tables, threads, ImplementationMode.CHECKED);
+  }
+
+  /**
+   * Runs cases in parallel and answers their results in the cases' order, each battle in the
+   * implementation mode given.
+   *
+   * @param threads how many cases run at once
+   * @param mode which implementation each battle runs for each part that has two
+   */
+  public static List<CaseResult> runAll(
+      List<Case> cases, GameTables tables, int threads, ImplementationMode mode) {
     ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, threads));
     try {
       List<Future<CaseResult>> pending = new ArrayList<>();
       for (Case entry : cases) {
-        pending.add(pool.submit(() -> run(entry, tables)));
+        pending.add(pool.submit(() -> run(entry, tables, mode)));
       }
       List<CaseResult> results = new ArrayList<>();
       for (Future<CaseResult> result : pending) {
@@ -256,13 +271,24 @@ public final class ReferenceSuite {
     }
   }
 
-  /** Runs one case and compares it with its reference battle. */
+  /**
+   * Runs one case in {@link ImplementationMode#CHECKED} and compares it with its reference battle.
+   */
   public static CaseResult run(Case entry, GameTables tables) {
+    return run(entry, tables, ImplementationMode.CHECKED);
+  }
+
+  /**
+   * Runs one case in the implementation mode given and compares it with its reference battle.
+   *
+   * @param mode which implementation the battle runs for each part that has two
+   */
+  public static CaseResult run(Case entry, GameTables tables, ImplementationMode mode) {
     long start = System.nanoTime();
     String[] traceSha = {null};
     ObjectNode outcome;
     try {
-      outcome = outcome(entry, tables, traceSha);
+      outcome = outcome(entry, tables, mode, traceSha);
     } catch (IOException e) {
       outcome = invalid("the reference battle cannot be read: " + e);
     }
@@ -273,9 +299,11 @@ public final class ReferenceSuite {
   /**
    * One case's outcome.
    *
+   * @param mode which implementation the battle runs for each part that has two
    * @param traceSha receives the digest of the simulator's trace when the run completes
    */
-  private static ObjectNode outcome(Case entry, GameTables tables, String[] traceSha)
+  private static ObjectNode outcome(
+      Case entry, GameTables tables, ImplementationMode mode, String[] traceSha)
       throws IOException {
     JsonNode reference = MAPPER.readTree(entry.reference().resolve("reference.json").toFile());
     byte[] scenario = Files.readAllBytes(entry.reference().resolve("scenario.json"));
@@ -299,7 +327,8 @@ public final class ReferenceSuite {
     }
 
     ReplaySmokeRun.InProcessRun run =
-        ReplaySmokeRun.runInProcess(schema.get(), entry.ticks(), scenario, tables, entry.shape());
+        ReplaySmokeRun.runInProcess(
+            schema.get(), entry.ticks(), scenario, tables, entry.shape(), mode);
     ObjectNode result = JSON.objectNode();
     switch (run.status()) {
       case "unsupported" -> {

@@ -36,6 +36,7 @@ import org.crforge.core.battle.replay.ScenarioPlan;
 import org.crforge.core.battle.replay.ScenarioShape;
 import org.crforge.core.battle.replay.UnsupportedScenarioException;
 import org.crforge.core.battle.unit.Standard1v1Battle;
+import org.crforge.core.pathfinding.ImplementationMode;
 
 /**
  * Runs one replay scenario on the production simulator and writes the run's artifacts: {@code
@@ -212,6 +213,31 @@ public final class ReplaySmokeRun {
    */
   public static InProcessRun runInProcess(
       SmokeSchema schema, int ticks, byte[] scenarioBytes, GameTables tables, ScenarioShape shape) {
+    return runInProcess(schema, ticks, scenarioBytes, tables, shape, ImplementationMode.OPTIMIZED);
+  }
+
+  /**
+   * Runs a scenario of a named kind in this process, its battle built in the implementation mode
+   * given. The modes give the same run; {@link ImplementationMode#CHECKED} also holds each
+   * optimized part to its faithful one on every question, and a difference makes the run invalid
+   * with the difference as its error.
+   *
+   * @param schema the observation schema
+   * @param ticks the horizon: exact under the exact-horizon schema, the most under the
+   *     terminal-aware one
+   * @param scenarioBytes the scenario file's bytes
+   * @param tables the game tables
+   * @param shape the kind of scenario: a replay or a generated case
+   * @param mode which implementation the battle runs for each part that has two
+   * @return the run
+   */
+  public static InProcessRun runInProcess(
+      SmokeSchema schema,
+      int ticks,
+      byte[] scenarioBytes,
+      GameTables tables,
+      ScenarioShape shape,
+      ImplementationMode mode) {
     Map<String, Object> manifest = new LinkedHashMap<>();
     manifest.put("engine", "java");
     manifest.put("status", "invalid");
@@ -222,7 +248,8 @@ public final class ReplaySmokeRun {
     attempt(
         () -> {
           trace[0] =
-              simulate(schema, ticks, MAPPER.readTree(scenarioBytes), tables, shape, manifest);
+              simulate(
+                  schema, ticks, MAPPER.readTree(scenarioBytes), tables, shape, mode, manifest);
           return COMPLETED;
         },
         manifest);
@@ -272,7 +299,8 @@ public final class ReplaySmokeRun {
               + ", not the identity's");
     }
 
-    byte[] bytes = simulate(schema, ticks, scenario, tables, shape, manifest);
+    byte[] bytes =
+        simulate(schema, ticks, scenario, tables, shape, ImplementationMode.OPTIMIZED, manifest);
     Files.write(out.resolve("observations.jsonl"), bytes);
     Files.writeString(out.resolve("COMPLETE"), manifest.get("trace_sha256") + "\n");
     return COMPLETED;
@@ -292,6 +320,7 @@ public final class ReplaySmokeRun {
       JsonNode scenario,
       GameTables tables,
       ScenarioShape shape,
+      ImplementationMode mode,
       Map<String, Object> manifest)
       throws IOException {
     ReplayScenario translator = new ReplayScenario(tables, shape);
@@ -303,7 +332,7 @@ public final class ReplaySmokeRun {
     manifest.put("adapter", adapter);
     ScenarioPlan plan = translator.translate(scenario);
 
-    Standard1v1Battle battle = ReplayBattle.build(tables, plan);
+    Standard1v1Battle battle = ReplayBattle.build(tables, plan, mode);
 
     ByteArrayOutputStream trace = new ByteArrayOutputStream();
     int observations = 0;

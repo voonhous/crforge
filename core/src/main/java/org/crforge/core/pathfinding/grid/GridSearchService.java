@@ -28,7 +28,9 @@ import org.crforge.core.fidelity.FidelityStatus;
  * <p>The search prices each cell from the lookup the first time it reads the cell, so only the
  * cells around the route are priced; nothing changes the cell map or the overlay while it runs, so
  * the answer is the one over the whole field. The costs are priced again on every query rather than
- * cached, because the overlay they read changes from tick to tick.
+ * cached, because the overlay they read changes from tick to tick. {@link OptimizedRouteFinder}
+ * does keep them, for as long as the overlay's content stays the same, and is held to this query's
+ * answers.
  */
 @Fidelity(
     status = FidelityStatus.PARTIAL,

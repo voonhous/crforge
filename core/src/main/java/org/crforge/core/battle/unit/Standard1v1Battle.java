@@ -47,6 +47,7 @@ import org.crforge.core.battle.spawn.PlayIdentity;
 import org.crforge.core.battle.spawn.SpawnHost;
 import org.crforge.core.fidelity.Fidelity;
 import org.crforge.core.fidelity.FidelityStatus;
+import org.crforge.core.pathfinding.ImplementationMode;
 import org.crforge.core.pathfinding.combat.PackedLevel;
 import org.crforge.core.pathfinding.grid.TileMap;
 
@@ -228,12 +229,31 @@ public class Standard1v1Battle {
    */
   public Standard1v1Battle(
       GameTables tables, List<Towers> sides, boolean towersAttack, boolean kingsOnly) {
+    this(tables, sides, towersAttack, kingsOnly, ImplementationMode.OPTIMIZED);
+  }
+
+  /**
+   * The same battle, with the implementation mode chosen: every other constructor builds the battle
+   * in {@link ImplementationMode#OPTIMIZED}. The modes give the same battle, step for step.
+   *
+   * @param tables the game tables the battle reads its rows from
+   * @param sides the towers of side 0 and side 1
+   * @param towersAttack false to keep every tower passive for the whole battle
+   * @param kingsOnly true to place only each side's king row now
+   * @param mode which implementation runs for each part that has a faithful and an optimized one
+   */
+  public Standard1v1Battle(
+      GameTables tables,
+      List<Towers> sides,
+      boolean towersAttack,
+      boolean kingsOnly,
+      ImplementationMode mode) {
     checkArgument(sides.size() == 2, () -> "two sides' towers, got " + sides.size());
     this.towers = List.copyOf(sides);
     this.tables = tables;
     this.towersAttack = towersAttack;
     TileMap tileMap = TileMap.standard1v1();
-    this.world = new BattleWorld(tileMap);
+    this.world = new BattleWorld(tileMap, mode);
     world.load(tables);
     this.battle = new Battle(world.getHolder(), BattleMode.ENDLESS);
     TowerEntity[] kings = placeTowers(tables, kingsOnly ? KINGS : ALL_TOWERS);
