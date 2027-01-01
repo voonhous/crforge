@@ -5,7 +5,7 @@ lombok = "1.18.48"
 slf4j = "2.0.20"
 xz = "1.13"
 aircompressor = "2.0.3"
-sqlite-jdbc = "3.54.1.0"
+sqlite-jdbc = "3.55.0.0"
 
 # A trained model's policy in the debug visualizer (desktop)
 onnxruntime = "1.32.0"
